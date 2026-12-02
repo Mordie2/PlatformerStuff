@@ -1,0 +1,409 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!181963792 &2655988077585873504
+Preset:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: test3
+  m_TargetType:
+    m_NativeTypeID: 114
+    m_ManagedTypePPtr: {fileID: 11500000, guid: ef3ee12a1595401f89bc0b53e59ef370, type: 3}
+    m_ManagedTypeFallback: 
+  m_Properties:
+  - target: {fileID: 0}
+    propertyPath: m_Enabled
+    value: 1
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: m_EditorHideFlags
+    value: 0
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: m_EditorClassIdentifier
+    value: 
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: viewCamera
+    value: 
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: trunk.seed
+    value: 41
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: trunk.widthRange.x
+    value: 2
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: trunk.widthRange.y
+    value: 4.26
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: trunk.curvature
+    value: 0.42
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: trunk.curvatureFrequency
+    value: 0.045
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: trunk.edgeIrregularity
+    value: 0.121
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: trunk.taperHeight
+    value: 170.58
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: trunk.segmentHeight
+    value: 2.3
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: sceneryShader
+    value: 
+    objectReference: {fileID: 4800000, guid: 475e896702884868be2727470a609f27, type: 3}
+  - target: {fileID: 0}
+    propertyPath: barkTexture
+    value: 
+    objectReference: {fileID: 2800000, guid: f364cd9774da48738b61353a0e39156f, type: 3}
+  - target: {fileID: 0}
+    propertyPath: barkShadow.r
+    value: 0.2
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: barkShadow.g
+    value: 0.13
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: barkShadow.b
+    value: 0.12
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: barkShadow.a
+    value: 1
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: barkLight.r
+    value: 0.59
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: barkLight.g
+    value: 0.42
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: barkLight.b
+    value: 0.28
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: barkLight.a
+    value: 1
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: barkRepeatHeight
+    value: 16
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: barkDetail
+    value: 0.656
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: barkMode
+    value: 0
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: barkTint.r
+    value: 1
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: barkTint.g
+    value: 1
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: barkTint.b
+    value: 1
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: barkTint.a
+    value: 1
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: barkShadeStrength
+    value: 0.5
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: farForest
+    value: 
+    objectReference: {fileID: 2800000, guid: c3fdc6c5ab0a4c478c2f3bab15827921, type: 3}
+  - target: {fileID: 0}
+    propertyPath: middleForest
+    value: 
+    objectReference: {fileID: 2800000, guid: 5b7e3b6fbe584b7688c32d29556680ac, type: 3}
+  - target: {fileID: 0}
+    propertyPath: nearForest
+    value: 
+    objectReference: {fileID: 2800000, guid: 496b968c346c4b7c916d8fd527f32ecb, type: 3}
+  - target: {fileID: 0}
+    propertyPath: farColor.r
+    value: 0.44776893
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: farColor.g
+    value: 0.5882353
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: farColor.b
+    value: 0.43137255
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: farColor.a
+    value: 1
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: middleColor.r
+    value: 0.18914048
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: middleColor.g
+    value: 0.5031446
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: middleColor.b
+    value: 0.096515074
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: middleColor.a
+    value: 1
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: nearColor.r
+    value: 0.16
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: nearColor.g
+    value: 0.33
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: nearColor.b
+    value: 0.32
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: nearColor.a
+    value: 1
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: parallax.x
+    value: 0.265
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: parallax.y
+    value: 0.33
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: parallax.z
+    value: 0.58
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: layerRepeatHeight.x
+    value: 10.4
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: layerRepeatHeight.y
+    value: 37
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: layerRepeatHeight.z
+    value: 22
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: vegetationDensity
+    value: 0.86
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: farMode
+    value: 0
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: middleMode
+    value: 0
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: nearMode
+    value: 0
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: forestTintStrength
+    value: 0
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: lowerSky.r
+    value: 0.13594696
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: lowerSky.g
+    value: 0.4433962
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: lowerSky.b
+    value: 0.33159652
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: lowerSky.a
+    value: 1
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: canopySky.r
+    value: 0.71
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: canopySky.g
+    value: 0.86
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: canopySky.b
+    value: 0.93
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: canopySky.a
+    value: 1
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: sunlight.r
+    value: 0.98
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: sunlight.g
+    value: 0.89
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: sunlight.b
+    value: 0.68
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: sunlight.a
+    value: 1
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: canopyHeights.x
+    value: 30
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: canopyHeights.y
+    value: 190
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: lowerLayerOpacity.x
+    value: 0.8
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: lowerLayerOpacity.y
+    value: 0.86
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: lowerLayerOpacity.z
+    value: 0.84
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: canopyLayerOpacity.x
+    value: 0
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: canopyLayerOpacity.y
+    value: 0
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: canopyLayerOpacity.z
+    value: 0
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: useCanopyPalette
+    value: 0
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: canopyFarColor.r
+    value: 0.65
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: canopyFarColor.g
+    value: 0.76
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: canopyFarColor.b
+    value: 0.82
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: canopyFarColor.a
+    value: 1
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: canopyMiddleColor.r
+    value: 0.42
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: canopyMiddleColor.g
+    value: 0.6
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: canopyMiddleColor.b
+    value: 0.66
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: canopyMiddleColor.a
+    value: 1
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: canopyNearColor.r
+    value: 0.3
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: canopyNearColor.g
+    value: 0.48
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: canopyNearColor.b
+    value: 0.49
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: canopyNearColor.a
+    value: 1
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: sunlightIntensity
+    value: 0.96
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: topShading
+    value: 0.65
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: skyGradientStrength
+    value: 0.14
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: forestDistortion
+    value: 0.1
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: nearLayerFade.x
+    value: 2.4
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: nearLayerFade.y
+    value: 5.2
+    objectReference: {fileID: 0}
+  - target: {fileID: 0}
+    propertyPath: showGenerationGizmos
+    value: 0
+    objectReference: {fileID: 0}
+  m_ExcludedProperties:
+  - viewCamera
+  - trunk
+  - sceneryShader
+  - showGenerationGizmos
+  - m_Enabled
+  m_CoupledType:
+    m_NativeTypeID: 0
+    m_ManagedTypePPtr: {fileID: 0}
+    m_ManagedTypeFallback: 
+  m_CoupledProperties: []

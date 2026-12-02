@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a560debb3c192954595bac0fa5457f9d, type: 3}
+  m_Name: Test
+  m_EditorClassIdentifier: Assembly-CSharp::TreeClimb.SceneryProfile
+  barkTexture: {fileID: 2800000, guid: f364cd9774da48738b61353a0e39156f, type: 3}
+  barkMode: 0
+  barkShadow: {r: 0.122641504, g: 0.060500327, b: 0, a: 1}
+  barkLight: {r: 0.509434, g: 0.32229578, b: 0, a: 1}
+  barkTint: {r: 1, g: 1, b: 1, a: 1}
+  barkRepeatHeight: 16
+  barkDetail: 1
+  barkShadeStrength: 0.5
+  farForest: {fileID: 2800000, guid: c3fdc6c5ab0a4c478c2f3bab15827921, type: 3}
+  middleForest: {fileID: 2800000, guid: 5b7e3b6fbe584b7688c32d29556680ac, type: 3}
+  nearForest: {fileID: 2800000, guid: 496b968c346c4b7c916d8fd527f32ecb, type: 3}
+  farMode: 0
+  middleMode: 0
+  nearMode: 0
+  farColor: {r: 0.05992126, g: 0.3207547, b: 0, a: 1}
+  middleColor: {r: 0.15796342, g: 0.5660378, b: 0, a: 1}
+  nearColor: {r: 0.6237919, g: 0.6603774, b: 0.5700427, a: 1}
+  parallax: {x: 0.232, y: 0.33, z: 0.58}
+  layerRepeatHeight: {x: 27, y: 37, z: 22}
+  vegetationDensity: 0.262
+  forestTintStrength: 0.456
+  forestDistortion: 0
+  nearLayerFade: {x: 2.4, y: 5.2}
+  lowerSky: {r: 0.019624414, g: 0.06621874, b: 0.46226418, a: 1}
+  canopySky: {r: 0.5898006, g: 0.8867924, b: 0.8483582, a: 1}
+  sunlight: {r: 0.7924528, g: 0.7003285, b: 0, a: 1}
+  sunlightIntensity: 2.09
+  topShading: 0.248
+  skyGradientStrength: 0.588
+  canopyHeights: {x: 30, y: 190}
+  lowerLayerOpacity: {x: 0.8, y: 0.86, z: 0.84}
+  canopyLayerOpacity: {x: 0, y: 0, z: 0}
+  useCanopyPalette: 0
+  canopyFarColor: {r: 0.65, g: 0.76, b: 0.82, a: 1}
+  canopyMiddleColor: {r: 0.42, g: 0.6, b: 0.66, a: 1}
+  canopyNearColor: {r: 0.3, g: 0.48, b: 0.49, a: 1}
