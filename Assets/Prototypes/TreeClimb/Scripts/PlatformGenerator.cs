@@ -47,8 +47,21 @@ namespace TreeClimb
         public float generationDistanceAhead = 6f;
         [Tooltip("Distance below the highest player Y. Keep this larger than Death Fall Distance to allow recovery.")]
         [Min(1f)] public float platformCleanupDistance = 13f;
-        [Range(0f, 1f)] public float powerupSpawnChance = 0.18f;
+        [Range(0f, 1f), Tooltip("Maximum combined pickup chance per eligible branch. Individual chances scale together above this cap.")]
+        public float powerupSpawnChance = 0.18f;
+        [Range(0f, 1f)] public float springChance = 0.12f;
+        [Range(0f, 1f)] public float freezeChance = 0.05f;
+        [Range(0f, 1f)] public float rocketChance = 0.01f;
+        [Min(0.1f)] public float freezeRadius = 5f;
+        [Min(0.1f)] public float freezeDuration = 5f;
+        public float FreezeRemaining { get; private set; }
+        internal int FrozenEnemyCount => frozenEnemies.Count;
+        readonly HashSet<PlatformEnemy> frozenEnemies = new HashSet<PlatformEnemy>();
+        readonly List<PlatformEnemy> freezeTargets = new List<PlatformEnemy>();
+        readonly List<EnemyProjectile> freezeShots = new List<EnemyProjectile>();
         [SerializeField] Sprite springPowerupSprite;
+        [SerializeField] Sprite freezePowerupSprite;
+        [SerializeField] Sprite rocketPowerupSprite;
         [Tooltip("Primary enemy generation configuration. Positive weights make a type eligible in that stage; zero excludes it.")]
         public List<EnemyDifficultyStage> enemyDifficultyStages = EnemyDifficultyStage.Defaults();
         [Min(0), Tooltip("Minimum generated platforms without a moving/shooting enemy between lethal encounters. Static enemies count as non-lethal. Rejects enemies, never adds platforms.")]
@@ -59,6 +72,7 @@ namespace TreeClimb
         public bool showEnemyDifficultyDebug;
 #endif
         int highestEnemyProgressionScore, lastLethalPlatformIndex = -1;
+        int lastEnemyIndex = -2, lastPowerupIndex = -2;
         public int ProceduralPlatformsGenerated { get; private set; }
         public int EnemyPlatformsEvaluated { get; private set; }
         public int EnemyChancePasses { get; private set; }
@@ -115,6 +129,7 @@ namespace TreeClimb
         [Min(0f)] public float enemyVerticalTravelRange = 0.6f;
         [Min(0.1f)] public float enemyStompBounceStrength = 12f;
         [Min(0)] public int movingEnemyKillScore = 50;
+        [Min(0)] public int staticEnemyKillScore = 25;
         [Min(0f)] public float horizontalKnockback = 6f;
         [Min(0f)] public float verticalKnockback = 4f;
         [Min(0f)] public float enemySteeringSuppression = 0.2f;
@@ -259,6 +274,7 @@ namespace TreeClimb
         public void SetRunning(bool running) => IsRunning = running;
         public void ClearRun()
         {
+            EndFreeze();
             IsRunning = false;
             foreach (var branch in Platforms)
             {
@@ -269,6 +285,7 @@ namespace TreeClimb
             Platforms.Clear();
             TotalSpawned = TotalRemoved = 0;
             highestEnemyProgressionScore = 0; lastLethalPlatformIndex = -1;
+            lastEnemyIndex = lastPowerupIndex = -2;
             ProceduralPlatformsGenerated = EnemyPlatformsEvaluated = EnemyChancePasses = StaticEnemiesGenerated = MovingEnemiesGenerated = ShootingEnemiesGenerated = 0;
             EnemyPlacementSkips = EnemySafetySkips = EnemyWeightSkips = 0;
         }
@@ -296,11 +313,18 @@ namespace TreeClimb
             }
         }
 
-        void GenerateAhead()
+        internal void EnsureFlightCoverage(float nextY)
+        {
+            if (nextY + MaximumGenerationGap > lastPosition.y)
+                GenerateAhead(nextY + generationDistanceAhead);
+        }
+
+        void GenerateAhead(float minimumHeight = float.NegativeInfinity)
         {
             float maxGap = MaximumGenerationGap;
             float targetHeight = Mathf.Max(player.transform.position.y + Mathf.Max(generationDistanceAhead, platformsAhead * maxGap),
                 viewCamera.transform.position.y + viewCamera.orthographicSize + maxGap);
+            targetHeight = Mathf.Max(targetHeight, minimumHeight);
             var prefabShape = platformPrefab.GetComponent<BoxCollider2D>();
             float halfWidth = prefabShape.size.x * Mathf.Abs(platformPrefab.transform.lossyScale.x) * 0.5f;
             float range = Mathf.Max(0f, Mathf.Min(horizontalSpawnRange, player.horizontalLimit - halfWidth));
@@ -495,14 +519,15 @@ namespace TreeClimb
             var stage = CurrentEnemyStage; // Evaluated once for each new generated slot, never retroactively.
             // Leave the first few jumps safe. Extras share the branch's lifetime.
             if (branch.transform.position.y < 4f) return;
-            if (contentRandom.NextDouble() < powerupSpawnChance)
+            int index = TotalSpawned - 1;
+            if (index - lastPowerupIndex > 1 && TrySpawnPowerup(branch, CurrentRunScore))
             {
-                SpawnSpring(branch);
+                lastPowerupIndex = index;
+                return;
             }
             EnemyPlatformsEvaluated++;
-            // Consume the same single chance sample even in zero-chance stages, preserving platform/type RNG.
             double chance = contentRandom.NextDouble();
-            if (stage == null || chance >= Mathf.Clamp01(stage.enemyChance)) return;
+            if (index - lastEnemyIndex <= 1 || stage == null || chance >= Mathf.Clamp01(stage.enemyChance)) return;
             EnemyChancePasses++;
             SpawnEnemy(branch, stage);
 #if UNITY_EDITOR
@@ -524,54 +549,57 @@ namespace TreeClimb
             if (total <= 0f) { EnemyWeightSkips++; return; }
             double choice = enemyRandom.NextDouble() * total;
             var type = choice < staticWeight ? PlatformEnemyType.Static : choice < staticWeight + movingWeight ? PlatformEnemyType.Moving : PlatformEnemyType.Shooting;
-            bool moving = type == PlatformEnemyType.Moving;
             int index = TotalSpawned - 1;
             if (type != PlatformEnemyType.Static && lastLethalPlatformIndex >= 0 &&
                 index - lastLethalPlatformIndex <= Mathf.Max(0, minimumSafePlatformsBetweenLethalEnemies))
             { EnemySafetySkips++; return; }
+            if (!TryPlaceEnemy(branch, type, lastPosition, lastHorizontalTravel, lastVerticalTravel, pendingPosition.y))
+            { EnemyPlacementSkips++; return; }
+            lastEnemyIndex = index;
+            if (type != PlatformEnemyType.Static) lastLethalPlatformIndex = index;
+            if (type == PlatformEnemyType.Static) StaticEnemiesGenerated++;
+            else if (type == PlatformEnemyType.Moving) MovingEnemiesGenerated++;
+            else ShootingEnemiesGenerated++;
+        }
+
+        bool TryPlaceEnemy(GameObject branch, PlatformEnemyType type, Vector2 arrivalPosition,
+            float arrivalTravelX, float arrivalTravelY, float nextY)
+        {
+            var platform = branch.GetComponent<BoxCollider2D>();
+            bool moving = type == PlatformEnemyType.Moving;
             var prefab = moving ? movingEnemyPrefab : type == PlatformEnemyType.Shooting ? shootingEnemyPrefab : staticEnemyPrefab;
-            if (type == PlatformEnemyType.Shooting && prefab.GetComponent<PlatformEnemyShooter>() == null) { EnemyPlacementSkips++; return; }
+            if (prefab == null || (type == PlatformEnemyType.Shooting &&
+                (enemyProjectilePrefab == null || prefab.GetComponent<PlatformEnemyShooter>() == null))) return false;
             var enemyShape = prefab.GetComponent<BoxCollider2D>();
             float halfWidth = enemyShape.size.x * Mathf.Abs(prefab.transform.lossyScale.x) * 0.5f;
             float halfHeight = enemyShape.size.y * Mathf.Abs(prefab.transform.lossyScale.y) * 0.5f;
             Vector2 center = branch.transform.TransformPoint(platform.offset);
             float platformHalfWidth = platform.size.x * Mathf.Abs(branch.transform.lossyScale.x) * 0.5f;
             float platformHalfHeight = platform.size.y * Mathf.Abs(branch.transform.lossyScale.y) * 0.5f;
-            if (halfWidth > platformHalfWidth || halfWidth > player.horizontalLimit) { EnemyPlacementSkips++; return; }
+            if (halfWidth > platformHalfWidth || halfWidth > player.horizontalLimit) return false;
             float left = Mathf.Max(center.x - platformHalfWidth + halfWidth, -player.horizontalLimit + halfWidth);
             float right = Mathf.Min(center.x + platformHalfWidth - halfWidth, player.horizontalLimit - halfWidth);
-            if (left > right) { EnemyPlacementSkips++; return; }
-            float x = Mathf.Clamp(center.x, left, right), horizontal = 0f, vertical = 0f;
+            if (left > right) return false;
             var axis = enemyRandom.NextDouble() < enemyHorizontalMovementChance ? PlatformerMovementAxis.Horizontal : PlatformerMovementAxis.Vertical;
-            if (type != PlatformEnemyType.Static)
-            {
-                // Preserve a full player-width landing strip throughout the entire sweep.
-                // Put the obstacle on the far side of the arrival, leaving the near side free.
-                if (branch.GetComponentInChildren<LeafPowerup>() != null) { EnemyPlacementSkips++; return; }
-                float playerWidth = player.GetComponent<BoxCollider2D>().size.x * Mathf.Abs(player.transform.lossyScale.x);
-                float available = platformHalfWidth * 2f - halfWidth * 2f - playerWidth - 0.15f;
-                if (available < 0f) { EnemyPlacementSkips++; return; }
-                horizontal = moving && axis == PlatformerMovementAxis.Horizontal ? Mathf.Min(enemyHorizontalTravelRange, available) : 0f;
-                var mover = branch.GetComponent<PlatformerMovingPlatform>();
-                float sweepY = mover != null && mover.axis == PlatformerMovementAxis.Vertical ? mover.TravelDistance : 0f;
-                float sweepX = mover != null && mover.axis == PlatformerMovementAxis.Horizontal ? mover.TravelDistance : 0f;
-                float verticalRoom = pendingPosition.y - center.y - sweepY - VerticalTravelLimit * 0.5f - platformHalfHeight * 2f - halfHeight * 2f - minimumPlatformClearance;
-                vertical = moving && axis == PlatformerMovementAxis.Vertical ? Mathf.Min(enemyVerticalTravelRange, Mathf.Max(0f, verticalRoom)) : 0f;
-                if (moving && (axis == PlatformerMovementAxis.Horizontal ? horizontal : vertical) <= 0.01f) { EnemyPlacementSkips++; return; }
-                float arrival = GetHorizontalDelta(lastPosition.x, center.x);
-                float side = arrival >= 0f ? 1f : -1f;
-                x = center.x + side * (platformHalfWidth - halfWidth - horizontal * 0.5f);
-                float landingX = center.x - side * (platformHalfWidth - playerWidth * 0.5f - 0.05f);
-                float dy = center.y - lastPosition.y + lastVerticalTravel + sweepY;
-                if (Mathf.Abs(GetHorizontalDelta(lastPosition.x, landingX)) + lastHorizontalTravel + sweepX > HorizontalReach(dy)) { EnemyPlacementSkips++; return; }
-                if (x - horizontal * 0.5f < left || x + horizontal * 0.5f > right) { EnemyPlacementSkips++; return; }
-            }
-            if (type == PlatformEnemyType.Static) StaticEnemiesGenerated++;
-            else
-            {
-                lastLethalPlatformIndex = index;
-                if (moving) MovingEnemiesGenerated++; else ShootingEnemiesGenerated++;
-            }
+            // Preserve a full player-width landing strip throughout the entire sweep.
+            // Put the obstacle on the far side of the arrival, leaving the near side free.
+            float playerWidth = player.GetComponent<BoxCollider2D>().size.x * Mathf.Abs(player.transform.lossyScale.x);
+            float available = platformHalfWidth * 2f - halfWidth * 2f - playerWidth - 0.15f;
+            if (available < 0f) return false;
+            float horizontal = moving && axis == PlatformerMovementAxis.Horizontal ? Mathf.Min(enemyHorizontalTravelRange, available) : 0f;
+            var mover = branch.GetComponent<PlatformerMovingPlatform>();
+            float sweepY = mover != null && mover.axis == PlatformerMovementAxis.Vertical ? mover.TravelDistance : 0f;
+            float sweepX = mover != null && mover.axis == PlatformerMovementAxis.Horizontal ? mover.TravelDistance : 0f;
+            float verticalRoom = nextY - center.y - sweepY - VerticalTravelLimit * 0.5f - platformHalfHeight * 2f - halfHeight * 2f - minimumPlatformClearance;
+            float vertical = moving && axis == PlatformerMovementAxis.Vertical ? Mathf.Min(enemyVerticalTravelRange, Mathf.Max(0f, verticalRoom)) : 0f;
+            if (moving && (axis == PlatformerMovementAxis.Horizontal ? horizontal : vertical) <= 0.01f) return false;
+            float arrival = GetHorizontalDelta(arrivalPosition.x, center.x);
+            float side = arrival >= 0f ? 1f : -1f;
+            float x = center.x + side * (platformHalfWidth - halfWidth - horizontal * 0.5f);
+            float landingX = center.x - side * (platformHalfWidth - playerWidth * 0.5f - 0.05f);
+            float dy = center.y - arrivalPosition.y + arrivalTravelY + sweepY;
+            if (Mathf.Abs(GetHorizontalDelta(arrivalPosition.x, landingX)) + arrivalTravelX + sweepX > HorizontalReach(dy)) return false;
+            if (x - horizontal * 0.5f < left - 0.001f || x + horizontal * 0.5f > right + 0.001f) return false;
             var enemy = Instantiate(prefab);
             enemy.transform.position = new Vector3(x, center.y + platformHalfHeight + halfHeight, 0f);
             enemy.transform.SetParent(branch.transform, true);
@@ -583,7 +611,13 @@ namespace TreeClimb
                 enemy.GetComponent<PlatformEnemyShooter>().Configure(enemyProjectilePrefab, enemyFireInterval, enemyProjectileSpeed,
                     enemyProjectileLifetime, enemyProjectileSize, enemyShootingRange);
             }
-            else enemy.Configure(horizontalKnockback, verticalKnockback, enemyKnockbackCooldown, enemySteeringSuppression);
+            else
+            {
+                enemy.Configure(horizontalKnockback, verticalKnockback, enemyKnockbackCooldown, enemySteeringSuppression);
+                enemy.killScoreReward = staticEnemyKillScore;
+                enemy.stompBounceStrength = enemyStompBounceStrength;
+            }
+            return true;
         }
 
         SpriteRenderer ApplyPlatformSprite(GameObject branch, Sprite sprite, bool moving = false)
@@ -637,36 +671,138 @@ namespace TreeClimb
         }
 #endif
 
-        void SpawnSpring(GameObject branch)
+        bool TrySpawnPowerup(GameObject branch, int score)
         {
-            var extra = new GameObject("Leaf seed", typeof(BoxCollider2D), typeof(LeafPowerup));
-            // Set world size before parenting so the branch's thin Y scale doesn't squash the extra.
-            var branchCollider = branch.GetComponent<BoxCollider2D>();
-            // Collider bounds can still describe the prefab's old position before the first physics step.
-            float top = branch.transform.TransformPoint(branchCollider.offset + Vector2.up * branchCollider.size.y * 0.5f).y;
-            extra.transform.position = new Vector3(branch.transform.position.x,
-                top + 0.7f, 0);
-            extra.transform.localScale = new Vector3(0.35f, 0.35f, 1f);
-            extra.transform.SetParent(branch.transform, true);
+            if (score < 500) return false;
+            float spring = branch.GetComponent<PlatformerMovingPlatform>() == null ? springChance : 0f;
+            float freeze = score >= 1000 ? freezeChance : 0f;
+            float rocket = score >= 3000 ? rocketChance : 0f;
+            float total = spring + freeze + rocket;
+            if (contentRandom.NextDouble() >= Mathf.Min(powerupSpawnChance, total)) return false;
+            double pick = contentRandom.NextDouble() * total;
+            return SpawnPowerup(branch, pick < spring ? ClimbPowerup.Spring :
+                pick < spring + freeze ? ClimbPowerup.Freeze : ClimbPowerup.Rocket);
+        }
 
-            var renderer = new GameObject("Pickup art", typeof(SpriteRenderer)).GetComponent<SpriteRenderer>();
-            renderer.transform.SetParent(extra.transform, false);
-            var branchRenderer = branch.GetComponentInChildren<SpriteRenderer>(true);
-            if (branchRenderer != null) renderer.sharedMaterial = branchRenderer.sharedMaterial;
-            renderer.sortingOrder = 1;
-            if (springPowerupSprite != null)
+        bool SpawnPowerup(GameObject branch, ClimbPowerup kind)
+        {
+            bool spring = kind == ClimbPowerup.Spring;
+            Sprite sprite = spring ? springPowerupSprite : kind == ClimbPowerup.Freeze ? freezePowerupSprite : rocketPowerupSprite;
+            if (sprite == null || (spring && branch.GetComponent<PlatformerMovingPlatform>() != null)) return false;
+            var surface = branch.GetComponent<BoxCollider2D>();
+            Vector3 top = branch.transform.TransformPoint(surface.offset + Vector2.up * surface.size.y * 0.5f);
+            // The opaque artwork spans one world unit inside a padded, 1.4-unit sprite.
+            const float size = 0.64f;
+            var pickup = new GameObject(kind.ToString());
+            pickup.transform.position = top + Vector3.up * (spring ? size * 0.5f : 0.7f);
+            pickup.transform.localScale = Vector3.one * size;
+            pickup.transform.SetParent(branch.transform, true);
+            var art = pickup.AddComponent<SpriteRenderer>();
+            var branchArt = branch.GetComponentInChildren<SpriteRenderer>();
+            art.sharedMaterial = branchArt.sharedMaterial;
+            art.sortingLayerID = branchArt.sortingLayerID;
+            art.sortingOrder = branchArt.sortingOrder + 3;
+            art.sprite = sprite;
+            pickup.AddComponent<BoxCollider2D>().size = new Vector2(0.94f, 0.98f);
+            pickup.AddComponent<LeafPowerup>().Configure(kind, this, sprite);
+            return true;
+        }
+
+        internal void ActivateFreeze(Sprite sprite)
+        {
+            FreezeRemaining = Mathf.Max(0.1f, freezeDuration);
+            player.ShowFreeze(sprite);
+            // Resolve existing threats in the pickup callback. Later arrivals check the
+            // same aura during their own physics steps, including newly spawned threats.
+            GetComponentsInChildren(false, freezeTargets);
+            foreach (var enemy in freezeTargets) TryFreezeEnemy(enemy);
+            freezeTargets.Clear();
+            GetComponentsInChildren(false, freezeShots);
+            foreach (var shot in freezeShots)
+                if (FreezeIntercepts(shot.Body.position, Vector2.zero)) shot.Despawn();
+            freezeShots.Clear();
+        }
+
+        internal void TickFreeze()
+        {
+            if (FreezeRemaining <= 0f || !IsRunning) return;
+            FreezeRemaining = Mathf.Max(0f, FreezeRemaining - Time.fixedDeltaTime);
+            if (FreezeRemaining <= 0f) EndFreeze();
+        }
+
+        internal void TryFreezeEnemy(PlatformEnemy enemy)
+        {
+            if (FreezeRemaining <= 0f || enemy.IsFrozen || !enemy.IsAlive) return;
+            Vector2 nearest = enemy.CurrentPhysicsBounds.ClosestPoint(player.Body.position);
+            if ((nearest - player.Body.position).sqrMagnitude > freezeRadius * freezeRadius) return;
+            frozenEnemies.Add(enemy);
+            enemy.SetFrozen(true);
+        }
+
+        internal bool FreezeIntercepts(Vector2 shotPosition, Vector2 travel)
+        {
+            if (FreezeRemaining <= 0f) return false;
+            Vector2 toPlayer = player.Body.position - shotPosition;
+            float t = travel.sqrMagnitude > 0f ? Mathf.Clamp01(Vector2.Dot(toPlayer, travel) / travel.sqrMagnitude) : 0f;
+            return (toPlayer - travel * t).sqrMagnitude <= freezeRadius * freezeRadius;
+        }
+
+        internal void ForgetFrozenEnemy(PlatformEnemy enemy) => frozenEnemies.Remove(enemy);
+
+        void EndFreeze()
+        {
+            FreezeRemaining = 0f;
+            foreach (var enemy in frozenEnemies)
+                if (enemy != null) enemy.SetFrozen(false);
+            frozenEnemies.Clear();
+            if (player != null) player.HideFreeze();
+        }
+
+        // Use the ordinary spawn and fit paths while paused, bypassing only the encounter rolls.
+        internal bool DebugSpawn(ClimbPowerup? pickup, PlatformEnemyType enemyType)
+        {
+            if (gameManager == null || !gameManager.IsPaused || !gameManager.DebugControlsAvailable) return false;
+            var candidates = new List<Transform>();
+            Vector2 origin = player.Body.position;
+            foreach (var branch in Platforms)
             {
-                renderer.sprite = springPowerupSprite;
-                renderer.transform.localScale = new Vector3(1.37f, 1.37f, 1f);
+                if (branch == null || !branch.GetComponent<BoxCollider2D>().isActiveAndEnabled ||
+                    branch.GetComponentInChildren<LeafPowerup>() != null || branch.GetComponentInChildren<PlatformEnemy>() != null) continue;
+                float above = branch.position.y - origin.y;
+                if (above >= 0.1f && above < viewCamera.orthographicSize) candidates.Add(branch);
             }
-            else if (branch.TryGetComponent<SpriteRenderer>(out var legacyRenderer))
+            candidates.Sort((a, b) => a.position.y.CompareTo(b.position.y));
+            foreach (var branch in candidates)
             {
-                renderer.sprite = legacyRenderer.sprite;
-                renderer.color = new Color(0.4f, 1f, 0.35f);
+                if (pickup.HasValue)
+                {
+                    if (SpawnPowerup(branch.gameObject, pickup.Value)) return true;
+                    continue;
+                }
+                float nextY = branch.position.y + MaximumGenerationGap;
+                foreach (var other in Platforms)
+                    if (other != null && other.position.y > branch.position.y)
+                        nextY = Mathf.Min(other.position.y, nextY);
+                if (TryPlaceEnemy(branch.gameObject, enemyType, origin, 0f, 0f, nextY)) return true;
             }
-            var collider = extra.GetComponent<BoxCollider2D>();
-            collider.size = Vector2.one;
-            collider.isTrigger = true;
+            return false;
+        }
+
+        internal void EndEncounters()
+        {
+            EndFreeze();
+            IsRunning = false;
+            foreach (var shot in GetComponentsInChildren<EnemyProjectile>()) shot.Despawn();
+            foreach (var enemy in GetComponentsInChildren<PlatformEnemy>())
+            {
+                enemy.gameObject.SetActive(false);
+                Destroy(enemy.gameObject);
+            }
+            foreach (var pickup in GetComponentsInChildren<LeafPowerup>())
+            {
+                pickup.gameObject.SetActive(false);
+                Destroy(pickup.gameObject);
+            }
         }
 
         float RandomRange(float min, float max) => Mathf.Lerp(min, max, (float)random.NextDouble());

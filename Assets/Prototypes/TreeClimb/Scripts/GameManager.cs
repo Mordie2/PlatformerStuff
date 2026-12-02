@@ -35,6 +35,8 @@ namespace TreeClimb
         [Tooltip("Game Over after falling this far below the highest world Y reached this run.")]
         [Min(1f)] public float deathFallDistance = 10f;
         [Min(0.01f)] public float scoreScale = 100f;
+        [Header("End-of-run rewards")]
+        public PlatformerCollectibleRewards collectibleRewards = new PlatformerCollectibleRewards();
         public float MaximumHeight { get; private set; }
         public int HeightScore { get; private set; }
         public int EnemyBonusScore { get; private set; }
@@ -63,6 +65,11 @@ namespace TreeClimb
             // Editor defaults remain keyboard; standalone Android starts with tilt.
             if (Application.isMobilePlatform) player.SetControlMode(PlatformerControlMode.DeviceTilt);
             RefreshUI();
+        }
+        // Runs before enemies and shooters so every affected enemy thaws on the same step.
+        void FixedUpdate()
+        {
+            if (State == PlatformerRunState.Playing && !IsPaused) platformGenerator.TickFreeze();
         }
         void Update()
         {
@@ -100,8 +107,8 @@ namespace TreeClimb
             UpdateHeightScore();
             State = PlatformerRunState.GameOver;
             player.Stop();
-            platformGenerator.SetRunning(false);
-            var result = new PlatformerRunResult(Score, MaximumHeight, CalculateXp(Score));
+            platformGenerator.EndEncounters();
+            var result = new PlatformerRunResult(Score, MaximumHeight, CalculateXp(Score), collectibleRewards.FinishRun(Score));
             LastResult = result;
             RefreshUI();
             RunFinished?.Invoke(result);
@@ -168,7 +175,45 @@ namespace TreeClimb
         {
             if (!IsPaused || !DebugControlsAvailable) return;
             debugExpanded = !debugExpanded;
+            if (debugExpanded)
+            {
+                if (spawnStatus == null) CreateSpawnControls();
+                spawnStatus.text = platformGenerator.FreezeRemaining > 0f
+                    ? $"Freeze active   {platformGenerator.FreezeRemaining:F1} s remaining   {platformGenerator.FrozenEnemyCount} frozen"
+                    : "Freeze inactive";
+            }
             RefreshUI();
+        }
+        Text spawnStatus;
+        void CreateSpawnControls()
+        {
+            var template = calibrateButton.GetComponent<Button>();
+            AddSpawnButton(template, 0, "Spring", ClimbPowerup.Spring, default);
+            AddSpawnButton(template, 1, "Freeze", ClimbPowerup.Freeze, default);
+            AddSpawnButton(template, 2, "Rocket", ClimbPowerup.Rocket, default);
+            AddSpawnButton(template, 3, "Static enemy", null, PlatformEnemyType.Static);
+            AddSpawnButton(template, 4, "Moving enemy", null, PlatformEnemyType.Moving);
+            AddSpawnButton(template, 5, "Shooter", null, PlatformEnemyType.Shooting);
+            spawnStatus = Instantiate(controlModeLabel, debugControlsPanel.transform);
+            spawnStatus.name = "Spawn feedback";
+            spawnStatus.rectTransform.anchoredPosition = new Vector2(0f, -269f);
+            spawnStatus.fontSize = 22;
+        }
+        void AddSpawnButton(Button template, int index, string label, ClimbPowerup? pickup, PlatformEnemyType enemy)
+        {
+            var button = Instantiate(template, debugControlsPanel.transform);
+            button.name = "Spawn " + label;
+            var rect = (RectTransform)button.transform;
+            rect.anchoredPosition = new Vector2((index % 3 - 1) * 218f, -145f - index / 3 * 62f);
+            rect.sizeDelta = new Vector2(205f, 54f);
+            button.GetComponentInChildren<Text>(true).text = label;
+            button.onClick = new Button.ButtonClickedEvent();
+            button.onClick.AddListener(() =>
+            {
+                bool placed = platformGenerator.DebugSpawn(pickup, enemy);
+                spawnStatus.text = placed ? label + " spawned above you" : "No free branch nearby. Climb a little higher.";
+            });
+            button.gameObject.SetActive(true);
         }
         public static int CalculateXp(int score) => score < 500 ? 5 : score < 1000 ? 10 :
             score < 2000 ? 15 : score < 3000 ? 20 : 30;
@@ -193,7 +238,12 @@ namespace TreeClimb
                 player.controlMode == PlatformerControlMode.TouchButtons ? "Touch buttons" :
                 player.TiltAvailable ? "Device tilt" : "Tilt unavailable - choose Touch");
             if (LastResult.HasValue)
-                finalHeightLabel.text = "GAME OVER\n\nScore: " + Score + "\nXP earned: " + LastResult.Value.XpReward;
+            {
+                var result = LastResult.Value;
+                finalHeightLabel.text = "GAME OVER\n\nScore: " + result.FinalScore + "\nXP earned: " + result.XpReward;
+                if (result.CollectibleReward != null)
+                    finalHeightLabel.text += "\n<size=26>Collectible discovered: " + result.CollectibleReward + "</size>";
+            }
         }
         // Apply before starting; never change the main game's progression or save data.
         public void Configure(PlatformerGameplaySettings settings)

@@ -111,6 +111,7 @@ namespace TreeClimb.Editor
             if (Begin("Static Enemy", false))
             {
                 Field("staticEnemyPrefab", "Static Enemy Prefab");
+                Field("staticEnemyKillScore", "Kill Score Reward");
                 Field("horizontalKnockback", "Knockback X", "Minimum outward speed after contact, so incoming velocity cannot cancel the hit. Zero leaves X unchanged.");
                 Field("verticalKnockback", "Knockback Y", "Downward velocity change. A supporting platform may still apply its normal recovery bounce.");
                 Field("enemySteeringSuppression", "Steering Suppression (s)", "Seconds before steering resumes after a horizontal hit; does not block platform bouncing.");
@@ -142,8 +143,15 @@ namespace TreeClimb.Editor
             End();
             if (Begin("Powerups", false))
             {
-                Percent("powerupSpawnChance", "Powerup Chance", "Chance per generated eligible-height branch to spawn the existing boosted-bounce seed.");
+                Percent("powerupSpawnChance", "Combined Chance Cap", "Individual chances scale proportionally when their total exceeds this cap. At least one branch separates pickups.");
+                Percent("springChance", "Spring Chance", "Chance per stationary branch from 500 score.");
+                Percent("freezeChance", "Freeze Chance", "Chance per branch from 1000 score.");
+                Percent("rocketChance", "Rocket Chance", "Chance per branch from 3000 score.");
+                Field("freezeRadius", "Freeze Radius (u)");
+                Field("freezeDuration", "Freeze Duration (s)");
                 Field("springPowerupSprite", "Spring Powerup Sprite");
+                Field("freezePowerupSprite", "Freeze Powerup Sprite");
+                Field("rocketPowerupSprite", "Rocket Powerup Sprite");
             }
             End();
             if (Begin("Advanced Generation / Reachability", false))

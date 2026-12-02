@@ -43,7 +43,7 @@ namespace TreeClimb
         void FixedUpdate()
         {
             if (!initialized) Initialize();
-            if (stopped || !enemy.IsAlive || enemy.Type != PlatformEnemyType.Shooting || generator == null || !generator.IsRunning) return;
+            if (stopped || !enemy.IsAlive || enemy.IsFrozen || enemy.Type != PlatformEnemyType.Shooting || generator == null || !generator.IsRunning) return;
             var manager = generator.gameManager;
             if (manager == null || manager.State != PlatformerRunState.Playing || manager.IsPaused) return;
             var target = manager.player;
@@ -51,8 +51,13 @@ namespace TreeClimb
             Vector2 origin = enemy.CurrentPhysicsBounds.center;
             Vector2 aim = target.Body.position - origin;
             if (aim.sqrMagnitude < 0.0001f || aim.sqrMagnitude > maximumShootingDistance * maximumShootingDistance ||
-                !Visible(manager.viewCamera, origin) || !Visible(manager.viewCamera, target.Body.position)) return;
+                !Visible(manager.viewCamera, origin) || !Visible(manager.viewCamera, target.Body.position))
+            {
+                enemy.SetShotWarning(false);
+                return;
+            }
             remaining -= Time.fixedDeltaTime;
+            enemy.SetShotWarning(remaining > 0f && remaining <= 0.65f);
             if (remaining > 0f) return;
             remaining = Mathf.Max(0.1f, fireInterval);
             var direction = aim.normalized;
@@ -68,6 +73,7 @@ namespace TreeClimb
             return viewport.z > 0f && viewport.x >= 0f && viewport.x <= 1f && viewport.y >= 0f && viewport.y <= 1f;
         }
         internal void Track(EnemyProjectile projectile) => projectiles.Add(projectile);
+        internal void CancelPendingShot() => remaining = Mathf.Max(0.1f, fireInterval);
         internal void Forget(EnemyProjectile projectile) => projectiles.Remove(projectile);
         public void StopAttacking() { stopped = true; ClearProjectiles(); }
         void ClearProjectiles()

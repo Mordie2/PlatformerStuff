@@ -5,8 +5,16 @@ namespace TreeClimb
         public int FinalScore { get; }
         public float MaxHeightReached { get; }
         public int XpReward { get; }
+        public string CollectibleReward { get; }
         public PlatformerRunResult(int score, float maxHeight, int xp)
-        { FinalScore = score; MaxHeightReached = maxHeight; XpReward = xp; }
+            : this(score, maxHeight, xp, null) { }
+        public PlatformerRunResult(int score, float maxHeight, int xp, string collectibleReward)
+        {
+            FinalScore = score;
+            MaxHeightReached = maxHeight;
+            XpReward = xp;
+            CollectibleReward = collectibleReward;
+        }
     }
 
     // Optional overrides; unspecified values preserve the existing Inspector configuration.

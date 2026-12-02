@@ -31,6 +31,18 @@ namespace TreeClimb
         public bool IsAlive { get; private set; }
         public bool HasBoost { get; private set; }
         public bool IsPaused { get; private set; }
+        [Header("Powerups")]
+        [Min(1f), Tooltip("Spring takeoff speed relative to a normal bounce. Height scales with its square.")]
+        public float springSpeedMultiplier = 1.35f;
+        [Min(0.1f)] public float rocketSpeed = 12f;
+        [Min(0.1f)] public float rocketDuration = 1.65f;
+        [Range(0f, 2f)] public float rocketSteeringMultiplier = 1f;
+        [Min(0f)] public float rocketExitProtection = 0.4f;
+        public bool IsFlying => flightRemaining > 0f;
+        public bool ProtectedFromEnemies => IsFlying || protectionRemaining > 0f;
+        float flightRemaining, protectionRemaining;
+        PlatformGenerator flightGenerator;
+        SpriteRenderer powerupVisual, freezeVisual;
         Vector2 pausedVelocity;
         float pausedAngularVelocity, pausedAt;
         public float HighestY { get; private set; }
@@ -42,6 +54,7 @@ namespace TreeClimb
         float verticalSpeedBeforePhysics, knockbackUntil, enemyKnockbackCooldownUntil;
         readonly HashSet<Collider2D> bouncedContacts = new HashSet<Collider2D>();
         BoxCollider2D playerShape;
+        readonly List<Collider2D> defenceOverlaps = new List<Collider2D>(8);
         float feetBeforePhysics;
         float lastBounceFixedTime = float.NegativeInfinity;
         float lastStompFixedTime = float.NegativeInfinity;
@@ -154,6 +167,7 @@ namespace TreeClimb
             BounceCount = 0;
             LastBounceSpeed = verticalSpeedBeforePhysics = knockbackUntil = enemyKnockbackCooldownUntil = 0f;
             HasBoost = false;
+            ClearPowerups();
             lastBounceFixedTime = lastStompFixedTime = StepTime = float.NegativeInfinity;
             bouncedContacts.Clear();
             ResetInput();
@@ -176,10 +190,29 @@ namespace TreeClimb
         {
             if (!IsAlive || IsPaused) return;
             HighestY = Mathf.Max(HighestY, Body.position.y);
-            Body.gravityScale = gravityScale;
             var velocity = Body.linearVelocity;
+            float delta = Time.fixedDeltaTime;
+            if (IsFlying)
+            {
+                Body.gravityScale = 0f;
+                velocity.y = Mathf.MoveTowards(Mathf.Max(0f, velocity.y), rocketSpeed, rocketSpeed * 6f * delta);
+                flightGenerator.EnsureFlightCoverage(Body.position.y + velocity.y * delta);
+                flightRemaining = Mathf.Max(0f, flightRemaining - delta);
+                if (!IsFlying)
+                {
+                    protectionRemaining = rocketExitProtection;
+                    Body.gravityScale = gravityScale;
+                }
+            }
+            else
+            {
+                Body.gravityScale = gravityScale;
+                protectionRemaining = Mathf.Max(0f, protectionRemaining - delta);
+            }
+            if (powerupVisual != null) powerupVisual.enabled = IsFlying;
+            float steering = IsFlying ? rocketSteeringMultiplier : 1f;
             if (Time.time >= knockbackUntil)
-                velocity.x = Mathf.MoveTowards(velocity.x, horizontalInput * moveSpeed + windStrength,
+                velocity.x = Mathf.MoveTowards(velocity.x, horizontalInput * moveSpeed * steering + windStrength,
                     (Mathf.Abs(horizontalInput) < 0.001f ? deceleration : acceleration) * Time.fixedDeltaTime);
             if (Mathf.Abs(Body.position.x) > horizontalLimit)
             {
@@ -198,7 +231,7 @@ namespace TreeClimb
                 playerShape.size.y * Mathf.Abs(transform.lossyScale.y) * 0.5f;
             StepStartBounds = new Bounds(Body.position + Vector2.Scale(playerShape.offset, transform.lossyScale),
                 Vector2.Scale(playerShape.size, new Vector2(Mathf.Abs(transform.lossyScale.x), Mathf.Abs(transform.lossyScale.y))));
-            StepVelocity = velocity + Vector2.down * (Gravity * Time.fixedDeltaTime);
+            StepVelocity = velocity + Physics2D.gravity * (Body.gravityScale * Time.fixedDeltaTime);
             StepTime = Time.fixedTime;
         }
 
@@ -207,7 +240,7 @@ namespace TreeClimb
         void OnCollisionExit2D(Collision2D collision) => bouncedContacts.Remove(collision.collider);
         void TryBounce(Collision2D collision)
         {
-            if (!IsAlive || IsPaused || lastBounceFixedTime == Time.fixedTime ||
+            if (!IsAlive || IsPaused || IsFlying || lastBounceFixedTime == Time.fixedTime ||
                 collision.collider.GetComponent<PlatformEffector2D>() == null) return;
             foreach (var enemy in collision.collider.GetComponentsInChildren<PlatformEnemy>())
                 enemy.ResolvePlatformContact(this);
@@ -224,7 +257,9 @@ namespace TreeClimb
             foreach (var contact in collision.contacts)
             {
                 if (contact.normal.y < 0.5f) continue;
-                ApplyBounce(HasBoost ? boostedBounceSpeed : bounceSpeed, false);
+                var pickup = collision.collider.GetComponentInChildren<LeafPowerup>();
+                if (pickup == null || !pickup.TryLandOnBase(this))
+                    ApplyBounce(HasBoost ? boostedBounceSpeed : bounceSpeed, false);
                 bouncedContacts.Add(collision.collider);
                 if (mover != null) mover.ReleaseBouncingPlayer();
                 if (breakable != null) breakable.OnPlayerBounce();
@@ -253,6 +288,72 @@ namespace TreeClimb
             return true;
         }
         public void CollectBoost() { if (IsAlive && !IsPaused) HasBoost = true; }
+        // A pickup and a hazard can enter on the same step. Resolve the pickup before damage
+        // regardless of the order in which the physics engine dispatches trigger callbacks.
+        internal void CollectOverlappingDefences()
+        {
+            var filter = new ContactFilter2D { useTriggers = true };
+            playerShape.Overlap(filter, defenceOverlaps);
+            foreach (var hit in defenceOverlaps)
+                if (hit.TryGetComponent<LeafPowerup>(out var pickup)) pickup.TryCollectDefence(playerShape);
+        }
+        internal void BounceFromSpring()
+        {
+            ApplyBounce(bounceSpeed * springSpeedMultiplier, false);
+        }
+        // Check horizontal overlap at the instant descending feet cross the top.
+        internal bool CrossesTop(Bounds target, Vector2 targetVelocity)
+        {
+            if (StepTime != Time.fixedTime || StepVelocity.y >= 0f) return false;
+            Vector2 travel = (StepVelocity - targetVelocity) * Time.fixedDeltaTime;
+            float gap = StepStartBounds.min.y - target.max.y;
+            float tolerance = Physics2D.defaultContactOffset * 2f;
+            if (travel.y >= 0f || gap < -tolerance || gap > -travel.y + 0.001f) return false;
+            float dx = travel.x * Mathf.Clamp01(gap / -travel.y);
+            float inset = StepStartBounds.size.x * 0.1f;
+            return Mathf.Min(StepStartBounds.max.x - inset + dx, target.max.x) -
+                Mathf.Max(StepStartBounds.min.x + inset + dx, target.min.x) > tolerance;
+        }
+        internal void StartRocket(Sprite sprite, PlatformGenerator generator)
+        {
+            flightGenerator = generator;
+            flightRemaining = Mathf.Max(0.1f, rocketDuration);
+            knockbackUntil = 0f;
+            // Start climbing on collection, including when caught on the way down.
+            Body.linearVelocity = new Vector2(Body.linearVelocity.x, Mathf.Max(rocketSpeed * 0.35f, Body.linearVelocity.y));
+            ShowPowerup(ref powerupVisual, sprite, Vector3.down, "Active rocket");
+        }
+        internal void ShowFreeze(Sprite sprite) => ShowPowerup(ref freezeVisual, sprite, Vector3.up, "Freeze aura");
+        internal void HideFreeze()
+        {
+            if (freezeVisual != null) freezeVisual.enabled = false;
+        }
+        void ShowPowerup(ref SpriteRenderer visual, Sprite sprite, Vector3 offset, string visualName)
+        {
+            if (visual == null)
+            {
+                visual = new GameObject(visualName).AddComponent<SpriteRenderer>();
+                visual.transform.SetParent(transform, false);
+                if (TryGetComponent<SpriteRenderer>(out var art))
+                {
+                    visual.sharedMaterial = art.sharedMaterial;
+                    visual.sortingLayerID = art.sortingLayerID;
+                    visual.sortingOrder = art.sortingOrder + 2;
+                }
+                visual.transform.localPosition = offset * 0.72f;
+                visual.transform.localScale = Vector3.one * 0.86f;
+            }
+            visual.sprite = sprite;
+            visual.enabled = true;
+        }
+        void ClearPowerups()
+        {
+            flightRemaining = protectionRemaining = 0f;
+            HideFreeze();
+            flightGenerator = null;
+            if (powerupVisual != null) powerupVisual.enabled = false;
+            Body.gravityScale = gravityScale;
+        }
         public bool TryApplyEnemyKnockback(float enemyX, float horizontal, float vertical, float cooldown, float steeringSuppression = 0.2f)
         {
             horizontal = Mathf.Max(0f, horizontal);
@@ -273,6 +374,7 @@ namespace TreeClimb
         public void Stop()
         {
             IsAlive = false;
+            ClearPowerups();
             ResetInput();
             Body.linearVelocity = Vector2.zero;
             Body.simulated = false;

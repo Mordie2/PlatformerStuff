@@ -26,7 +26,8 @@ namespace TreeClimb
         [Min(0)] public int killScoreReward = 50;
         public PlatformEnemyType Type => enemyType;
         public bool IsLethal => enemyType != PlatformEnemyType.Static;
-        public bool CanBeStomped => IsLethal;
+        public bool CanBeStomped => IsAlive;
+        public bool IsFrozen { get; private set; }
         public bool IsAlive => alive && isActiveAndEnabled;
         public Vector2 StepVelocity { get; private set; }
         public Bounds StepStartBounds { get; private set; }
@@ -39,10 +40,40 @@ namespace TreeClimb
         Vector3 originLocal;
         float phase, allocatedTravel = float.PositiveInfinity;
         bool initialized, alive = true;
+        SpriteRenderer art;
+        Color normalColor;
 
-        void Awake() { shape = GetComponent<BoxCollider2D>(); shape.isTrigger = true; }
+        void Awake()
+        {
+            shape = GetComponent<BoxCollider2D>();
+            shape.isTrigger = true;
+            art = GetComponentInChildren<SpriteRenderer>();
+            if (art != null) normalColor = art.color;
+        }
+        internal void SetFrozen(bool frozen)
+        {
+            if (IsFrozen == frozen) return;
+            IsFrozen = frozen;
+            touchingPlayers.Clear();
+            if (frozen && TryGetComponent<PlatformEnemyShooter>(out var shooter)) shooter.CancelPendingShot();
+            SetShotWarning(false);
+        }
+        internal void SetShotWarning(bool warning)
+        {
+            if (art != null) art.color = IsFrozen ? new Color(0.45f, 0.88f, 1f) :
+                warning ? new Color(1f, 0.87f, 0.35f) : normalColor;
+        }
         void Start() { if (!initialized) CaptureOrigin(); }
-        void OnDisable() { touchingPlayers.Clear(); StepVelocity = Vector2.zero; }
+        void OnDisable()
+        {
+            if (IsFrozen)
+            {
+                if (generator != null) generator.ForgetFrozenEnemy(this);
+                SetFrozen(false);
+            }
+            touchingPlayers.Clear();
+            StepVelocity = Vector2.zero;
+        }
         void CaptureOrigin()
         {
             generator = GetComponentInParent<PlatformGenerator>();
@@ -57,6 +88,7 @@ namespace TreeClimb
                 transform.localPosition = originLocal;
             }
             phase = 0f; initialized = true;
+            if (generator != null && generator.IsRunning) generator.TryFreezeEnemy(this);
         }
         public void Configure(float horizontal, float vertical, float cooldown, float suppression = 0.2f)
         {
@@ -94,6 +126,12 @@ namespace TreeClimb
             if (!initialized) CaptureOrigin();
             StepStartBounds = PhysicsBounds(); StepTime = Time.fixedTime; StepVelocity = Vector2.zero;
             if (!IsAlive || (generator != null && !generator.IsRunning)) return;
+            if (generator != null) generator.TryFreezeEnemy(this);
+            if (IsFrozen)
+            {
+                StepVelocity = platformMover != null ? platformMover.StepVelocity : Vector2.zero;
+                return;
+            }
             Vector3 previous = transform.localPosition;
             ActualTravelRange = 0f;
             if (Type == PlatformEnemyType.Moving && transform.parent != null)
@@ -122,7 +160,7 @@ namespace TreeClimb
             StepVelocity = ownVelocity + (platformMover != null ? platformMover.StepVelocity : Vector2.zero);
         }
         void OnTriggerEnter2D(Collider2D other) => HandleContact(GetPlayer(other));
-        void OnTriggerStay2D(Collider2D other) { if (IsLethal) HandleContact(GetPlayer(other)); }
+        void OnTriggerStay2D(Collider2D other) => HandleContact(GetPlayer(other));
         void OnTriggerExit2D(Collider2D other)
         {
             var player = GetPlayer(other);
@@ -131,7 +169,7 @@ namespace TreeClimb
         // Platform callbacks delegate here too, so stomp priority cannot depend on callback order.
         internal void ResolvePlatformContact(PlayerController player)
         {
-            if (IsLethal && IsAlive && shape.isActiveAndEnabled && shape.bounds.Intersects(player.GetComponent<BoxCollider2D>().bounds)) HandleContact(player);
+            if (IsAlive && shape.isActiveAndEnabled && shape.bounds.Intersects(player.GetComponent<BoxCollider2D>().bounds)) HandleContact(player);
         }
         void HandleContact(PlayerController player)
         {
@@ -139,12 +177,8 @@ namespace TreeClimb
             if (generator == null) generator = GetComponentInParent<PlatformGenerator>();
             var manager = generator != null ? generator.gameManager : null;
             if (manager == null || manager.State != PlatformerRunState.Playing || manager.IsPaused || !generator.IsRunning) return;
-            if (!IsLethal)
-            {
-                if (touchingPlayers.Add(player)) player.TryApplyEnemyKnockback(transform.position.x, horizontalKnockback, verticalKnockback, knockbackCooldown, steeringSuppression);
-                return;
-            }
-            if (ValidStomp(player))
+            if (player.IsFlying) return;
+            if (StepTime == Time.fixedTime && player.CrossesTop(StepStartBounds, StepVelocity))
             {
                 // Defeat first: no later trigger/collision callback can damage or reward twice.
                 alive = false; shape.enabled = false;
@@ -155,24 +189,14 @@ namespace TreeClimb
                 Destroy(gameObject);
                 return;
             }
-            manager.GameOver();
-        }
-        bool ValidStomp(PlayerController player)
-        {
-            if (StepTime != Time.fixedTime || player.StepTime != Time.fixedTime) return false;
-            float relativeY = player.StepVelocity.y - StepVelocity.y;
-            if (relativeY >= -0.001f) return false;
-            float separation = player.StepStartBounds.min.y - StepStartBounds.max.y;
-            float tolerance = Physics2D.defaultContactOffset * 2f;
-            if (separation < -tolerance) return false;
-            float crossing = separation / (-relativeY * Time.fixedDeltaTime);
-            if (crossing < -0.01f || crossing > 1.01f) return false;
-            float relativeX = (player.StepVelocity.x - StepVelocity.x) * Time.fixedDeltaTime * Mathf.Clamp01(crossing);
-            float footInset = player.StepStartBounds.size.x * 0.1f;
-            float left = player.StepStartBounds.min.x + footInset + relativeX;
-            float right = player.StepStartBounds.max.x - footInset + relativeX;
-            // Horizontal overlap must exist when the feet cross the top, not only later from a side.
-            return Mathf.Min(right, StepStartBounds.max.x) - Mathf.Max(left, StepStartBounds.min.x) > tolerance;
+            generator.TryFreezeEnemy(this);
+            if (IsFrozen || player.ProtectedFromEnemies) return;
+            if (!IsLethal && touchingPlayers.Contains(player)) return;
+            player.CollectOverlappingDefences();
+            if (IsFrozen || player.ProtectedFromEnemies) return;
+            if (IsLethal) manager.GameOver();
+            else if (touchingPlayers.Add(player))
+                player.TryApplyEnemyKnockback(transform.position.x, horizontalKnockback, verticalKnockback, knockbackCooldown, steeringSuppression);
         }
         static PlayerController GetPlayer(Collider2D other) => other.attachedRigidbody != null ?
             other.attachedRigidbody.GetComponent<PlayerController>() : other.GetComponent<PlayerController>();

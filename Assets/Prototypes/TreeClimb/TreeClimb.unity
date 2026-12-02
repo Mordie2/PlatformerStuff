@@ -170,6 +170,19 @@ MonoBehaviour:
   hideDebugControlsInReleaseBuilds: 0
   deathFallDistance: 10
   scoreScale: 100
+  collectibleRewards:
+    scoreMilestones: f4010000e8030000d0070000b80b0000
+    firstMilestoneChance: 1
+    repeatMilestoneChance: 0.15
+    collectibles:
+    - Leaf
+    - Seed
+    - Fruit
+    - Bark Pattern
+    - Butterfly
+    - Beetle
+    - Bird Nest
+    - Mushroom
 --- !u!4 &5363323
 Transform:
   m_ObjectHideFlags: 0
@@ -581,8 +594,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 20}
-  m_SizeDelta: {x: 360, y: 90}
+  m_AnchoredPosition: {x: 156, y: 222}
+  m_SizeDelta: {x: 290, y: 66}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &182671442
 MonoBehaviour:
@@ -1691,7 +1704,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -110.51, y: -99.8}
+  m_AnchoredPosition: {x: 193, y: -75}
   m_SizeDelta: {x: 160, y: 20}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &720110751
@@ -1855,7 +1868,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 300}
+  m_AnchoredPosition: {x: 0, y: 307}
   m_SizeDelta: {x: 640, y: 80}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &736773864
@@ -2716,7 +2729,14 @@ MonoBehaviour:
   generationDistanceAhead: 6
   platformCleanupDistance: 13
   powerupSpawnChance: 0.18
+  springChance: 0.12
+  freezeChance: 0.05
+  rocketChance: 0.01
+  freezeRadius: 5
+  freezeDuration: 5
   springPowerupSprite: {fileID: 21300000, guid: c2f1d8ef95aeb9e42baa97370b9d6aed, type: 3}
+  freezePowerupSprite: {fileID: 21300000, guid: 0cd1f08d591a610459aaa62d88a080b4, type: 3}
+  rocketPowerupSprite: {fileID: 21300000, guid: 1c419710f7282184dab4b698be9fd559, type: 3}
   enemyDifficultyStages:
   - minimumScore: 0
     enemyChance: 0
@@ -2764,6 +2784,7 @@ MonoBehaviour:
   enemyVerticalTravelRange: 0.6
   enemyStompBounceStrength: 12
   movingEnemyKillScore: 50
+  staticEnemyKillScore: 25
   horizontalKnockback: 6
   verticalKnockback: 4
   enemySteeringSuppression: 0.2
@@ -3327,7 +3348,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: -280}
+  m_AnchoredPosition: {x: 0, y: -8}
   m_SizeDelta: {x: 680, y: 155}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &952699802
@@ -3675,8 +3696,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: -110}
-  m_SizeDelta: {x: 420, y: 80}
+  m_AnchoredPosition: {x: 0, y: 140}
+  m_SizeDelta: {x: 410, y: 62}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1004255765
 MonoBehaviour:
@@ -4800,8 +4821,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 140}
-  m_SizeDelta: {x: 360, y: 90}
+  m_AnchoredPosition: {x: -156, y: 222}
+  m_SizeDelta: {x: 290, y: 66}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1591239800
 MonoBehaviour:
@@ -5702,6 +5723,11 @@ MonoBehaviour:
   deceleration: 48
   bounceSpeed: 12
   boostedBounceSpeed: 18
+  springSpeedMultiplier: 1.35
+  rocketSpeed: 12
+  rocketDuration: 1.65
+  rocketSteeringMultiplier: 1
+  rocketExitProtection: 0.4
   gravityScale: 3
   horizontalLimit: 4.7
   screenWrapping: 1
@@ -5894,8 +5920,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: -85}
-  m_SizeDelta: {x: 360, y: 65}
+  m_AnchoredPosition: {x: -120, y: -75}
+  m_SizeDelta: {x: 350, y: 54}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &2078106095
 MonoBehaviour:

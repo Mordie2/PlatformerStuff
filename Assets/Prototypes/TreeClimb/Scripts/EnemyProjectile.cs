@@ -38,7 +38,9 @@ namespace TreeClimb
             if (manager.IsPaused || !generator.IsRunning) { Body.linearVelocity = Vector2.zero; return; }
             remaining -= Time.fixedDeltaTime;
             if (remaining <= 0f || OutsideUsefulArea(manager)) { Despawn(); return; }
-            Body.MovePosition(Body.position + Velocity * Time.fixedDeltaTime);
+            Vector2 travel = Velocity * Time.fixedDeltaTime;
+            if (generator.FreezeIntercepts(Body.position, travel)) { Despawn(); return; }
+            Body.MovePosition(Body.position + travel);
         }
         bool OutsideUsefulArea(GameManager manager)
         {
@@ -54,6 +56,9 @@ namespace TreeClimb
             var player = other.attachedRigidbody != null ? other.attachedRigidbody.GetComponent<PlayerController>() : other.GetComponent<PlayerController>();
             var manager = generator != null ? generator.gameManager : null;
             if (player == null || !player.IsAlive || !player.Body.simulated || player.IsPaused || manager == null || manager.IsPaused || manager.State != PlatformerRunState.Playing) return;
+            player.CollectOverlappingDefences();
+            if (spent) return;
+            if (player.ProtectedFromEnemies || generator.FreezeIntercepts(Body.position, Vector2.zero)) { Despawn(); return; }
             // A simultaneous stomp of this shot's owner retains the shared enemy resolver's priority.
             if (owner != null) owner.ResolvePlatformContact(player);
             if (spent || owner == null || !owner.IsAlive || !player.IsAlive) { Despawn(); return; }
