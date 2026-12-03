@@ -157,6 +157,8 @@ namespace TreeClimb
                 }
             }
             Vector2 ownVelocity = transform.parent != null ? (Vector2)transform.parent.TransformVector(transform.localPosition - previous) / Time.fixedDeltaTime : Vector2.zero;
+            if (art != null && Type == PlatformEnemyType.Moving && movementAxis == PlatformerMovementAxis.Horizontal && Mathf.Abs(ownVelocity.x) > 0.001f)
+                art.flipX = ownVelocity.x > 0f; // The authored bee faces left.
             StepVelocity = ownVelocity + (platformMover != null ? platformMover.StepVelocity : Vector2.zero);
         }
         void OnTriggerEnter2D(Collider2D other) => HandleContact(GetPlayer(other));

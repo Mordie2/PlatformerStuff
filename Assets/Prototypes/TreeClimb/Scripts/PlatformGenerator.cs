@@ -787,13 +787,76 @@ namespace TreeClimb
             float verticalRoom = nextY - center.y - sweepY - VerticalTravelLimit * 0.5f - platformHalfHeight * 2f - halfHeight * 2f - minimumPlatformClearance;
             float vertical = moving && axis == PlatformerMovementAxis.Vertical ? Mathf.Min(enemyVerticalTravelRange, Mathf.Max(0f, verticalRoom)) : 0f;
             if (moving && (axis == PlatformerMovementAxis.Horizontal ? horizontal : vertical) <= 0.01f) return false;
-            float arrival = GetHorizontalDelta(arrivalPosition.x, center.x);
-            float side = arrival >= 0f ? 1f : -1f;
-            float x = center.x + side * (platformHalfWidth - halfWidth - horizontal * 0.5f);
-            float landingX = center.x - side * (platformHalfWidth - playerWidth * 0.5f - 0.05f);
-            float dy = center.y - arrivalPosition.y + arrivalTravelY + sweepY;
-            if (Mathf.Abs(GetHorizontalDelta(arrivalPosition.x, landingX)) + arrivalTravelX + sweepX > HorizontalReach(dy)) return false;
-            if (x - horizontal * 0.5f < left - 0.001f || x + horizontal * 0.5f > right + 0.001f) return false;
+            // Calculate the valid spawn interval, including enemy movement.
+            float halfSweep = horizontal * 0.5f;
+            float minX = left + halfSweep;
+            float maxX = right - halfSweep;
+
+            if (minX > maxX) return false;
+
+            // Preserve a reachable landing area on either side.
+            float playerHalfWidth = playerWidth * 0.5f;
+
+            float leftLandingX = center.x - platformHalfWidth
+                + playerHalfWidth + 0.05f;
+
+            float rightLandingX = center.x + platformHalfWidth
+                - playerHalfWidth - 0.05f;
+
+            float separation = halfWidth + halfSweep
+                + playerHalfWidth + 0.1f;
+
+            // Valid enemy placement ranges.
+            float leftEnemyMax = Mathf.Min(
+                maxX, rightLandingX - separation
+            );
+
+            float rightEnemyMin = Mathf.Max(
+                minX, leftLandingX + separation
+            );
+
+            // Check whether the player can reach the remaining landing area.
+            float dy = center.y - arrivalPosition.y
+                + arrivalTravelY + sweepY;
+
+            float reach = HorizontalReach(dy)
+                - arrivalTravelX - sweepX;
+
+            bool canPlaceLeft =
+                minX <= leftEnemyMax &&
+                Mathf.Abs(GetHorizontalDelta(
+                    arrivalPosition.x, rightLandingX
+                )) <= reach;
+
+            bool canPlaceRight =
+                rightEnemyMin <= maxX &&
+                Mathf.Abs(GetHorizontalDelta(
+                    arrivalPosition.x, leftLandingX
+                )) <= reach;
+
+            if (!canPlaceLeft && !canPlaceRight)
+                return false;
+
+            // Randomly select a valid side and position.
+            float x;
+
+            if (canPlaceLeft &&
+                (!canPlaceRight || enemyRandom.NextDouble() < 0.5))
+            {
+                x = Mathf.Lerp(
+                    minX,
+                    leftEnemyMax,
+                    (float)enemyRandom.NextDouble()
+                );
+            }
+            else
+            {
+                x = Mathf.Lerp(
+                    rightEnemyMin,
+                    maxX,
+                    (float)enemyRandom.NextDouble()
+                );
+            }
             var enemy = Instantiate(prefab);
             enemy.transform.position = new Vector3(x, center.y + platformHalfHeight + halfHeight, 0f);
             enemy.transform.SetParent(branch.transform, true);
