@@ -41,10 +41,89 @@ MonoBehaviour:
   sunlightIntensity: 2.09
   topShading: 0.248
   skyGradientStrength: 0.588
-  canopyHeights: {x: 600, y: 610}
+  canopyHeights: {x: 500, y: 600}
   lowerLayerOpacity: {x: 0.8, y: 0.86, z: 0.84}
   canopyLayerOpacity: {x: 0, y: 0, z: 0}
   useCanopyPalette: 0
   canopyFarColor: {r: 0.65, g: 0.76, b: 0.82, a: 1}
   canopyMiddleColor: {r: 0.42, g: 0.6, b: 0.66, a: 1}
   canopyNearColor: {r: 0.3, g: 0.48, b: 0.49, a: 1}
+  atmosphere:
+    gradients:
+      enabled: 1
+      fadeIn: {x: 0, y: 100}
+      fadeOut: {x: 0, y: 0}
+      deepTransition: {x: 250, y: 500}
+      openHorizon: {r: 0.84, g: 0.91, b: 0.91, a: 1}
+      openZenith: {r: 0.49, g: 0.75, b: 0.86, a: 1}
+      highHorizon: {r: 0.67, g: 0.83, b: 0.90, a: 1}
+      highZenith: {r: 0.32, g: 0.58, b: 0.80, a: 1}
+    farClouds:
+      enabled: 1
+      fadeIn: {x: 72, y: 155}
+      fadeOut: {x: 0, y: 0}
+      texture: {fileID: 2800000, guid: 91e445100597d99469b0fd99d6b15d6b, type: 3}
+      tint: {r: 0.91, g: 0.95, b: 0.97, a: 1}
+      opacity: 0.43
+      contrast: 0.17
+      width: 11
+      density: 0.94
+      horizontalSpeed: 0.08
+      verticalParallax: 0.035
+      offset: {x: -1.5, y: 0.2}
+    nearClouds:
+      enabled: 1
+      fadeIn: {x: 98, y: 250}
+      fadeOut: {x: 0, y: 0}
+      texture: {fileID: 2800000, guid: 91e445100597d99469b0fd99d6b15d6b, type: 3}
+      tint: {r: 0.99, g: 0.98, b: 0.94, a: 1}
+      opacity: 0.60
+      contrast: 0.49
+      width: 6.7
+      density: 0.84
+      horizontalSpeed: 0.21
+      verticalParallax: 0.12
+      offset: {x: 2, y: 1.8}
+    haze:
+      enabled: 1
+      fadeIn: {x: 0, y: 47}
+      fadeOut: {x: 95, y: 225}
+      tint: {r: 0.80, g: 0.88, b: 0.82, a: 1}
+      opacity: 0.25
+      density: 0.58
+      softness: 0.74
+      scale: 8
+      wind: {x: 0.12, y: 0.035}
+    distantCanopy:
+      enabled: 1
+      fadeIn: {x: 0, y: 40}
+      fadeOut: {x: 57, y: 129}
+      texture: {fileID: 0}
+      tint: {r: 0.40, g: 0.56, b: 0.55, a: 1}
+      opacity: 0.50
+      scale: 10
+      verticalParallax: 0.055
+      offset: {x: -1, y: 2.0}
+    sunlight:
+      enabled: 1
+      fadeIn: {x: 0, y: 72}
+      fadeOut: {x: 0, y: 0}
+      position: {x: 0.78, y: 0.82}
+      tint: {r: 1, g: 0.93, b: 0.78, a: 1}
+      glowIntensity: 0.20
+      glowSize: 0.32
+      glowSoftness: 0.95
+      shaftDirection: {x: -0.44, y: -1}
+      shaftIntensity: 0.034
+      shaftWidth: 0.25
+      shaftSoftness: 0.85
+    ambientParticles:
+      enabled: 1
+      fadeIn: {x: 0, y: 53}
+      fadeOut: {x: 100, y: 210}
+      tint: {r: 0.96, g: 0.89, b: 0.70, a: 1}
+      opacity: 0.34
+      density: 0.3
+      size: 0.035
+      speed: 0.24
+      windDirection: {x: 0.8, y: 0.45}

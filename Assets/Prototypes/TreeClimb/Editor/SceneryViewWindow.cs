@@ -340,6 +340,9 @@ public class SceneryViewWindow : EditorWindow
         float maxHeight = Mathf.Max(
             250f,
             source.EffectiveCanopyHeights.y + 100f,
+            source.sceneryProfile != null
+                ? source.EffectiveCanopyHeights.x + source.sceneryProfile.atmosphere.gradients.deepTransition.y
+                : 0f,
             previewHeight
         );
 
@@ -385,6 +388,14 @@ public class SceneryViewWindow : EditorWindow
 
         EditorGUILayout.BeginHorizontal();
 
+        // The production profile awards 100 height points per world unit.
+        if (GUILayout.Button("~40k")) previewHeight = 400f;
+        if (GUILayout.Button("~50k")) previewHeight = 500f;
+        if (GUILayout.Button("~60k")) previewHeight = 600f;
+        if (GUILayout.Button("~100k")) previewHeight = 1000f;
+        EditorGUILayout.EndHorizontal();
+
+        EditorGUILayout.BeginHorizontal();
         if (GUILayout.Button("Reset View"))
         {
             previewHeight = 0f;

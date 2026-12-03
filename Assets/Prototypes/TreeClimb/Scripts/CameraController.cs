@@ -46,8 +46,12 @@ namespace TreeClimb
             float targetY = currentY;
             if (desiredY > currentY + verticalDeadZone) targetY = desiredY - verticalDeadZone;
             else if (desiredY < currentY - verticalDeadZone) targetY = desiredY + verticalDeadZone;
+            float followTime = targetY < currentY ? downwardSmoothTime : smoothTime;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (player.DebugFlying) followTime = Mathf.Min(followTime, .05f);
+#endif
             float y = Mathf.SmoothDamp(currentY, targetY, ref velocity,
-                targetY < currentY ? downwardSmoothTime : smoothTime);
+                followTime);
             transform.position = new Vector3(0f, y, -10f);
         }
     }

@@ -200,8 +200,12 @@ namespace TreeClimb.Editor
             using (new EditorGUI.DisabledScope((Target.platforms.enabledTypes & PlatformTypes.Moving) == 0))
             {
                 Field("platforms.horizontalMovementChance", "Horizontal movement chance", "The remaining platforms move vertically.");
-                Fields("platforms", "platformMovementSpeed", "horizontalTravelRange", "verticalTravelRange");
-                EditorGUILayout.LabelField("Travel is the full endpoint-to-endpoint distance. Each route can shorten it to fit.", EditorStyles.wordWrappedMiniLabel);
+                Fields("platforms", "preventPlatformOverlap", "minimumMovementClearance", "maximumPlacementAttempts");
+                Field("platforms.movementMode", "Reachability mode");
+                Field("platforms.platformMovementSpeed", "Speed (world units/s)");
+                Field("platforms.horizontalTravelRange", "Horizontal travel (world units)");
+                Field("platforms.verticalTravelRange", "Vertical travel (world units)");
+                EditorGUILayout.LabelField("Travel is the full endpoint-to-endpoint distance. Timing Based waits at the reachable spawn point once per cycle. Unrestricted passes through without waiting.", EditorStyles.wordWrappedMiniLabel);
             }
             Heading("Breakable platforms");
             Field("platforms.platformBreakDelay", "Break delay (s)");
@@ -320,6 +324,18 @@ namespace TreeClimb.Editor
                     EditStages(() => { current.minimumScore = Mathf.Max(0, score); stages.Sort((a,b) => a.minimumScore.CompareTo(b.minimumScore)); stageIndex = stages.IndexOf(current); });
                 }
 
+                Heading("Moving platform overrides");
+                var modeOverride = stage.FindPropertyRelative("overrideMovementMode");
+                EditorGUILayout.PropertyField(modeOverride);
+                if (modeOverride.boolValue) EditorGUILayout.PropertyField(stage.FindPropertyRelative("movementMode"));
+                var motionOverride = stage.FindPropertyRelative("overrideMovementTuning");
+                EditorGUILayout.PropertyField(motionOverride);
+                if (motionOverride.boolValue)
+                {
+                    EditorGUILayout.PropertyField(stage.FindPropertyRelative("movementSpeed"), new GUIContent("Speed (world units/s)"));
+                    EditorGUILayout.PropertyField(stage.FindPropertyRelative("horizontalTravel"), new GUIContent("Horizontal travel (world units)"));
+                    EditorGUILayout.PropertyField(stage.FindPropertyRelative("verticalTravel"), new GUIContent("Vertical travel (world units)"));
+                }
                 Heading("Platforms");
                 StageWeights(
                     stage,

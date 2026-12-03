@@ -64,6 +64,12 @@ namespace TreeClimb
         [Tooltip("Game Over after falling this far below the highest world Y reached this run.")]
         [Min(1f)] public float deathFallDistance = 10f;
         [Min(0.01f)] public float scoreScale = 100f;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        [Header("Debug Rocket Skip")]
+        public bool enableDebugSkip = true;
+        [Min(1)] public int skipScoreAmount = 10000;
+        [Min(.1f)] public float skipDuration = 2.5f;
+#endif
         [Header("End-of-run rewards")]
         public PlatformerCollectibleRewards collectibleRewards = new PlatformerCollectibleRewards();
         public float MaximumHeight { get; private set; }
@@ -98,7 +104,12 @@ namespace TreeClimb
         // Runs before enemies and shooters so every affected enemy thaws on the same step.
         void FixedUpdate()
         {
-            if (State == PlatformerRunState.Playing && !IsPaused) platformGenerator.TickFreeze();
+            if (State != PlatformerRunState.Playing || IsPaused) return;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // Capture the last upward physics step even when several steps run between rendered frames.
+            if (player.DebugFlying) UpdateHeightScore();
+#endif
+            platformGenerator.TickFreeze();
         }
         void Update()
         {
@@ -113,6 +124,14 @@ namespace TreeClimb
                 return;
             }
             if (State != PlatformerRunState.Playing) return;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (enableDebugSkip && player.IsAlive && Keyboard.current != null && Keyboard.current.f8Key.wasPressedThisFrame)
+            {
+                MarkPractice();
+                player.StartDebugSkip(startingPosition.y + MaximumHeight, Mathf.Max(1, skipScoreAmount) /
+                    Mathf.Max(.01f, scoreScale), Mathf.Max(.1f, skipDuration), platformGenerator);
+            }
+#endif
             UpdateHeightScore();
             heightLabel.text = "Score: " + Score;
             // Preserve the original maximum-fall death condition, independent of camera position.

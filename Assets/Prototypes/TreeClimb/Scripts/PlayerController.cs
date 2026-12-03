@@ -42,6 +42,36 @@ namespace TreeClimb
         public bool ProtectedFromEnemies => IsFlying || protectionRemaining > 0f;
         float flightRemaining, protectionRemaining;
         PlatformGenerator flightGenerator;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal bool DebugFlying { get; private set; }
+        float debugTargetY, debugClimbSpeed;
+
+        internal void StartDebugSkip(float peak, float height, float duration, PlatformGenerator generator)
+        {
+            debugTargetY = (DebugFlying ? debugTargetY : Mathf.Max(peak, HighestY, Body.position.y)) + height;
+            debugClimbSpeed = (DebugFlying ? height : debugTargetY - Body.position.y) / duration;
+            DebugFlying = true;
+            flightGenerator = generator;
+            flightRemaining = duration;
+            knockbackUntil = 0f;
+            ShowPowerup(ref powerupVisual, generator.DebugRocketSprite, Vector3.down, "Active rocket");
+        }
+
+        void AlignForLanding()
+        {
+            float highest = float.NegativeInfinity;
+            float x = Body.position.x;
+            foreach (Transform branch in flightGenerator.Platforms)
+            {
+                if (!branch || !branch.TryGetComponent<BoxCollider2D>(out var surface) || !surface.isActiveAndEnabled) continue;
+                Bounds bounds = surface.bounds;
+                if (bounds.max.y >= playerShape.bounds.min.y - .05f || bounds.max.y <= highest) continue;
+                highest = bounds.max.y;
+                x = bounds.center.x;
+            }
+            Teleport(new Vector2(Mathf.Clamp(x, -horizontalLimit, horizontalLimit), Body.position.y));
+        }
+#endif
         SpriteRenderer powerupVisual, freezeVisual;
         Vector2 pausedVelocity;
         float pausedAngularVelocity, pausedAt;
@@ -195,6 +225,22 @@ namespace TreeClimb
             if (IsFlying)
             {
                 Body.gravityScale = 0f;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (DebugFlying)
+                {
+                    float remaining = debugTargetY - Body.position.y;
+                    velocity.y = Mathf.Min(debugClimbSpeed, Mathf.Max(0f, remaining) / delta);
+                    flightRemaining = 2f * delta;
+                    if (remaining <= .001f)
+                    {
+                        AlignForLanding();
+                        velocity.x = 0f;
+                        DebugFlying = false;
+                        flightRemaining = delta;
+                    }
+                }
+                else
+#endif
                 velocity.y = Mathf.MoveTowards(Mathf.Max(0f, velocity.y), rocketSpeed, rocketSpeed * 6f * delta);
                 flightGenerator.EnsureFlightCoverage(Body.position.y + velocity.y * delta);
                 flightRemaining = Mathf.Max(0f, flightRemaining - delta);
@@ -317,6 +363,9 @@ namespace TreeClimb
         internal void StartRocket(Sprite sprite, PlatformGenerator generator)
         {
             flightGenerator = generator;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (DebugFlying) return;
+#endif
             flightRemaining = Mathf.Max(0.1f, rocketDuration);
             knockbackUntil = 0f;
             // Start climbing on collection, including when caught on the way down.
@@ -348,6 +397,9 @@ namespace TreeClimb
         }
         void ClearPowerups()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            DebugFlying = false;
+#endif
             flightRemaining = protectionRemaining = 0f;
             HideFreeze();
             flightGenerator = null;

@@ -318,6 +318,12 @@ public class ClimbEnvironmentEditor : Editor
                     : Environment;
 
             CopyVisualFields(currentSource, profile);
+            if (currentSource is SceneryProfile sourceProfile)
+            {
+                var copy = new SerializedObject(profile);
+                copy.CopyFromSerializedProperty(new SerializedObject(sourceProfile).FindProperty("atmosphere"));
+                copy.ApplyModifiedPropertiesWithoutUndo();
+            }
 
             if (preset != null)
                 ImportPreset(preset, profile);
@@ -551,6 +557,23 @@ public class ClimbEnvironmentEditor : Editor
         Draw(data, "sunlightIntensity", "Sunlight");
         Draw(data, "skyGradientStrength", "Sky Gradient");
         Draw(data, "topShading", "Top Screen Shading");
+
+        if (data.FindProperty("atmosphere") == null)
+        {
+            EditorGUILayout.HelpBox("Create a scenery profile to author the altitude layers.", MessageType.Info);
+            return;
+        }
+
+        Heading("Altitude Layers");
+        EditorGUILayout.HelpBox("Fade ranges use world units above the canopy start height. " +
+            "A zero fade-out range keeps the layer visible.", MessageType.None);
+        Draw(data, "atmosphere.gradients", "Sky and Gradients");
+        Draw(data, "atmosphere.farClouds", "Far Clouds");
+        Draw(data, "atmosphere.nearClouds", "Near Clouds");
+        Draw(data, "atmosphere.haze", "Atmospheric Haze");
+        Draw(data, "atmosphere.distantCanopy", "Distant Canopy");
+        Draw(data, "atmosphere.sunlight", "Sunlight and Light Shafts");
+        Draw(data, "atmosphere.ambientParticles", "Ambient Particles");
     }
 
     // --------------------------------------------------

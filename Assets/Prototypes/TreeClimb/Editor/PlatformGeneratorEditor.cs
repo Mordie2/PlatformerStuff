@@ -71,10 +71,10 @@ namespace TreeClimb.Editor
                 TotalRange("platformMovementDistance", "Horizontal Travel (u)", 2f);
                 TotalRange("verticalTravelRange", "Vertical Travel (u)", 1f);
                 var limits = (PlatformGenerator)target;
-                EditorGUILayout.LabelField(new GUIContent("H Travel Upper (u)", "Upper bound on total horizontal travel with shared spacing. Actual Travel is further fitted to both neighboring positions and playable bounds."), new GUIContent(limits.HorizontalTravelLimit.ToString("F2")));
-                EditorGUILayout.LabelField(new GUIContent("V Travel Upper (u)", "Upper bound on total vertical travel with shared spacing. Actual Travel may be shorter depending on both neighbors."), new GUIContent(limits.VerticalTravelLimit.ToString("F2")));
+                EditorGUILayout.LabelField(new GUIContent("Strict H Upper (u)", "Upper bound on total horizontal travel with shared spacing. Actual Travel is further fitted to both neighboring positions and playable bounds."), new GUIContent(limits.HorizontalTravelLimit.ToString("F2")));
+                EditorGUILayout.LabelField(new GUIContent("Strict V Upper (u)", "Upper bound on total vertical travel with shared spacing. Actual Travel may be shorter depending on both neighbors."), new GUIContent(limits.VerticalTravelLimit.ToString("F2")));
                 if (limits.HorizontalTravelRange > limits.HorizontalTravelLimit + 0.001f || limits.VerticalTravelRange > limits.VerticalTravelLimit + 0.001f)
-                    EditorGUILayout.HelpBox("A requested range exceeds the shared spacing budget. Requests stay saved; Actual Travel fits each branch between its neighbors. Travel never inserts rows or changes initial spacing.", MessageType.Warning);
+                    EditorGUILayout.HelpBox("In Strict mode the requested range exceeds the shared spacing budget. Requests stay saved; Actual Travel fits each branch between its neighbors. Travel never inserts rows or changes initial spacing.", MessageType.Warning);
                 EditorGUILayout.HelpBox("Travel is TOTAL endpoint-to-endpoint distance. Actual Travel can be shorter for local clearance/reachability. Changes affect NEW platforms; Replay applies a fresh layout.", MessageType.Info);
             }
             End();
@@ -243,7 +243,12 @@ namespace TreeClimb.Editor
             EditorGUILayout.PropertyField(serializedObject.FindProperty("horizontalBoundary"), new GUIContent("X Boundary (u)"));
             if (Application.isPlaying)
             {
-                EditorGUILayout.LabelField("Actual Travel (u)", ((PlatformerMovingPlatform)target).ActualTravelRange.ToString("F3"));
+                var mover = (PlatformerMovingPlatform)target;
+                EditorGUILayout.LabelField("Reachability mode", mover.Mode.ToString());
+                EditorGUILayout.LabelField("Range · requested / actual (u)", $"{mover.RequestedRange:F2} / {mover.ActualTravelRange:F2}");
+                EditorGUILayout.LabelField("Speed · requested / actual (u/s)", $"{mover.RequestedSpeed:F2} / {mover.ActualSpeed:F2}");
+                EditorGUILayout.LabelField("Full cycle (s)", mover.CycleSeconds.ToString("F2"));
+                EditorGUILayout.LabelField("Range constraint", mover.RangeConstraint);
                 EditorGUILayout.HelpBox("This branch keeps the travel reserved when it spawned. To enlarge its reserved range, edit the generator and Replay.", MessageType.Info);
             }
             serializedObject.ApplyModifiedProperties();

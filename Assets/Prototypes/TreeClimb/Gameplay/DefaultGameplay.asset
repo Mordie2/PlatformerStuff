@@ -43,7 +43,8 @@ MonoBehaviour:
     maximumHorizontalStep: 3.1
     horizontalDirectionPersistence: 0.55
     horizontalMovementChance: 0.5
-    platformMovementSpeed: 0.25
+    movementMode: 1
+    platformMovementSpeed: 2
     horizontalTravelRange: 9.32
     verticalTravelRange: 6.2
     platformBreakDelay: 0.12
@@ -62,11 +63,11 @@ MonoBehaviour:
     enemyHorizontalTravelRange: 0.6
     enemyVerticalTravelRange: 0.6
     enemyStompBounceStrength: 18.6
-    enemyFireInterval: 0.12
+    enemyFireInterval: 3
     enemyShootingRange: 20
     enemyProjectileSpeed: 2
     enemyProjectileLifetime: 6
-    enemyProjectileSize: 0.12
+    enemyProjectileSize: 0.144
     shootingEnemyStompBounce: 18.6
   powerups:
     spawn: 1

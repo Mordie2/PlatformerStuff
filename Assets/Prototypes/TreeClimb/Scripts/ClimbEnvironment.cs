@@ -178,6 +178,8 @@ namespace TreeClimb
 
             forest.SetFloat("_EyeY", eye.y + previewOffset);
             forest.SetFloat("_HalfView", half);
+            SceneryAtmosphere.ApplyAltitude(forest, sceneryProfile ? sceneryProfile.atmosphere : null,
+                eye.y + previewOffset - EffectiveCanopyHeights.x);
             float height = trunk.RowHeight * TrunkProfile.Subdivisions;
             int first = Mathf.FloorToInt((eye.y - half) / height) - 1;
             int count = Mathf.CeilToInt(2f * half / height) + 4;
@@ -204,6 +206,7 @@ namespace TreeClimb
         private void ApplyVisualSettings()
         {
             SceneryProfile p = sceneryProfile;
+            if (p != null) p.atmosphere?.ApplyStyle(forest);
 
             // Bark
             bark.SetTexture("_MainTex",

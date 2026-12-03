@@ -19,6 +19,10 @@ Properties
     _HighSky ("Canopy Sky", Color) = (0.65, 0.8, 0.85, 1)
     _Sun ("Sunlight Color", Color) = (1, 0.9, 0.65, 1)
 
+    [NoScaleOffset] _FarCloudTex ("Far Cloud", 2D) = "white" {}
+    [NoScaleOffset] _NearCloudTex ("Near Cloud", 2D) = "white" {}
+    [NoScaleOffset] _CrownTex ("Canopy Silhouette", 2D) = "black" {}
+
     [Header(Far Forest)]
     [NoScaleOffset] _Far ("Far Trees", 2D) = "black" {}
     [Enum(Grayscale,0,Full Color,1)]
@@ -105,6 +109,7 @@ Properties
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_local __ CLIMB_FOREST
+            #pragma target 3.0 CLIMB_FOREST
             #include "UnityCG.cginc"
             struct Input { float4 position : POSITION; float2 uv : TEXCOORD0; };
             struct Varying { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float2 world : TEXCOORD1; };
@@ -138,12 +143,19 @@ Properties
             float _EyeY, _HalfView, _Detail, _Density, _Seed;
             float4 _Parallax, _Repeats, _Canopy;
             half4 _LowSky, _HighSky, _Sun, _FarColor, _MidColor, _NearColor, _BarkDark, _BarkLight;
+            #ifdef CLIMB_FOREST
+            #include "SkyAtmosphere.cginc"
+            #endif
             Varying vert(Input v)
             {
                 Varying o;
                 o.position = UnityObjectToClipPos(v.position);
                 o.world = mul(unity_ObjectToWorld,v.position).xy;
+                #ifdef CLIMB_FOREST
+                o.uv = v.position.xy * .5 + .5;
+                #else
                 o.uv = v.uv;
+                #endif
                 return o;
             }
 
@@ -302,6 +314,9 @@ Properties
                             sunAmount
                         );
 
+                        float2 local = float2(world.x, world.y - _EyeY);
+                        sky = SkyBackdrop(sky, local, i.uv, rise);
+
                         // Interpolate layer visibility by height.
                         float3 opacity = saturate(
                             lerp(
@@ -333,72 +348,32 @@ Properties
                             paletteBlend
                         );
 
-                        // Sample the actual artwork.
-                        half4 far = tex2D(
-                            _Far,
-                            layerUV(
-                                world,
-                                _Parallax.x,
-                                _Repeats.x,
-                                _Seed
-                            )
-                        );
+                        // Above the forest the active profile has zero canopy opacity.
+                        // A uniform branch skips all three forest texture reads there.
+                        bool drawForest = _EyeY - _HalfView - .03 < _Canopy.y
+                            || any(_CanopyLayerOpacity.xyz > 0);
+                        UNITY_BRANCH if (drawForest)
+                        {
+                            half4 far = tex2D(_Far, layerUV(world, _Parallax.x, _Repeats.x, _Seed));
+                            sky = BlendForestLayer(sky, far, farTint, _FarMode, opacity.x);
+                        }
 
-                        half4 mid = tex2D(
-                            _Middle,
-                            layerUV(
-                                world,
-                                _Parallax.y,
-                                _Repeats.y,
-                                _Seed * .73 + .19
-                            )
-                        );
+                        UNITY_BRANCH if (_AirWeights.x > 0) sky = Haze(sky, local);
 
-                        half4 nearLayer = tex2D(
-                            _Near,
-                            layerUV(
-                                world,
-                                _Parallax.z,
-                                _Repeats.z,
-                                _Seed * .27 + .38
-                            )
-                        );
+                        UNITY_BRANCH if (drawForest)
+                        {
+                            half4 mid = tex2D(_Middle, layerUV(world, _Parallax.y, _Repeats.y, _Seed * .73 + .19));
+                            sky = BlendForestLayer(sky, mid, middleTint, _MiddleMode, opacity.y * _Density);
 
-                        // Far layer
-                        sky = BlendForestLayer(
-                            sky,
-                            far,
-                            farTint,
-                            _FarMode,
-                            opacity.x
-                        );
+                            float margin = smoothstep(_NearFade.x, max(_NearFade.x + .01, _NearFade.y), abs(world.x));
+                            half4 nearLayer = tex2D(_Near, layerUV(world, _Parallax.z, _Repeats.z, _Seed * .27 + .38));
+                            sky = BlendForestLayer(sky, nearLayer, nearTint, _NearMode, opacity.z * margin * _Density);
+                        }
 
-                        // Middle layer
-                        sky = BlendForestLayer(
-                            sky,
-                            mid,
-                            middleTint,
-                            _MiddleMode,
-                            opacity.y * _Density
-                        );
-
-                        // Keep near vegetation away from the centre.
-                        float margin = smoothstep(
-                            _NearFade.x,
-                            max(_NearFade.x + 0.01, _NearFade.y),
-                            abs(world.x)
-                        );
-
-                        sky = BlendForestLayer(
-                            sky,
-                            nearLayer,
-                            nearTint,
-                            _NearMode,
-                            opacity.z * margin * _Density
-                        );
+                        UNITY_BRANCH if (_AirWeights.w > 0) sky = Motes(sky, local);
 
                         // Optional upper-screen darkening.
-                        sky *= 1.0 - _TopShade
+                        sky *= 1.0 - _TopShade * (1.0 - _SkyWeights.x)
                             * smoothstep(.86, 1.0, rise);
 
                         return half4(sky, 1);

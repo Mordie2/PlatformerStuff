@@ -29,6 +29,12 @@ namespace TreeClimb
 
         [Tooltip("Override global vertical spacing for this difficulty stage.")]
         public bool overrideVerticalSpacing;
+        public bool overrideMovementMode;
+        public MovingReachability movementMode;
+        public bool overrideMovementTuning;
+        [Min(0f)] public float movementSpeed = 2f;
+        [Min(0f)] public float horizontalTravel = 6f;
+        [Min(0f)] public float verticalTravel = 4f;
 
         [Min(0.1f)]
         public float minimumVerticalSpacing = 1.8f;
@@ -92,6 +98,10 @@ namespace TreeClimb
     {
         [Tooltip("Generate new branches above the authored starting layout.")] public bool generate = true;
         [Tooltip("Include the scene's hand-placed starting branches.")] public bool useStartingLayout = true;
+        public bool preventPlatformOverlap = true;
+        [Min(0f)] public float minimumMovementClearance = 0.1f;
+        [Range(1, 64)] public int maximumPlacementAttempts = 12;
+        public MovingReachability movementMode;
         public PlatformTypes enabledTypes = PlatformTypes.All;
         public Vector2 branchLength = new Vector2(2.7f, 3.2f);
         [Range(0.35f, 1.5f)] public float branchThickness = 0.83f;

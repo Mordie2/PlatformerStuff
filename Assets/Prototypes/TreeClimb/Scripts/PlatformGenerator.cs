@@ -297,6 +297,7 @@ namespace TreeClimb
                 Destroy(branch.gameObject);
             }
             Platforms.Clear();
+            OverlapRejections = PlacementAdjustments = MovingFallbacks = 0;
             TotalSpawned = TotalRemoved = 0;
             highestEnemyProgressionScore = 0; lastLethalPlatformIndex = -1;
             lastEnemyIndex = lastPowerupIndex = -2;
@@ -327,6 +328,9 @@ namespace TreeClimb
             }
         }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal Sprite DebugRocketSprite => rocketPowerupSprite;
+#endif
         internal void EnsureFlightCoverage(float nextY)
         {
             if (nextY + MaximumGenerationGap > lastPosition.y)
@@ -359,29 +363,83 @@ namespace TreeClimb
                 float horizontalTravel = 0f, verticalTravel = 0f;
                 float width = WidthAt(position.y);
                 float screenRange = Mathf.Max(0f, player.horizontalLimit - width * 0.5f);
-                if (kind == PlatformKind.Moving)
+                var stage = kind == PlatformKind.Moving && Profile != null ? Profile.AtScore(EnemyProgressionScore) : null;
+                var mode = stage != null && stage.overrideMovementMode ? stage.movementMode :
+                    Profile != null ? Profile.platforms.movementMode : MovingReachability.Strict;
+                bool tune = stage != null && stage.overrideMovementTuning;
+                float requestedSpeed = tune ? stage.movementSpeed : platformMovementSpeed;
+                float requestedRange;
+                var firstPosition = position;
+                var firstAxis = axis;
+                float nextY = nextPosition.y;
+                var tuning = Profile?.platforms;
+                int attempts = Mathf.Clamp(tuning?.maximumPlacementAttempts ?? 12, 1, 64);
+                for (int attempt = 0; ; attempt++)
                 {
-                    float incomingGap = position.y - lastPosition.y;
-                    float outgoingGap = nextPosition.y - position.y;
-                    float incomingX = Mathf.Abs(GetHorizontalDelta(lastPosition.x, position.x));
-                    float outgoingX = Mathf.Abs(GetHorizontalDelta(position.x, nextPosition.x));
-                    if (axis == PlatformerMovementAxis.Horizontal)
+                    bool fallback = attempt >= attempts;
+                    if (fallback && kind == PlatformKind.Moving)
                     {
-                        float incomingBudget = HorizontalReach(incomingGap + lastVerticalTravel) + LandingReachAllowance - incomingX - lastHorizontalTravel;
-                        float outgoingBudget = (HorizontalReach(outgoingGap) + LandingReachAllowance - outgoingX) * 0.5f;
-                        horizontalTravel = Mathf.Max(0f, Mathf.Min(Mathf.Min(HorizontalTravelRange, HorizontalTravelLimit) * 0.5f, incomingBudget, outgoingBudget,
-                            Mathf.Min(range, screenRange) - Mathf.Abs(position.x)));
+                        kind = PlatformKind.Static;
+                        MovingFallbacks++;
                     }
-                    else
+                    if (attempt > 0)
                     {
-                        float incomingBudget = Mathf.Min(incomingGap - MinimumGenerationGap - lastVerticalTravel,
-                            maxGap - incomingGap - lastVerticalTravel,
-                            GapForHorizontalOffset(Mathf.Max(0f, incomingX + lastHorizontalTravel - LandingReachAllowance)) - incomingGap - lastVerticalTravel);
-                        float outgoingBudget = Mathf.Min(outgoingGap - MinimumGenerationGap, maxGap - outgoingGap,
-                            GapForHorizontalOffset(Mathf.Max(0f, outgoingX - LandingReachAllowance)) - outgoingGap) * 0.5f;
-                        verticalTravel = Mathf.Max(0f, Mathf.Min(Mathf.Min(VerticalTravelRange, VerticalTravelLimit) * 0.5f, incomingBudget, outgoingBudget));
+                        position = fallback ? firstPosition : PositionAtGap(lastPosition, range, firstPosition.y - lastPosition.y);
+                        nextPosition = PositionAtGap(position, range, nextY - position.y);
+                        if (!fallback && attempt >= Mathf.Max(1, attempts / 2))
+                            axis = firstAxis == PlatformerMovementAxis.Vertical ? PlatformerMovementAxis.Horizontal : PlatformerMovementAxis.Vertical;
+                    }
+                    horizontalTravel = verticalTravel = 0f;
+                    requestedRange = axis == PlatformerMovementAxis.Horizontal ?
+                        (tune ? stage.horizontalTravel : HorizontalTravelRange) : (tune ? stage.verticalTravel : VerticalTravelRange);
+                    if (kind == PlatformKind.Moving && mode == MovingReachability.Strict)
+                    {
+                        float incomingGap = position.y - lastPosition.y;
+                        float outgoingGap = nextPosition.y - position.y;
+                        float incomingX = Mathf.Abs(GetHorizontalDelta(lastPosition.x, position.x));
+                        float outgoingX = Mathf.Abs(GetHorizontalDelta(position.x, nextPosition.x));
+                        if (axis == PlatformerMovementAxis.Horizontal)
+                        {
+                            float incomingBudget = HorizontalReach(incomingGap + lastVerticalTravel) + LandingReachAllowance - incomingX - lastHorizontalTravel;
+                            float outgoingBudget = (HorizontalReach(outgoingGap) + LandingReachAllowance - outgoingX) * 0.5f;
+                            horizontalTravel = Mathf.Max(0f, Mathf.Min(Mathf.Min(requestedRange, HorizontalTravelLimit) * 0.5f, incomingBudget, outgoingBudget,
+                                Mathf.Min(range, screenRange) - Mathf.Abs(position.x)));
+                        }
+                        else
+                        {
+                            float incomingBudget = Mathf.Min(incomingGap - MinimumGenerationGap - lastVerticalTravel,
+                                maxGap - incomingGap - lastVerticalTravel,
+                                GapForHorizontalOffset(Mathf.Max(0f, incomingX + lastHorizontalTravel - LandingReachAllowance)) - incomingGap - lastVerticalTravel);
+                            float outgoingBudget = Mathf.Min(outgoingGap - MinimumGenerationGap, maxGap - outgoingGap,
+                                GapForHorizontalOffset(Mathf.Max(0f, outgoingX - LandingReachAllowance)) - outgoingGap) * 0.5f;
+                            verticalTravel = Mathf.Max(0f, Mathf.Min(Mathf.Min(requestedRange, VerticalTravelLimit) * 0.5f, incomingBudget, outgoingBudget));
+                        }
+                    }
+                    if (tuning?.preventPlatformOverlap == false) break;
+                    float halfTravel = kind != PlatformKind.Moving ? 0f : mode != MovingReachability.Strict ?
+                        requestedRange * 0.5f : axis == PlatformerMovementAxis.Horizontal ? horizontalTravel : verticalTravel;
+                    var swept = CandidateEnvelope(position, axis, mode, halfTravel);
+                    var next = CandidateEnvelope(nextPosition, axis, mode, 0f);
+                    float clearance = tuning?.minimumMovementClearance ?? 0.1f;
+                    swept.Expand(2f * clearance);
+                    if (!Blocked(swept) && !swept.Intersects(next))
+                    {
+                        next.Expand(2f * clearance);
+                        if (!Blocked(next))
+                        {
+                            if (attempt > 0 && !fallback) PlacementAdjustments++;
+                            break;
+                        }
+                    }
+                    OverlapRejections++;
+                    if (fallback)
+                    {
+                        // Retry this uncommitted row on the next generation tick.
+                        pendingPosition = firstPosition;
+                        return;
                     }
                 }
+                pendingPosition = nextPosition;
                 var branch = Instantiate(platformPrefab, position, Quaternion.identity, transform);
                 if (environment != null)
                 {
@@ -393,8 +451,15 @@ namespace TreeClimb
                 if (kind == PlatformKind.Moving)
                 {
                     float distance = axis == PlatformerMovementAxis.Horizontal ? horizontalTravel : verticalTravel;
-                    branch.AddComponent<PlatformerMovingPlatform>().Configure(axis,
-                        Mathf.Min(platformMovementSpeed, player.bounceSpeed * 0.2f), distance, player.horizontalLimit);
+                    var mover = branch.AddComponent<PlatformerMovingPlatform>();
+                    bool strict = mode == MovingReachability.Strict;
+                    mover.Configure(axis, strict ? Mathf.Min(requestedSpeed, player.bounceSpeed * 0.2f) : requestedSpeed,
+                        strict ? distance : requestedRange * 0.5f, player.horizontalLimit, mode,
+                        2f * player.bounceSpeed / player.Gravity, requestedRange, requestedSpeed);
+                    if (showGenerationDebug)
+                    {
+                        Debug.Log($"[Moving platform] score={EnemyProgressionScore} {axis} {mode}: range {requestedRange:F2} -> {mover.ActualTravelRange:F2} u ({mover.RangeConstraint}), speed {requestedSpeed:F2} -> {mover.ActualSpeed:F2} u/s, cycle {mover.CycleSeconds:F2} s", branch);
+                    }
                     ApplyPlatformSprite(branch, movingPlatformSprite, true);
                 }
                 else if (kind == PlatformKind.Breakable)
@@ -408,13 +473,56 @@ namespace TreeClimb
                 Platforms.Add(branch.transform);
                 SpawnExtras(branch);
                 if (showGenerationDebug)
-                    Debug.Log($"[TreeClimb Generation] index={index} type={kind} spawn=({position.x:F3}, {position.y:F3}) deltaY={position.y - lastPosition.y:F3}", branch);
+                    Debug.Log($"[TreeClimb Generation] index={index} rejected={OverlapRejections} adjusted={PlacementAdjustments} fallback={MovingFallbacks} type={kind} spawn=({position.x:F3}, {position.y:F3}) deltaY={position.y - lastPosition.y:F3}", branch);
                 lastPosition = position;
                 lastHorizontalTravel = horizontalTravel;
                 lastVerticalTravel = verticalTravel;
             }
         }
 
+
+        public int OverlapRejections { get; private set; }
+        public int PlacementAdjustments { get; private set; }
+        public int MovingFallbacks { get; private set; }
+
+        Bounds CandidateEnvelope(Vector2 position, PlatformerMovementAxis axis, MovingReachability mode, float halfTravel)
+        {
+            var shape = platformPrefab.GetComponent<BoxCollider2D>();
+            Vector2 scale = platformPrefab.transform.localScale;
+            Vector2 size = Vector2.Scale(shape.size, new Vector2(Mathf.Abs(scale.x), Mathf.Abs(scale.y)));
+            if (environment != null) size.x = WidthAt(position.y);
+            if (axis == PlatformerMovementAxis.Horizontal && halfTravel > 0f)
+            {
+                float room = Mathf.Max(0f, player.horizontalLimit - size.x * 0.5f);
+                halfTravel = Mathf.Min(halfTravel, mode == MovingReachability.Strict ? Mathf.Max(0f, room - Mathf.Abs(position.x)) : room);
+                position.x = Mathf.Clamp(position.x, -room + halfTravel, room - halfTravel);
+                size.x += halfTravel * 2f;
+            }
+            else if (axis == PlatformerMovementAxis.Vertical) size.y += halfTravel * 2f;
+            return new Bounds(position + Vector2.Scale(shape.offset, scale), size);
+        }
+
+        bool Blocked(Bounds candidate)
+        {
+            foreach (var branch in Platforms)
+            {
+                if (branch == null) continue;
+                var shape = branch.GetComponent<BoxCollider2D>();
+                if (!shape.isActiveAndEnabled) continue;
+                Vector3 center = branch.TransformPoint(shape.offset);
+                Vector3 horizontal = branch.TransformVector(Vector3.right * shape.size.x);
+                Vector3 vertical = branch.TransformVector(Vector3.up * shape.size.y);
+                Vector2 size = new Vector2(Mathf.Abs(horizontal.x) + Mathf.Abs(vertical.x), Mathf.Abs(horizontal.y) + Mathf.Abs(vertical.y));
+                if (branch.TryGetComponent<PlatformerMovingPlatform>(out var mover))
+                {
+                    center += (Vector3)mover.PathCenter - branch.position;
+                    size += (mover.axis == PlatformerMovementAxis.Horizontal ? Vector2.right : Vector2.up) * mover.ActualTravelRange;
+                }
+                center.z = 0f;
+                if (candidate.Intersects(new Bounds(center, size))) return true;
+            }
+            return false;
+        }
 
         Vector2 GetStageGapRange()
         {
@@ -460,7 +568,11 @@ namespace TreeClimb
         {
             Vector2 gaps = GetStageGapRange();
 
-            float gap = RandomRange(gaps.x, gaps.y);
+            return PositionAtGap(previous, range, RandomRange(gaps.x, gaps.y));
+        }
+
+        Vector2 PositionAtGap(Vector2 previous, float range, float gap)
+        {
             float step = Mathf.Min(maximumHorizontalStep, HorizontalReach(gap));
             float y = previous.y + gap;
             if (environment == null) return new Vector2(ChooseHorizontalPosition(previous, -range, range, step), y);
@@ -760,7 +872,7 @@ namespace TreeClimb
                 if (mover == null) continue;
                 Gizmos.color = Color.cyan;
                 Vector3 sweep = mover.axis == PlatformerMovementAxis.Horizontal ? Vector3.right : Vector3.up;
-                Gizmos.DrawWireCube(mover.Origin, bounds.size + sweep * mover.ActualTravelRange);
+                Gizmos.DrawWireCube(mover.PathCenter, bounds.size + sweep * mover.ActualTravelRange);
             }
         }
 #endif

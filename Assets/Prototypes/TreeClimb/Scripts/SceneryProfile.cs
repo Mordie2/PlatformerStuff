@@ -9,6 +9,8 @@ namespace TreeClimb
     )]
     public class SceneryProfile : ScriptableObject
     {
+        public SceneryAtmosphere atmosphere = new SceneryAtmosphere();
+
         [Header("Bark")]
         public Texture2D barkTexture;
         public SceneryTextureMode barkMode;

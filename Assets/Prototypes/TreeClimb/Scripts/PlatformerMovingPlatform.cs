@@ -2,6 +2,8 @@ using UnityEngine;
 
 namespace TreeClimb
 {
+    public enum MovingReachability { Strict, TimingBased, Unrestricted }
+
     public enum PlatformerMovementAxis { Horizontal, Vertical }
 
     [DefaultExecutionOrder(-50)]
@@ -20,6 +22,23 @@ namespace TreeClimb
         public Vector2 StepVelocity { get; private set; }
         public float StepStartTop { get; private set; }
         public float TravelRange { get => movementDistance * 2f; set => movementDistance = Mathf.Max(0f, value) * 0.5f; }
+        public float RequestedRange { get; private set; }
+        public float RequestedSpeed { get; private set; }
+        public string RangeConstraint => ActualTravelRange + 0.001f >= RequestedRange ? "None" :
+            Mode == MovingReachability.Strict ? "Strict reach, neighbouring branches or spawn bounds" : "Horizontal screen boundary";
+        public MovingReachability Mode { get; private set; }
+        float landingWindow;
+        public float ActualSpeed => Mathf.Min(Mathf.Max(0f, movementSpeed), Mathf.Max(0.01f, HalfHeight) / Time.fixedDeltaTime);
+        public float CycleSeconds => ActualSpeed > 0 && TravelDistance > 0 ? 4f * TravelDistance / ActualSpeed + landingWindow : float.PositiveInfinity;
+        public Vector2 PathCenter
+        {
+            get
+            {
+                if (axis != PlatformerMovementAxis.Horizontal || Mode == MovingReachability.Strict) return Origin;
+                float room = Mathf.Max(0f, horizontalBoundary - HalfWidth - TravelDistance);
+                return new Vector2(Mathf.Clamp(Origin.x, -room, room), Origin.y);
+            }
+        }
         public float ActualTravelRange => TravelDistance * 2f;
         public float TravelDistance
         {
@@ -27,7 +46,7 @@ namespace TreeClimb
             {
                 float distance = Mathf.Min(Mathf.Max(0f, movementDistance), generationTravelLimit);
                 if (axis == PlatformerMovementAxis.Horizontal)
-                    distance = Mathf.Min(distance, Mathf.Max(0f, horizontalBoundary - HalfWidth - Mathf.Abs(Origin.x)));
+                    distance = Mathf.Min(distance, Mathf.Max(0f, horizontalBoundary - HalfWidth - (Mode == MovingReachability.Strict ? Mathf.Abs(Origin.x) : 0f)));
                 return distance;
             }
         }
@@ -62,7 +81,15 @@ namespace TreeClimb
         }
 
         public void Configure(PlatformerMovementAxis movementAxis, float speed, float distance, float boundary)
+            => Configure(movementAxis, speed, distance, boundary, MovingReachability.Strict, 0f, distance * 2f, speed);
+
+        internal void Configure(PlatformerMovementAxis movementAxis, float speed, float distance, float boundary,
+            MovingReachability mode, float bouncePeriod, float requestedRange, float requestedSpeed)
         {
+            RequestedRange = requestedRange;
+            RequestedSpeed = requestedSpeed;
+            Mode = mode;
+            landingWindow = mode == MovingReachability.TimingBased ? Mathf.Max(0f, bouncePeriod) : 0f;
             axis = movementAxis;
             movementSpeed = Mathf.Max(0f, speed);
             movementDistance = generationTravelLimit = Mathf.Max(0f, distance);
@@ -80,10 +107,14 @@ namespace TreeClimb
             Vector2 target = Body.position;
             if (distance > 0f && movementSpeed > 0f)
             {
-                float speed = Mathf.Min(movementSpeed, Mathf.Max(0.01f, HalfHeight) / Time.fixedDeltaTime);
-                phase = Mathf.Repeat(phase + speed * Time.fixedDeltaTime, distance * 4f);
-                float offset = Mathf.PingPong(phase + distance, distance * 2f) - distance;
-                target = Origin + (axis == PlatformerMovementAxis.Horizontal ? Vector2.right : Vector2.up) * offset;
+                float speed = ActualSpeed;
+                float dwellDistance = landingWindow * speed;
+                phase = Mathf.Repeat(phase + speed * Time.fixedDeltaTime, distance * 4f + dwellDistance);
+                Vector2 center = PathCenter;
+                float start = axis == PlatformerMovementAxis.Horizontal ? Origin.x - center.x : 0f;
+                float travel = Mathf.Max(0f, phase - dwellDistance);
+                float offset = Mathf.PingPong(travel + distance + start, distance * 2f) - distance;
+                target = center + (axis == PlatformerMovementAxis.Horizontal ? Vector2.right : Vector2.up) * offset;
                 StepVelocity = (target - Body.position) / Time.fixedDeltaTime;
             }
             UpdatePlayerCollision();
