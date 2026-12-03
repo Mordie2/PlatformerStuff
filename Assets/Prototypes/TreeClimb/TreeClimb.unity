@@ -154,6 +154,7 @@ MonoBehaviour:
   player: {fileID: 2011580481}
   viewCamera: {fileID: 1478619711}
   platformGenerator: {fileID: 823332774}
+  gameplayProfile: {fileID: 11400000, guid: cdd4170e29524cc184650ae39040f3bc, type: 2}
   heightLabel: {fileID: 1415731768}
   finalHeightLabel: {fileID: 1519299809}
   gameOverPanel: {fileID: 1871555283}

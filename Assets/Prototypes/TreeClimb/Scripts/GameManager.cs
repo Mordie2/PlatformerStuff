@@ -13,6 +13,35 @@ namespace TreeClimb
         public PlayerController player;
         public Camera viewCamera;
         public PlatformGenerator platformGenerator;
+        [Tooltip("Gameplay tuning for the next run. Unassigned scenes use their component settings.")]
+        public GameplayProfile gameplayProfile;
+        public GameplayProfile RunProfile { get; private set; }
+        GameplayProfile initialTuning;
+        readonly PlatformerGameplaySettings hostOverrides = new PlatformerGameplaySettings();
+        bool practiceRun;
+#if UNITY_EDITOR
+        GameplayProfile previewTuning;
+        public void SetDesignerDifficulty(bool active, int score)
+        {
+            platformGenerator.overrideEnemyDifficultyScore = active;
+            platformGenerator.enemyDebugDifficultyScore = Mathf.Max(0, score);
+            if (active) MarkPractice();
+        }
+        public void RestartPreview(GameplayProfile settings)
+        {
+            if (previewTuning != null) Destroy(previewTuning);
+            previewTuning = Instantiate(settings);
+            previewTuning.hideFlags = HideFlags.HideAndDontSave;
+            RestartRun();
+        }
+        public void RestartAssigned()
+        {
+            if (previewTuning != null) Destroy(previewTuning);
+            previewTuning = null;
+            RestartRun();
+        }
+#endif
+        internal void MarkPractice() => practiceRun = true;
         public Text heightLabel;
         public Text finalHeightLabel;
         public GameObject gameOverPanel;
@@ -108,10 +137,11 @@ namespace TreeClimb
             State = PlatformerRunState.GameOver;
             player.Stop();
             platformGenerator.EndEncounters();
-            var result = new PlatformerRunResult(Score, MaximumHeight, CalculateXp(Score), collectibleRewards.FinishRun(Score));
+            int xp = RunProfile != null ? RunProfile.XpAtScore(Score) : CalculateXp(Score);
+            var result = new PlatformerRunResult(Score, MaximumHeight, xp, practiceRun ? null : collectibleRewards.FinishRun(Score));
             LastResult = result;
             RefreshUI();
-            RunFinished?.Invoke(result);
+            if (!practiceRun) RunFinished?.Invoke(result);
         }
         internal void AwardEnemyBonus(int points)
         {
@@ -128,6 +158,7 @@ namespace TreeClimb
         public void RestartRun() { Initialize(); BeginRun(); }
         void BeginRun()
         {
+            ResolveTuning();
             IsPaused = debugExpanded = false;
             State = PlatformerRunState.Playing;
             MaximumHeight = 0f;
@@ -138,6 +169,39 @@ namespace TreeClimb
             platformGenerator.ResetRun();
             Physics2D.SyncTransforms();
             RefreshUI();
+        }
+        void ResolveTuning()
+        {
+            var source = gameplayProfile;
+            practiceRun = false;
+#if UNITY_EDITOR
+            if (previewTuning != null) { source = previewTuning; practiceRun = true; }
+#endif
+            if (source != null && initialTuning == null)
+            {
+                initialTuning = ScriptableObject.CreateInstance<GameplayProfile>();
+                initialTuning.hideFlags = HideFlags.HideAndDontSave;
+                initialTuning.CaptureComponents(this, true);
+            }
+            if (source == null) source = initialTuning;
+            if (RunProfile != null) Destroy(RunProfile);
+            RunProfile = source != null ? Instantiate(source) : null;
+            if (RunProfile != null)
+            {
+                RunProfile.hideFlags = HideFlags.HideAndDontSave;
+                RunProfile.Apply(this, cameraController);
+                practiceRun |= RunProfile.rewards.practice;
+                if (!RunProfile.player.keepCurrentControls) player.SetControlMode(RunProfile.player.controlMode);
+            }
+            ApplyOverrides(hostOverrides);
+        }
+        void OnDestroy()
+        {
+            if (RunProfile != null) Destroy(RunProfile);
+            if (initialTuning != null) Destroy(initialTuning);
+#if UNITY_EDITOR
+            if (previewTuning != null) Destroy(previewTuning);
+#endif
         }
         public void QuitRun()
         {
@@ -211,6 +275,7 @@ namespace TreeClimb
             button.onClick.AddListener(() =>
             {
                 bool placed = platformGenerator.DebugSpawn(pickup, enemy);
+                if (placed) MarkPractice();
                 spawnStatus.text = placed ? label + " spawned above you" : "No free branch nearby. Climb a little higher.";
             });
             button.gameObject.SetActive(true);
@@ -251,6 +316,19 @@ namespace TreeClimb
             Initialize();
             if (State == PlatformerRunState.Playing) throw new InvalidOperationException("Configure before starting a run.");
             if (settings == null) return;
+            hostOverrides.MoveSpeed = settings.MoveSpeed ?? hostOverrides.MoveSpeed;
+            hostOverrides.WindStrength = settings.WindStrength ?? hostOverrides.WindStrength;
+            hostOverrides.BounceStrength = settings.BounceStrength ?? hostOverrides.BounceStrength;
+            hostOverrides.MinimumPlatformSpacing = settings.MinimumPlatformSpacing ?? hostOverrides.MinimumPlatformSpacing;
+            hostOverrides.MaximumPlatformSpacing = settings.MaximumPlatformSpacing ?? hostOverrides.MaximumPlatformSpacing;
+            hostOverrides.EnemySpawnChance = settings.EnemySpawnChance ?? hostOverrides.EnemySpawnChance;
+            hostOverrides.PowerupSpawnChance = settings.PowerupSpawnChance ?? hostOverrides.PowerupSpawnChance;
+            hostOverrides.ScreenWrapping = settings.ScreenWrapping ?? hostOverrides.ScreenWrapping;
+            hostOverrides.ControlMode = settings.ControlMode ?? hostOverrides.ControlMode;
+            ApplyOverrides(settings);
+        }
+        void ApplyOverrides(PlatformerGameplaySettings settings)
+        {
             if (settings.MoveSpeed.HasValue) player.moveSpeed = Mathf.Max(0.1f, settings.MoveSpeed.Value);
             if (settings.WindStrength.HasValue) player.windStrength = settings.WindStrength.Value;
             if (settings.BounceStrength.HasValue) player.bounceSpeed = Mathf.Max(0.1f, settings.BounceStrength.Value);
@@ -258,6 +336,13 @@ namespace TreeClimb
             if (settings.MaximumPlatformSpacing.HasValue) platformGenerator.maximumVerticalSpacing = Mathf.Max(0.1f, settings.MaximumPlatformSpacing.Value);
             if (settings.EnemySpawnChance.HasValue) platformGenerator.SetEnemySpawnChance(settings.EnemySpawnChance.Value);
             if (settings.PowerupSpawnChance.HasValue) platformGenerator.powerupSpawnChance = Mathf.Clamp01(settings.PowerupSpawnChance.Value);
+            if (RunProfile != null)
+                foreach (var stage in RunProfile.stages)
+                {
+                    if (stage == null) continue;
+                    if (settings.PowerupSpawnChance.HasValue && GameplayStage.Total(stage.Pickups(RunProfile)) > 0)
+                        stage.pickupChance = Mathf.Clamp01(settings.PowerupSpawnChance.Value);
+                }
             if (settings.ScreenWrapping.HasValue) player.screenWrapping = settings.ScreenWrapping.Value;
             if (settings.ControlMode.HasValue) SetControlMode(settings.ControlMode.Value);
         }

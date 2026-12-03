@@ -9,6 +9,7 @@ namespace TreeClimb
         public Camera viewCamera;
         public GameObject platformPrefab;
         public GameManager gameManager;
+        GameplayProfile Profile => gameManager != null ? gameManager.RunProfile : null;
         public ClimbEnvironment environment;
         [Tooltip("World-space landing width for generated branches.")]
         public Vector2 branchLength = new Vector2(2.7f, 3.2f);
@@ -88,7 +89,11 @@ namespace TreeClimb
             {
                 highestEnemyProgressionScore = Mathf.Max(highestEnemyProgressionScore, CurrentRunScore);
 #if UNITY_EDITOR
-                if (overrideEnemyDifficultyScore) return Mathf.Max(0, enemyDebugDifficultyScore);
+                if (overrideEnemyDifficultyScore)
+                {
+                    if (IsRunning && gameManager != null) gameManager.MarkPractice();
+                    return Mathf.Max(0, enemyDebugDifficultyScore);
+                }
 #endif
                 return highestEnemyProgressionScore;
             }
@@ -106,6 +111,10 @@ namespace TreeClimb
         // The existing integration setting edits the primary stage data. It is not a second override.
         public void SetEnemySpawnChance(float chance)
         {
+            if (Profile != null)
+                foreach (var stage in Profile.stages)
+                    if (stage != null && GameplayStage.Total(stage.Enemies(Profile)) > 0)
+                        stage.enemyChance = Mathf.Clamp01(chance);
             if (enemyDifficultyStages == null) return;
             foreach (var stage in enemyDifficultyStages)
                 if (stage != null && (stage.staticWeight > 0f || stage.movingWeight > 0f || stage.shootingWeight > 0f))
@@ -253,8 +262,13 @@ namespace TreeClimb
             contentRandom = new System.Random(unchecked(runSeed ^ 0x5f3759df));
             enemyRandom = new System.Random(unchecked(runSeed ^ 0x3942a1b7));
             lastPosition = new Vector2(0f, float.NegativeInfinity);
+            Transform launchBranch = null;
+            if (Profile != null && !Profile.platforms.useStartingLayout)
+                foreach (Transform template in templates)
+                    if (launchBranch == null || template.position.y < launchBranch.position.y) launchBranch = template;
             foreach (Transform template in templates)
             {
+                if (launchBranch != null && template != launchBranch) continue;
                 var branch = Instantiate(template.gameObject, template.position, template.rotation, transform);
                 branch.transform.localScale = template.localScale;
                 ApplyPlatformSprite(branch, normalPlatformSprite);
@@ -321,6 +335,7 @@ namespace TreeClimb
 
         void GenerateAhead(float minimumHeight = float.NegativeInfinity)
         {
+            if (Profile != null && (!Profile.platforms.generate || Profile.platforms.enabledTypes == PlatformTypes.None)) return;
             float maxGap = MaximumGenerationGap;
             float targetHeight = Mathf.Max(player.transform.position.y + Mathf.Max(generationDistanceAhead, platformsAhead * maxGap),
                 viewCamera.transform.position.y + viewCamera.orthographicSize + maxGap);
@@ -328,12 +343,13 @@ namespace TreeClimb
             var prefabShape = platformPrefab.GetComponent<BoxCollider2D>();
             float halfWidth = prefabShape.size.x * Mathf.Abs(platformPrefab.transform.lossyScale.x) * 0.5f;
             float range = Mathf.Max(0f, Mathf.Min(horizontalSpawnRange, player.horizontalLimit - halfWidth));
-            while (lastPosition.y < targetHeight)
+            for (int batch = 0; lastPosition.y < targetHeight && batch < 128; batch++)
             {
                 // Positions are type-independent. One lookahead position reserves room
                 // for the next branch's sweep without inserting or moving any rows.
                 if (!hasPendingPosition) pendingPosition = CalculateNextPosition(lastPosition, range);
                 var position = pendingPosition;
+                if (!(position.y > lastPosition.y)) return;
                 var nextPosition = CalculateNextPosition(position, range);
                 hasPendingPosition = true;
                 pendingPosition = nextPosition;
@@ -399,9 +415,52 @@ namespace TreeClimb
             }
         }
 
+
+        Vector2 GetStageGapRange()
+        {
+            var stage = Profile != null
+                ? Profile.AtScore(EnemyProgressionScore)
+                : null;
+
+            // Preserve the existing generation behaviour
+            // when no stage override is configured.
+            if (stage == null || !stage.overrideVerticalSpacing)
+            {
+                return new Vector2(
+                    MinimumBaseGap,
+                    BaseGapLimit
+                );
+            }
+
+            // Existing physical and horizontal reach constraints.
+            float upperLimit = BaseGapLimit;
+
+            float lowerLimit = Mathf.Min(
+                MinimumGenerationGap,
+                upperLimit
+            );
+
+            float maxGap = Mathf.Clamp(
+                Mathf.Max(0.1f, stage.maximumVerticalSpacing),
+                lowerLimit,
+                upperLimit
+            );
+
+            float minGap = Mathf.Clamp(
+                Mathf.Max(0.1f, stage.minimumVerticalSpacing),
+                lowerLimit,
+                maxGap
+            );
+
+            return new Vector2(minGap, maxGap);
+        }
+
+
         Vector2 CalculateNextPosition(Vector2 previous, float range)
         {
-            float gap = RandomRange(MinimumBaseGap, BaseGapLimit);
+            Vector2 gaps = GetStageGapRange();
+
+            float gap = RandomRange(gaps.x, gaps.y);
             float step = Mathf.Min(maximumHorizontalStep, HorizontalReach(gap));
             float y = previous.y + gap;
             if (environment == null) return new Vector2(ChooseHorizontalPosition(previous, -range, range, step), y);
@@ -482,6 +541,13 @@ namespace TreeClimb
 
         PlatformKind ChoosePlatformKind()
         {
+            if (Profile != null)
+            {
+                var stage = Profile.AtScore(EnemyProgressionScore);
+                var weights = stage?.Platforms(Profile) ?? Vector3.zero;
+                if (GameplayStage.Total(weights) > 0) return (PlatformKind)GameplayStage.Pick(weights, contentRandom);
+                return (PlatformKind)Profile.FallbackPlatform(stage);
+            }
             int score = CurrentRunScore;
             float staticWeight = score >= staticPlatformMinimumScore ? Mathf.Max(0f, staticPlatformWeight) : 0f;
             float movingWeight = score >= movingPlatformMinimumScore ? Mathf.Max(0f, movingPlatformWeight) : 0f;
@@ -516,35 +582,48 @@ namespace TreeClimb
         void SpawnExtras(GameObject branch)
         {
             ProceduralPlatformsGenerated++;
-            var stage = CurrentEnemyStage; // Evaluated once for each new generated slot, never retroactively.
             // Leave the first few jumps safe. Extras share the branch's lifetime.
-            if (branch.transform.position.y < 4f) return;
+            if (branch.transform.position.y < (Profile != null ? Profile.advanced.firstEncounterHeight : 4f)) return;
             int index = TotalSpawned - 1;
-            if (index - lastPowerupIndex > 1 && TrySpawnPowerup(branch, CurrentRunScore))
+            if ((lastPowerupIndex < 0 || index - lastPowerupIndex > (Profile != null ? Profile.powerups.clearBranchesBetweenPickups : 1)) &&
+                TrySpawnPowerup(branch, CurrentRunScore))
             {
                 lastPowerupIndex = index;
                 return;
             }
             EnemyPlatformsEvaluated++;
             double chance = contentRandom.NextDouble();
-            if (index - lastEnemyIndex <= 1 || stage == null || chance >= Mathf.Clamp01(stage.enemyChance)) return;
+            if (lastEnemyIndex >= 0 && index - lastEnemyIndex <= (Profile != null ? Profile.enemies.clearBranchesBetweenEnemies : 1)) return;
+            Vector3 weights;
+            if (Profile != null)
+            {
+                var stage = Profile.AtScore(EnemyProgressionScore);
+                if (stage == null || !Profile.enemies.spawn || chance >= Mathf.Clamp01(stage.enemyChance)) return;
+                weights = stage.Enemies(Profile);
+            }
+            else
+            {
+                var stage = CurrentEnemyStage;
+                if (stage == null || chance >= Mathf.Clamp01(stage.enemyChance)) return;
+                weights = new Vector3(stage.staticWeight, stage.movingWeight, stage.shootingWeight);
+            }
             EnemyChancePasses++;
-            SpawnEnemy(branch, stage);
+            SpawnEnemy(branch, weights);
 #if UNITY_EDITOR
             if (showEnemyDifficultyDebug)
-                Debug.Log($"[Enemy Difficulty] slot={TotalSpawned - 1} score={EnemyProgressionScore} stage={stage.minimumScore} chance={stage.enemyChance:P0} weights={stage.staticWeight}/{stage.movingWeight}/{stage.shootingWeight} generated={StaticEnemiesGenerated}/{MovingEnemiesGenerated}/{ShootingEnemiesGenerated} skipped placement={EnemyPlacementSkips} safety={EnemySafetySkips} weights={EnemyWeightSkips}", branch);
+                Debug.Log($"[Enemy Difficulty] slot={TotalSpawned - 1} score={EnemyProgressionScore} weights={weights} generated={StaticEnemiesGenerated}/{MovingEnemiesGenerated}/{ShootingEnemiesGenerated} skipped placement={EnemyPlacementSkips} safety={EnemySafetySkips} weights={EnemyWeightSkips}", branch);
 #endif
         }
 
-        void SpawnEnemy(GameObject branch, EnemyDifficultyStage stage)
+        void SpawnEnemy(GameObject branch, Vector3 weights)
         {
             // Validate the common supporting space before choosing among eligible stage weights.
             var platform = branch.GetComponent<BoxCollider2D>();
             if (platform == null || platform.size.x <= 0f || platform.size.y <= 0f || branch.GetComponentInChildren<PlatformEnemy>() != null)
             { EnemyPlacementSkips++; return; }
-            float staticWeight = staticEnemyPrefab != null ? Mathf.Max(0f, stage.staticWeight) : 0f;
-            float movingWeight = movingEnemyPrefab != null ? Mathf.Max(0f, stage.movingWeight) : 0f;
-            float shootingWeight = shootingEnemyPrefab != null && enemyProjectilePrefab != null ? Mathf.Max(0f, stage.shootingWeight) : 0f;
+            float staticWeight = staticEnemyPrefab != null ? Mathf.Max(0f, weights.x) : 0f;
+            float movingWeight = movingEnemyPrefab != null ? Mathf.Max(0f, weights.y) : 0f;
+            float shootingWeight = shootingEnemyPrefab != null && enemyProjectilePrefab != null ? Mathf.Max(0f, weights.z) : 0f;
             float total = staticWeight + movingWeight + shootingWeight;
             if (total <= 0f) { EnemyWeightSkips++; return; }
             double choice = enemyRandom.NextDouble() * total;
@@ -610,6 +689,7 @@ namespace TreeClimb
                 enemy.ConfigureShooting(shootingEnemyStompBounce, shootingEnemyKillScore);
                 enemy.GetComponent<PlatformEnemyShooter>().Configure(enemyProjectilePrefab, enemyFireInterval, enemyProjectileSpeed,
                     enemyProjectileLifetime, enemyProjectileSize, enemyShootingRange);
+                if (Profile != null) enemy.GetComponent<PlatformEnemyShooter>().anticipation = Profile.enemies.anticipation;
             }
             else
             {
@@ -673,6 +753,18 @@ namespace TreeClimb
 
         bool TrySpawnPowerup(GameObject branch, int score)
         {
+            if (Profile != null)
+            {
+                var stage = Profile.AtScore(EnemyProgressionScore);
+                if (stage == null) return false;
+                var weights = stage.Pickups(Profile);
+                float rate = stage.PickupRate(weights, branch.GetComponent<PlatformerMovingPlatform>() != null, out var eligible);
+                if (springPowerupSprite == null) eligible.x = 0;
+                if (freezePowerupSprite == null) eligible.y = 0;
+                if (rocketPowerupSprite == null) eligible.z = 0;
+                if (GameplayStage.Total(eligible) <= 0 || contentRandom.NextDouble() >= rate) return false;
+                return SpawnPowerup(branch, (ClimbPowerup)GameplayStage.Pick(eligible, contentRandom));
+            }
             if (score < 500) return false;
             float spring = branch.GetComponent<PlatformerMovingPlatform>() == null ? springChance : 0f;
             float freeze = score >= 1000 ? freezeChance : 0f;
@@ -762,6 +854,9 @@ namespace TreeClimb
         internal bool DebugSpawn(ClimbPowerup? pickup, PlatformEnemyType enemyType)
         {
             if (gameManager == null || !gameManager.IsPaused || !gameManager.DebugControlsAvailable) return false;
+            if (Profile != null && (pickup.HasValue
+                ? !Profile.powerups.spawn || ((int)Profile.powerups.enabledTypes & (1 << (int)pickup.Value)) == 0
+                : !Profile.enemies.spawn || ((int)Profile.enemies.enabledTypes & (1 << (int)enemyType)) == 0)) return false;
             var candidates = new List<Transform>();
             Vector2 origin = player.Body.position;
             foreach (var branch in Platforms)

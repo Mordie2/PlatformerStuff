@@ -1,0 +1,139 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c099985f9874b518f67e6614d5b790e, type: 3}
+  m_Name: SandboxGameplay
+  m_EditorClassIdentifier:
+  player:
+    keepCurrentControls: 1
+    controlMode: 0
+    moveSpeed: 6
+    acceleration: 40
+    deceleration: 48
+    bounceSpeed: 12
+    boostedBounceSpeed: 18
+    gravityScale: 3
+    horizontalLimit: 4.7
+    screenWrapping: 1
+    windStrength: 0
+    tiltSensitivity: 3
+    tiltDeadZone: 0.08
+    invertTilt: 0
+    tiltSmoothing: 10
+  platforms:
+    generate: 1
+    useStartingLayout: 1
+    enabledTypes: 7
+    branchLength: {x: 2.7, y: 3.2}
+    branchThickness: 0.83
+    attachmentOverlap: {x: 0.16, y: 0.85}
+    rightBranchChance: 0.5
+    minimumVerticalSpacing: 1.8
+    maximumVerticalSpacing: 2.15
+    horizontalSpawnRange: 3.65
+    minimumHorizontalOffset: 1.45
+    maximumHorizontalStep: 2.2
+    horizontalDirectionPersistence: 0.75
+    horizontalMovementChance: 0.5
+    platformMovementSpeed: 0.25
+    horizontalTravelRange: 9.32
+    verticalTravelRange: 6.2
+    platformBreakDelay: 0.12
+  enemies:
+    spawn: 1
+    enabledTypes: 7
+    clearBranchesBetweenEnemies: 1
+    anticipation: 0.65
+    minimumSafePlatformsBetweenLethalEnemies: 1
+    horizontalKnockback: 6
+    verticalKnockback: 4
+    enemyKnockbackCooldown: 0.8
+    enemySteeringSuppression: 0.2
+    enemyHorizontalMovementChance: 0.5
+    enemyMovementSpeed: 0.6
+    enemyHorizontalTravelRange: 0.6
+    enemyVerticalTravelRange: 0.6
+    enemyStompBounceStrength: 12
+    enemyFireInterval: 5
+    enemyShootingRange: 7
+    enemyProjectileSpeed: 3
+    enemyProjectileLifetime: 6
+    enemyProjectileSize: 0.18
+    shootingEnemyStompBounce: 12
+  powerups:
+    spawn: 1
+    enabledTypes: 7
+    clearBranchesBetweenPickups: 1
+    springSpeedMultiplier: 1.35
+    rocketSpeed: 12
+    rocketDuration: 1.65
+    rocketSteeringMultiplier: 1
+    rocketExitProtection: 0.4
+    freezeRadius: 5
+    freezeDuration: 5
+  rewards:
+    practice: 1
+    scoreScale: 100
+    staticEnemyKillScore: 25
+    movingEnemyKillScore: 50
+    shootingEnemyKillScore: 100
+    xp:
+    - minimumScore: 0
+      xp: 5
+    - minimumScore: 500
+      xp: 10
+    - minimumScore: 1000
+      xp: 15
+    - minimumScore: 2000
+      xp: 20
+    - minimumScore: 3000
+      xp: 30
+    collectibles:
+      scoreMilestones: f4010000e8030000d0070000b80b0000
+      firstMilestoneChance: 1
+      repeatMilestoneChance: 0.15
+      collectibles:
+      - Leaf
+      - Seed
+      - Fruit
+      - Bark Pattern
+      - Butterfly
+      - Beetle
+      - Bird Nest
+      - Mushroom
+  advanced:
+    firstEncounterHeight: 0
+    seed: 0
+    platformsAhead: 4
+    generationDistanceAhead: 6
+    platformCleanupDistance: 13
+    jumpHeightSafety: 0.88
+    minimumJumpHeightFraction: 0.72
+    horizontalReachSafety: 0.85
+    minimumPlatformClearance: 0.2
+    deathFallDistance: 10
+    lookAhead: 2
+    smoothTime: 0.2
+    downwardSmoothTime: 0.28
+    verticalDeadZone: 0.6
+    minimumHalfHeight: 7
+    minimumHalfWidth: 5.5
+  stages:
+  - displayName: All mechanics
+    minimumScore: 0
+    platforms: 7
+    platformWeights: {x: 55, y: 20, z: 25}
+    enemies: 7
+    enemyChance: 0.55
+    enemyWeights: {x: 40, y: 35, z: 25}
+    pickups: 7
+    pickupChance: 0.45
+    pickupWeights: {x: 45, y: 35, z: 20}

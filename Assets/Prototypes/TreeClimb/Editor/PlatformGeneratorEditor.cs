@@ -9,6 +9,12 @@ namespace TreeClimb.Editor
         public override void OnInspectorGUI()
         {
             serializedObject.Update();
+            var owner = ((PlatformGenerator)target).gameManager;
+            if (owner != null && owner.gameplayProfile != null)
+            {
+                EditorGUILayout.HelpBox("The assigned gameplay profile supplies balancing values at run start. Scene references and artwork are configured here.", MessageType.Info);
+                if (GUILayout.Button("Edit " + owner.gameplayProfile.name)) GameplayDesignerWindow.OpenProfile(owner.gameplayProfile);
+            }
             float oldLabelWidth = EditorGUIUtility.labelWidth;
             EditorGUIUtility.labelWidth = Mathf.Clamp(EditorGUIUtility.currentViewWidth * 0.44f, 125f, 165f);
             if (Begin("References", false))

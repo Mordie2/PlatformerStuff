@@ -9,6 +9,7 @@ namespace TreeClimb
         public EnemyProjectile projectilePrefab;
         [Min(0.1f), Tooltip("Seconds of eligible visible play between shots. Pauses without resetting or catch-up bursts.")]
         public float fireInterval = 5f;
+        [Min(0f)] public float anticipation = 0.65f;
         [Min(0.1f)] public float projectileSpeed = 3f;
         [Min(0.1f)] public float projectileLifetime = 6f;
         [Min(0.05f), Tooltip("Projectile square width/height in world units.")]
@@ -57,7 +58,7 @@ namespace TreeClimb
                 return;
             }
             remaining -= Time.fixedDeltaTime;
-            enemy.SetShotWarning(remaining > 0f && remaining <= 0.65f);
+            enemy.SetShotWarning(remaining > 0f && remaining <= anticipation);
             if (remaining > 0f) return;
             remaining = Mathf.Max(0.1f, fireInterval);
             var direction = aim.normalized;

@@ -41,7 +41,7 @@ MonoBehaviour:
   sunlightIntensity: 2.09
   topShading: 0.248
   skyGradientStrength: 0.588
-  canopyHeights: {x: 30, y: 190}
+  canopyHeights: {x: 200, y: 290}
   lowerLayerOpacity: {x: 0.8, y: 0.86, z: 0.84}
   canopyLayerOpacity: {x: 0, y: 0, z: 0}
   useCanopyPalette: 0
