@@ -31,6 +31,10 @@ MonoBehaviour:
   platforms:
     generate: 1
     useStartingLayout: 1
+    preventPlatformOverlap: 1
+    minimumMovementClearance: 0.1
+    maximumPlacementAttempts: 12
+    movementMode: 1
     enabledTypes: 7
     branchLength: {x: 2.4, y: 2.85}
     branchThickness: 0.83
@@ -43,7 +47,6 @@ MonoBehaviour:
     maximumHorizontalStep: 3.1
     horizontalDirectionPersistence: 0.55
     horizontalMovementChance: 0.5
-    movementMode: 1
     platformMovementSpeed: 2
     horizontalTravelRange: 9.32
     verticalTravelRange: 6.2
@@ -133,6 +136,12 @@ MonoBehaviour:
     platforms: 1
     platformWeights: {x: 100, y: 0, z: 0}
     overrideVerticalSpacing: 1
+    overrideMovementMode: 0
+    movementMode: 0
+    overrideMovementTuning: 0
+    movementSpeed: 2
+    horizontalTravel: 6
+    verticalTravel: 4
     minimumVerticalSpacing: 1
     maximumVerticalSpacing: 1.35
     enemies: 0
@@ -146,8 +155,14 @@ MonoBehaviour:
     platforms: 5
     platformWeights: {x: 80, y: 0, z: 20}
     overrideVerticalSpacing: 1
-    minimumVerticalSpacing: 1.25
-    maximumVerticalSpacing: 1.6
+    overrideMovementMode: 0
+    movementMode: 0
+    overrideMovementTuning: 0
+    movementSpeed: 2
+    horizontalTravel: 6
+    verticalTravel: 4
+    minimumVerticalSpacing: 1.1
+    maximumVerticalSpacing: 1.35
     enemies: 0
     enemyChance: 0
     enemyWeights: {x: 0, y: 0, z: 0}
@@ -159,8 +174,14 @@ MonoBehaviour:
     platforms: 5
     platformWeights: {x: 75, y: 0, z: 25}
     overrideVerticalSpacing: 1
-    minimumVerticalSpacing: 1.6
-    maximumVerticalSpacing: 2
+    overrideMovementMode: 0
+    movementMode: 0
+    overrideMovementTuning: 0
+    movementSpeed: 2
+    horizontalTravel: 6
+    verticalTravel: 4
+    minimumVerticalSpacing: 1.2
+    maximumVerticalSpacing: 1.6
     enemies: 1
     enemyChance: 0.14
     enemyWeights: {x: 100, y: 0, z: 0}
@@ -172,8 +193,14 @@ MonoBehaviour:
     platforms: 7
     platformWeights: {x: 68, y: 8, z: 24}
     overrideVerticalSpacing: 1
-    minimumVerticalSpacing: 2
-    maximumVerticalSpacing: 2.4
+    overrideMovementMode: 0
+    movementMode: 0
+    overrideMovementTuning: 0
+    movementSpeed: 2
+    horizontalTravel: 6
+    verticalTravel: 4
+    minimumVerticalSpacing: 1.35
+    maximumVerticalSpacing: 1.75
     enemies: 1
     enemyChance: 0.2
     enemyWeights: {x: 100, y: 0, z: 0}
@@ -185,8 +212,14 @@ MonoBehaviour:
     platforms: 7
     platformWeights: {x: 62, y: 10, z: 28}
     overrideVerticalSpacing: 1
-    minimumVerticalSpacing: 2.4
-    maximumVerticalSpacing: 2.85
+    overrideMovementMode: 0
+    movementMode: 0
+    overrideMovementTuning: 0
+    movementSpeed: 2
+    horizontalTravel: 6
+    verticalTravel: 4
+    minimumVerticalSpacing: 1.5
+    maximumVerticalSpacing: 2
     enemies: 3
     enemyChance: 0.26
     enemyWeights: {x: 65, y: 35, z: 0}
@@ -198,8 +231,14 @@ MonoBehaviour:
     platforms: 7
     platformWeights: {x: 60, y: 10, z: 30}
     overrideVerticalSpacing: 1
-    minimumVerticalSpacing: 2.7
-    maximumVerticalSpacing: 3.15
+    overrideMovementMode: 0
+    movementMode: 0
+    overrideMovementTuning: 0
+    movementSpeed: 2
+    horizontalTravel: 6
+    verticalTravel: 4
+    minimumVerticalSpacing: 1.7
+    maximumVerticalSpacing: 2.2
     enemies: 3
     enemyChance: 0.32
     enemyWeights: {x: 60, y: 40, z: 0}
@@ -211,8 +250,14 @@ MonoBehaviour:
     platforms: 7
     platformWeights: {x: 60, y: 10, z: 30}
     overrideVerticalSpacing: 1
-    minimumVerticalSpacing: 2.7
-    maximumVerticalSpacing: 3.15
+    overrideMovementMode: 0
+    movementMode: 0
+    overrideMovementTuning: 0
+    movementSpeed: 2
+    horizontalTravel: 6
+    verticalTravel: 4
+    minimumVerticalSpacing: 1.9
+    maximumVerticalSpacing: 2.4
     enemies: 7
     enemyChance: 0.34
     enemyWeights: {x: 50, y: 35, z: 15}
@@ -224,8 +269,14 @@ MonoBehaviour:
     platforms: 7
     platformWeights: {x: 55, y: 12, z: 33}
     overrideVerticalSpacing: 1
-    minimumVerticalSpacing: 3
-    maximumVerticalSpacing: 3.35
+    overrideMovementMode: 0
+    movementMode: 0
+    overrideMovementTuning: 0
+    movementSpeed: 2
+    horizontalTravel: 6
+    verticalTravel: 4
+    minimumVerticalSpacing: 2.1
+    maximumVerticalSpacing: 2.65
     enemies: 7
     enemyChance: 0.38
     enemyWeights: {x: 40, y: 35, z: 25}
@@ -237,8 +288,14 @@ MonoBehaviour:
     platforms: 7
     platformWeights: {x: 52, y: 12, z: 36}
     overrideVerticalSpacing: 1
-    minimumVerticalSpacing: 3.1
-    maximumVerticalSpacing: 3.5
+    overrideMovementMode: 0
+    movementMode: 0
+    overrideMovementTuning: 0
+    movementSpeed: 2
+    horizontalTravel: 6
+    verticalTravel: 4
+    minimumVerticalSpacing: 2.5
+    maximumVerticalSpacing: 3
     enemies: 7
     enemyChance: 0.44
     enemyWeights: {x: 30, y: 35, z: 35}
@@ -250,7 +307,13 @@ MonoBehaviour:
     platforms: 7
     platformWeights: {x: 50, y: 12, z: 38}
     overrideVerticalSpacing: 1
-    minimumVerticalSpacing: 3.3
+    overrideMovementMode: 0
+    movementMode: 0
+    overrideMovementTuning: 0
+    movementSpeed: 2
+    horizontalTravel: 6
+    verticalTravel: 4
+    minimumVerticalSpacing: 3.1
     maximumVerticalSpacing: 3.55
     enemies: 7
     enemyChance: 0.5

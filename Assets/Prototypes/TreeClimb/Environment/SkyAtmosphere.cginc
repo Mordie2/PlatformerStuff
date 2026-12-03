@@ -35,8 +35,9 @@ half3 Cloud(half3 sky, sampler2D artwork, float2 local, float salt, float4 shape
         opacity * cloud.a * inside.x * inside.y);
 }
 
-half3 SkyBackdrop(half3 sky, float2 local, float2 viewUV, float rise)
+half3 SkyBackdrop(half3 sky, float2 local, float2 viewUV, float rise, out float forestVisibility)
 {
+    forestVisibility = 1;
     UNITY_BRANCH if (_SkyWeights.x > 0)
     {
         half3 horizon = lerp(_OpenHorizon.rgb, _HighHorizon.rgb, _SkyWeights.y);
@@ -64,10 +65,17 @@ half3 SkyBackdrop(half3 sky, float2 local, float2 viewUV, float rise)
     {
         float2 p = (local + float2(0, (_EyeY - _Canopy.x) * _CrownShape.y) - _CrownOffset.xy) / _CrownShape.x;
         float mask;
+        half3 crownColor = _CrownTint.rgb;
         UNITY_BRANCH if (_CrownShape.z > .5)
         {
-            half4 crown = tex2D(_CrownTex, float2(frac(p.x), clamp(p.y + .5, .001, .999)));
-            mask = crown.r * crown.a * (1 - smoothstep(.47, .5, p.y));
+            float y = p.y * _CrownShape.w + .5;
+            float2 uv = float2(p.x + .5, y);
+            half4 crown = tex2D(_CrownTex, saturate(uv));
+            float2 edge = smoothstep(0, .055, min(uv, 1 - uv));
+            mask = crown.a * edge.x * edge.y;
+            // Keep lower trunks in the mist and clear them above the horizon.
+            forestVisibility -= _AirWeights.y * edge.x * smoothstep(.18, .57, y);
+            crownColor = lerp(crown.rgb, crownColor, .30);
         }
         else
         {
@@ -80,7 +88,7 @@ half3 SkyBackdrop(half3 sky, float2 local, float2 viewUV, float rise)
                 + .026 * (1 - tuft * tuft) + .008 * sin(x * 62);
             mask = 1 - smoothstep(ridge - .006, ridge + .006, p.y);
         }
-        sky = lerp(sky, _CrownTint.rgb, _AirWeights.y * mask);
+        sky = lerp(sky, crownColor, _AirWeights.y * mask);
     }
     return sky;
 }

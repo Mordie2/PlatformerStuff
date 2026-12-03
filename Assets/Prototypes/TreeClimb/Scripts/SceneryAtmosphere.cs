@@ -68,7 +68,7 @@ namespace TreeClimb
     [Serializable]
     public class DistantCanopy : SceneryBand
     {
-        [Tooltip("Optional repeating treetop strip. Use a white or light silhouette on transparent or black.")]
+        [Tooltip("Optional repeating treetop strip. Use transparent artwork. Scale sets its width in world units.")]
         public Texture2D texture;
         public Color tint = new Color(.38f, .55f, .53f);
         [Range(0,1)] public float opacity = .55f;
@@ -137,7 +137,7 @@ namespace TreeClimb
             m.SetTexture("_CrownTex", distantCanopy.texture);
             SetTint(m, "_CrownTint", distantCanopy.tint);
             m.SetVector("_CrownShape", new Vector4(Mathf.Max(.1f, distantCanopy.scale), distantCanopy.verticalParallax,
-                distantCanopy.texture ? 1f : 0f, 0));
+                distantCanopy.texture ? 1f : 0f, distantCanopy.texture ? (float)distantCanopy.texture.width / distantCanopy.texture.height : 1f));
             m.SetVector("_CrownOffset", distantCanopy.offset);
             SetTint(m, "_GlowTint", sunlight.tint);
             m.SetVector("_Glow", new Vector4(sunlight.position.x, sunlight.position.y, sunlight.glowSize, sunlight.glowSoftness));

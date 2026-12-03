@@ -315,7 +315,8 @@ Properties
                         );
 
                         float2 local = float2(world.x, world.y - _EyeY);
-                        sky = SkyBackdrop(sky, local, i.uv, rise);
+                        float forestVisibility;
+                        sky = SkyBackdrop(sky, local, i.uv, rise, forestVisibility);
 
                         // Interpolate layer visibility by height.
                         float3 opacity = saturate(
@@ -325,6 +326,8 @@ Properties
                                 canopy
                             )
                         );
+
+                        opacity *= forestVisibility;
 
                         // Optional height-based forest palette.
                         float paletteBlend =
