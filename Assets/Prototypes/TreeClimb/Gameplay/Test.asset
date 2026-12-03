@@ -1,0 +1,246 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c099985f9874b518f67e6614d5b790e, type: 3}
+  m_Name: Test
+  m_EditorClassIdentifier: 
+  player:
+    keepCurrentControls: 1
+    controlMode: 0
+    moveSpeed: 7.2
+    acceleration: 57.6
+    deceleration: 69.12
+    bounceSpeed: 18.6
+    boostedBounceSpeed: 27.9
+    gravityScale: 4.32
+    horizontalLimit: 4.7
+    screenWrapping: 1
+    windStrength: 0
+    tiltSensitivity: 3
+    tiltDeadZone: 0.08
+    invertTilt: 0
+    tiltSmoothing: 10
+  platforms:
+    generate: 1
+    useStartingLayout: 1
+    enabledTypes: 7
+    branchLength: {x: 2.4, y: 2.85}
+    branchThickness: 0.83
+    attachmentOverlap: {x: 0.16, y: 0.85}
+    rightBranchChance: 0.5
+    minimumVerticalSpacing: 3
+    maximumVerticalSpacing: 3.55
+    horizontalSpawnRange: 3.65
+    minimumHorizontalOffset: 2
+    maximumHorizontalStep: 3.1
+    horizontalDirectionPersistence: 0.55
+    horizontalMovementChance: 0.5
+    platformMovementSpeed: 0.25
+    horizontalTravelRange: 9.32
+    verticalTravelRange: 6.2
+    platformBreakDelay: 0.12
+  enemies:
+    spawn: 1
+    enabledTypes: 7
+    clearBranchesBetweenEnemies: 1
+    anticipation: 0.65
+    minimumSafePlatformsBetweenLethalEnemies: 1
+    horizontalKnockback: 6
+    verticalKnockback: 4
+    enemyKnockbackCooldown: 0.8
+    enemySteeringSuppression: 0.2
+    enemyHorizontalMovementChance: 0.5
+    enemyMovementSpeed: 0.6
+    enemyHorizontalTravelRange: 0.6
+    enemyVerticalTravelRange: 0.6
+    enemyStompBounceStrength: 18.6
+    enemyFireInterval: 5
+    enemyShootingRange: 7
+    enemyProjectileSpeed: 3
+    enemyProjectileLifetime: 6
+    enemyProjectileSize: 0.18
+    shootingEnemyStompBounce: 18.6
+  powerups:
+    spawn: 1
+    enabledTypes: 7
+    clearBranchesBetweenPickups: 1
+    springSpeedMultiplier: 1.35
+    rocketSpeed: 14.4
+    rocketDuration: 1.375
+    rocketSteeringMultiplier: 1
+    rocketExitProtection: 0.4
+    freezeRadius: 5
+    freezeDuration: 5
+  rewards:
+    practice: 0
+    xp:
+    - minimumScore: 0
+      xp: 5
+    - minimumScore: 500
+      xp: 10
+    - minimumScore: 1000
+      xp: 15
+    - minimumScore: 2000
+      xp: 20
+    - minimumScore: 3000
+      xp: 30
+    collectibles:
+      scoreMilestones: f4010000e8030000d0070000b80b0000
+      firstMilestoneChance: 1
+      repeatMilestoneChance: 0.15
+      collectibles:
+      - Leaf
+      - Seed
+      - Fruit
+      - Bark Pattern
+      - Butterfly
+      - Beetle
+      - Bird Nest
+      - Mushroom
+    scoreScale: 100
+    staticEnemyKillScore: 25
+    movingEnemyKillScore: 50
+    shootingEnemyKillScore: 100
+  advanced:
+    firstEncounterHeight: 1.5
+    seed: 0
+    platformsAhead: 4
+    generationDistanceAhead: 12
+    platformCleanupDistance: 18
+    jumpHeightSafety: 0.9
+    minimumJumpHeightFraction: 0.74
+    horizontalReachSafety: 0.85
+    minimumPlatformClearance: 0.2
+    deathFallDistance: 10
+    lookAhead: 2
+    smoothTime: 0.17
+    downwardSmoothTime: 0.23
+    verticalDeadZone: 0.6
+    minimumHalfHeight: 7
+    minimumHalfWidth: 5.5
+  stages:
+  - displayName: First branches
+    minimumScore: 0
+    platforms: 1
+    platformWeights: {x: 100, y: 0, z: 0}
+    overrideVerticalSpacing: 1
+    minimumVerticalSpacing: 1
+    maximumVerticalSpacing: 1.35
+    enemies: 0
+    enemyChance: 0
+    enemyWeights: {x: 0, y: 0, z: 0}
+    pickups: 0
+    pickupChance: 0.65
+    pickupWeights: {x: 100, y: 0, z: 0}
+  - displayName: Breakable branches
+    minimumScore: 1000
+    platforms: 5
+    platformWeights: {x: 80, y: 0, z: 20}
+    overrideVerticalSpacing: 1
+    minimumVerticalSpacing: 1.25
+    maximumVerticalSpacing: 1.6
+    enemies: 4
+    enemyChance: 0
+    enemyWeights: {x: 0, y: 0, z: 0}
+    pickups: 4
+    pickupChance: 0.4
+    pickupWeights: {x: 95, y: 0, z: 5}
+  - displayName: First enemies
+    minimumScore: 2500
+    platforms: 5
+    platformWeights: {x: 75, y: 0, z: 25}
+    overrideVerticalSpacing: 1
+    minimumVerticalSpacing: 1.6
+    maximumVerticalSpacing: 2
+    enemies: 1
+    enemyChance: 0.14
+    enemyWeights: {x: 100, y: 0, z: 0}
+    pickups: 5
+    pickupChance: 0.2
+    pickupWeights: {x: 80, y: 5, z: 15}
+  - displayName: Moving branches
+    minimumScore: 5000
+    platforms: 7
+    platformWeights: {x: 68, y: 8, z: 24}
+    overrideVerticalSpacing: 1
+    minimumVerticalSpacing: 2
+    maximumVerticalSpacing: 2.4
+    enemies: 1
+    enemyChance: 0.2
+    enemyWeights: {x: 100, y: 0, z: 0}
+    pickups: 5
+    pickupChance: 0.12
+    pickupWeights: {x: 70, y: 5, z: 25}
+  - displayName: Moving enemies
+    minimumScore: 10000
+    platforms: 7
+    platformWeights: {x: 62, y: 10, z: 28}
+    overrideVerticalSpacing: 1
+    minimumVerticalSpacing: 2.4
+    maximumVerticalSpacing: 2.85
+    enemies: 3
+    enemyChance: 0.26
+    enemyWeights: {x: 65, y: 35, z: 0}
+    pickups: 5
+    pickupChance: 0.08
+    pickupWeights: {x: 60, y: 5, z: 35}
+  - displayName: Shooting enemies
+    minimumScore: 15000
+    platforms: 7
+    platformWeights: {x: 60, y: 10, z: 30}
+    overrideVerticalSpacing: 1
+    minimumVerticalSpacing: 2.7
+    maximumVerticalSpacing: 3.15
+    enemies: 7
+    enemyChance: 0.32
+    enemyWeights: {x: 45, y: 35, z: 20}
+    pickups: 7
+    pickupChance: 0.06
+    pickupWeights: {x: 50, y: 10, z: 40}
+  - displayName: High canopy
+    minimumScore: 25000
+    platforms: 7
+    platformWeights: {x: 55, y: 12, z: 33}
+    overrideVerticalSpacing: 1
+    minimumVerticalSpacing: 3
+    maximumVerticalSpacing: 3.35
+    enemies: 7
+    enemyChance: 0.38
+    enemyWeights: {x: 40, y: 35, z: 25}
+    pickups: 7
+    pickupChance: 0.05
+    pickupWeights: {x: 45, y: 10, z: 45}
+  - displayName: Expert climb
+    minimumScore: 35000
+    platforms: 7
+    platformWeights: {x: 52, y: 12, z: 36}
+    overrideVerticalSpacing: 1
+    minimumVerticalSpacing: 3.1
+    maximumVerticalSpacing: 3.5
+    enemies: 7
+    enemyChance: 0.44
+    enemyWeights: {x: 35, y: 35, z: 30}
+    pickups: 7
+    pickupChance: 0.05
+    pickupWeights: {x: 45, y: 10, z: 45}
+  - displayName: Endless challenge
+    minimumScore: 50000
+    platforms: 7
+    platformWeights: {x: 50, y: 12, z: 38}
+    overrideVerticalSpacing: 1
+    minimumVerticalSpacing: 3.3
+    maximumVerticalSpacing: 3.55
+    enemies: 7
+    enemyChance: 0.5
+    enemyWeights: {x: 30, y: 35, z: 35}
+    pickups: 7
+    pickupChance: 0.05
+    pickupWeights: {x: 45, y: 10, z: 45}

@@ -686,10 +686,24 @@ namespace TreeClimb
             if (moving) enemy.ConfigureMoving(axis, enemyMovementSpeed, horizontal, vertical, enemyStompBounceStrength, movingEnemyKillScore);
             else if (type == PlatformEnemyType.Shooting)
             {
-                enemy.ConfigureShooting(shootingEnemyStompBounce, shootingEnemyKillScore);
-                enemy.GetComponent<PlatformEnemyShooter>().Configure(enemyProjectilePrefab, enemyFireInterval, enemyProjectileSpeed,
-                    enemyProjectileLifetime, enemyProjectileSize, enemyShootingRange);
-                if (Profile != null) enemy.GetComponent<PlatformEnemyShooter>().anticipation = Profile.enemies.anticipation;
+                enemy.ConfigureShooting(
+                    shootingEnemyStompBounce,
+                    shootingEnemyKillScore
+                );
+
+                var shooter = enemy.GetComponent<PlatformEnemyShooter>();
+
+                if (Profile != null)
+                    shooter.anticipation = Profile.enemies.anticipation;
+
+                shooter.Configure(
+                    enemyProjectilePrefab,
+                    enemyFireInterval,
+                    enemyProjectileSpeed,
+                    enemyProjectileLifetime,
+                    enemyProjectileSize,
+                    enemyShootingRange
+                ); 
             }
             else
             {

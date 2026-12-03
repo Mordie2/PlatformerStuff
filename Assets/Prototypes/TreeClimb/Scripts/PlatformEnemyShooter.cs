@@ -29,9 +29,14 @@ namespace TreeClimb
         void Start() { if (!initialized) Initialize(); }
         void Initialize()
         {
-            if (enemy == null) enemy = GetComponent<PlatformEnemy>();
+            if (enemy == null)
+                enemy = GetComponent<PlatformEnemy>();
+
             generator = GetComponentInParent<PlatformGenerator>();
-            remaining = Mathf.Max(0.1f, fireInterval); initialized = true;
+
+            remaining = Mathf.Max(0.1f, anticipation);
+
+            initialized = true;
         }
         public void Configure(EnemyProjectile prefab, float interval, float speed, float lifetime, float size, float distance)
         {
