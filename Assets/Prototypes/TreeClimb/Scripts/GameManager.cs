@@ -19,14 +19,22 @@ namespace TreeClimb
         GameplayProfile initialTuning;
         readonly PlatformerGameplaySettings hostOverrides = new PlatformerGameplaySettings();
         bool practiceRun;
+        internal bool IsPractice => practiceRun;
+        internal ClimbScores Scores { get; private set; }
+        internal bool PersonalBest { get; private set; }
+        [SerializeField] TreeClimbUI interfaceView;
 #if UNITY_EDITOR
         GameplayProfile previewTuning;
+#endif
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         public void SetDesignerDifficulty(bool active, int score)
         {
             platformGenerator.overrideEnemyDifficultyScore = active;
             platformGenerator.enemyDebugDifficultyScore = Mathf.Max(0, score);
             if (active) MarkPractice();
         }
+#endif
+#if UNITY_EDITOR
         public void RestartPreview(GameplayProfile settings)
         {
             if (previewTuning != null) Destroy(previewTuning);
@@ -59,7 +67,7 @@ namespace TreeClimb
         public bool hideDebugControlsInReleaseBuilds;
         public bool IsPaused { get; private set; }
         public bool DebugControlsAvailable => showDebugControls &&
-            (!hideDebugControlsInReleaseBuilds || Application.isEditor || Debug.isDebugBuild);
+            (Application.isEditor || Debug.isDebugBuild);
         bool debugExpanded;
         [Tooltip("Game Over after falling this far below the highest world Y reached this run.")]
         [Min(1f)] public float deathFallDistance = 10f;
@@ -90,11 +98,14 @@ namespace TreeClimb
         {
             if (initialized) return;
             initialized = true;
+            Scores = new ClimbScores();
+            if (interfaceView != null) interfaceView.Bind(this);
             startingPosition = player.transform.position;
             cameraController = viewCamera.GetComponent<CameraController>();
             cameraController.CaptureStart();
             platformGenerator.gameManager = this;
             platformGenerator.Initialize();
+            if (interfaceView != null) platformGenerator.ShowStartLayout(true);
             player.ResetRun(startingPosition, false);
             State = PlatformerRunState.NotStarted;
             // Editor defaults remain keyboard; standalone Android starts with tilt.
@@ -115,7 +126,9 @@ namespace TreeClimb
         {
             if (State == PlatformerRunState.Playing && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
-                if (IsPaused) ResumeRun(); else PauseRun();
+                if (IsPaused && debugExpanded) ToggleDebugControls();
+                else if (IsPaused) ResumeRun();
+                else PauseRun();
             }
             if (IsPaused) return;
             if (State == PlatformerRunState.GameOver)
@@ -125,19 +138,24 @@ namespace TreeClimb
             }
             if (State != PlatformerRunState.Playing) return;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (enableDebugSkip && player.IsAlive && Keyboard.current != null && Keyboard.current.f8Key.wasPressedThisFrame)
-            {
-                MarkPractice();
-                player.StartDebugSkip(startingPosition.y + MaximumHeight, Mathf.Max(1, skipScoreAmount) /
-                    Mathf.Max(.01f, scoreScale), Mathf.Max(.1f, skipDuration), platformGenerator);
-            }
+            if (Keyboard.current != null && Keyboard.current.f8Key.wasPressedThisFrame) ActivateDebugSkip();
 #endif
             UpdateHeightScore();
-            heightLabel.text = "Score: " + Score;
+            if (interfaceView != null) interfaceView.SetScore(Score);
+            else heightLabel.text = "Score: " + Score;
             // Preserve the original maximum-fall death condition, independent of camera position.
             if (player.HighestY - player.Body.position.y <= deathFallDistance) return;
             GameOver();
         }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal void ActivateDebugSkip()
+        {
+            if (!enableDebugSkip || State != PlatformerRunState.Playing || IsPaused || !player.IsAlive) return;
+            MarkPractice();
+            player.StartDebugSkip(startingPosition.y + MaximumHeight, Mathf.Max(1, skipScoreAmount) /
+                Mathf.Max(.01f, scoreScale), Mathf.Max(.1f, skipDuration), platformGenerator);
+        }
+#endif
         void UpdateHeightScore()
         {
             float previousMaximum = MaximumHeight;
@@ -156,8 +174,9 @@ namespace TreeClimb
             State = PlatformerRunState.GameOver;
             player.Stop();
             platformGenerator.EndEncounters();
-            int xp = RunProfile != null ? RunProfile.XpAtScore(Score) : CalculateXp(Score);
+            int xp = practiceRun ? 0 : RunProfile != null ? RunProfile.XpAtScore(Score) : CalculateXp(Score);
             var result = new PlatformerRunResult(Score, MaximumHeight, xp, practiceRun ? null : collectibleRewards.FinishRun(Score));
+            PersonalBest = !practiceRun && Scores.Record(Score);
             LastResult = result;
             RefreshUI();
             if (!practiceRun) RunFinished?.Invoke(result);
@@ -166,7 +185,8 @@ namespace TreeClimb
         {
             if (State != PlatformerRunState.Playing || IsPaused || points <= 0) return;
             EnemyBonusScore = (int)Math.Min(int.MaxValue, (long)EnemyBonusScore + points);
-            heightLabel.text = "Score: " + Score;
+            if (interfaceView != null) interfaceView.SetScore(Score);
+            else heightLabel.text = "Score: " + Score;
         }
         public void StartRun()
         {
@@ -185,6 +205,7 @@ namespace TreeClimb
             LastResult = null;
             player.ResetRun(startingPosition, true);
             cameraController.ResetRun();
+            if (interfaceView != null) platformGenerator.ShowStartLayout(false);
             platformGenerator.ResetRun();
             Physics2D.SyncTransforms();
             RefreshUI();
@@ -193,6 +214,9 @@ namespace TreeClimb
         {
             var source = gameplayProfile;
             practiceRun = false;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            practiceRun = platformGenerator.overrideEnemyDifficultyScore;
+#endif
 #if UNITY_EDITOR
             if (previewTuning != null) { source = previewTuning; practiceRun = true; }
 #endif
@@ -228,6 +252,7 @@ namespace TreeClimb
             IsPaused = debugExpanded = false;
             player.ResetRun(startingPosition, false);
             platformGenerator.ClearRun();
+            if (interfaceView != null) platformGenerator.ShowStartLayout(true);
             cameraController.ResetRun();
             State = PlatformerRunState.NotStarted;
             HeightScore = EnemyBonusScore = 0;
@@ -258,7 +283,7 @@ namespace TreeClimb
         {
             if (!IsPaused || !DebugControlsAvailable) return;
             debugExpanded = !debugExpanded;
-            if (debugExpanded)
+            if (debugExpanded && interfaceView == null)
             {
                 if (spawnStatus == null) CreateSpawnControls();
                 spawnStatus.text = platformGenerator.FreezeRemaining > 0f
@@ -308,6 +333,11 @@ namespace TreeClimb
         public void SetControlMode(PlatformerControlMode mode) { player.SetControlMode(mode); RefreshUI(); }
         void RefreshUI()
         {
+            if (interfaceView != null)
+            {
+                interfaceView.Refresh(debugExpanded);
+                return;
+            }
             startPanel.SetActive(State == PlatformerRunState.NotStarted);
             playingPanel.SetActive(State == PlatformerRunState.Playing);
             gameOverPanel.SetActive(State == PlatformerRunState.GameOver);
@@ -317,7 +347,8 @@ namespace TreeClimb
             debugToggleLabel.text = (debugExpanded ? "[-] " : "[+] ") + "Debug Controls";
             touchControls.SetActive(State == PlatformerRunState.Playing && !IsPaused && player.controlMode == PlatformerControlMode.TouchButtons);
             calibrateButton.SetActive(player.controlMode == PlatformerControlMode.DeviceTilt);
-            heightLabel.text = "Score: " + Score;
+            if (interfaceView != null) interfaceView.SetScore(Score);
+            else heightLabel.text = "Score: " + Score;
             controlModeLabel.text = "Controls: " + (player.controlMode == PlatformerControlMode.Keyboard ? "Keyboard" :
                 player.controlMode == PlatformerControlMode.TouchButtons ? "Touch buttons" :
                 player.TiltAvailable ? "Device tilt" : "Tilt unavailable - choose Touch");

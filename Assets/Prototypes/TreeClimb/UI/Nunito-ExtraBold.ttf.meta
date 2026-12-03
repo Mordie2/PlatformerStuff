@@ -1,0 +1,11 @@
+fileFormatVersion: 2
+guid: ad33590f60e9591a99a851d8f4d01275
+TrueTypeFontImporter:
+  externalObjects: {}
+  serializedVersion: 4
+  fontSize: 16
+  includeFontData: 1
+  fontTextureCase: -2
+  fontRenderMode: 0
+  ascentCalculationMode: 1
+  useLegacyBoundsCalculation: 0

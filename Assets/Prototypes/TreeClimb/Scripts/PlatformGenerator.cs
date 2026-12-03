@@ -67,7 +67,7 @@ namespace TreeClimb
         public List<EnemyDifficultyStage> enemyDifficultyStages = EnemyDifficultyStage.Defaults();
         [Min(0), Tooltip("Minimum generated platforms without a moving/shooting enemy between lethal encounters. Static enemies count as non-lethal. Rejects enemies, never adds platforms.")]
         public int minimumSafePlatformsBetweenLethalEnemies = 1;
-#if UNITY_EDITOR
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         public bool overrideEnemyDifficultyScore;
         [Min(0)] public int enemyDebugDifficultyScore;
         public bool showEnemyDifficultyDebug;
@@ -88,7 +88,7 @@ namespace TreeClimb
             get
             {
                 highestEnemyProgressionScore = Mathf.Max(highestEnemyProgressionScore, CurrentRunScore);
-#if UNITY_EDITOR
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
                 if (overrideEnemyDifficultyScore)
                 {
                     if (IsRunning && gameManager != null) gameManager.MarkPractice();
@@ -284,6 +284,9 @@ namespace TreeClimb
             IsRunning = true;
             GenerateAhead();
         }
+
+        // The player is unsimulated while the start screen shows the authored branches.
+        internal void ShowStartLayout(bool visible) => templates.gameObject.SetActive(visible);
 
         public void SetRunning(bool running) => IsRunning = running;
         public void ClearRun()
@@ -660,7 +663,7 @@ namespace TreeClimb
                 if (GameplayStage.Total(weights) > 0) return (PlatformKind)GameplayStage.Pick(weights, contentRandom);
                 return (PlatformKind)Profile.FallbackPlatform(stage);
             }
-            int score = CurrentRunScore;
+            int score = EnemyProgressionScore;
             float staticWeight = score >= staticPlatformMinimumScore ? Mathf.Max(0f, staticPlatformWeight) : 0f;
             float movingWeight = score >= movingPlatformMinimumScore ? Mathf.Max(0f, movingPlatformWeight) : 0f;
             float breakableWeight = score >= breakablePlatformMinimumScore ? Mathf.Max(0f, breakablePlatformWeight) : 0f;
@@ -698,7 +701,7 @@ namespace TreeClimb
             if (branch.transform.position.y < (Profile != null ? Profile.advanced.firstEncounterHeight : 4f)) return;
             int index = TotalSpawned - 1;
             if ((lastPowerupIndex < 0 || index - lastPowerupIndex > (Profile != null ? Profile.powerups.clearBranchesBetweenPickups : 1)) &&
-                TrySpawnPowerup(branch, CurrentRunScore))
+                TrySpawnPowerup(branch, EnemyProgressionScore))
             {
                 lastPowerupIndex = index;
                 return;
@@ -833,11 +836,12 @@ namespace TreeClimb
 
             var collider = branch.GetComponent<BoxCollider2D>();
             var scale = branch.transform.lossyScale;
+            bool sliding = moving && branch.GetComponent<PlatformerMovingPlatform>().axis == PlatformerMovementAxis.Horizontal;
             // The import pivot marks the landing line and the visible art spans one sprite unit.
             // Counter the thin collider transform so the art retains its proportions.
             renderer.transform.localPosition = collider.offset + Vector2.up * collider.size.y * 0.5f;
             renderer.transform.localScale = new Vector3(collider.size.x,
-                collider.size.x * Mathf.Abs(scale.x / scale.y) * (environment != null ? branchThickness : 1f), 1f);
+                collider.size.x * Mathf.Abs(scale.x / scale.y) * (environment != null && !sliding ? branchThickness : 1f), 1f);
             renderer.sprite = sprite;
             if (environment != null)
             {
@@ -847,7 +851,9 @@ namespace TreeClimb
                 renderer.flipX = extendsRight == (socket.x > 0);
                 Vector3 root = MovingBranchSocket.ArtRoot(renderer, socket);
                 var actualEdges = environment.trunk.Edges(root.y);
-                if (moving || root.x < actualEdges.x || root.x > actualEdges.y)
+                // A horizontal slider can cross the trunk. A socket tied to its spawn-side
+                // root would run through the landing art on the opposite side.
+                if (!sliding && (moving || root.x < actualEdges.x || root.x > actualEdges.y))
                     branch.AddComponent<MovingBranchSocket>().Initialize(environment, renderer, socket);
             }
             return renderer;

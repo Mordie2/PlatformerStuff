@@ -29,7 +29,11 @@ namespace TreeClimb
         public MovingReachability Mode { get; private set; }
         float landingWindow;
         public float ActualSpeed => Mathf.Min(Mathf.Max(0f, movementSpeed), Mathf.Max(0.01f, HalfHeight) / Time.fixedDeltaTime);
-        public float CycleSeconds => ActualSpeed > 0 && TravelDistance > 0 ? 4f * TravelDistance / ActualSpeed + landingWindow : float.PositiveInfinity;
+        public float CycleSeconds => ActualSpeed > 0 && TravelDistance > 0 ? (4f * TravelDistance + 4f * TurnDistance) / ActualSpeed + landingWindow : float.PositiveInfinity;
+        // A brief ramp on either side of a horizontal reversal keeps the cruise speed intact.
+        float TurnDistance => axis == PlatformerMovementAxis.Horizontal
+            ? Mathf.Min(TravelDistance * .125f, ActualSpeed * .035f) : 0f;
+
         public Vector2 PathCenter
         {
             get
@@ -89,13 +93,22 @@ namespace TreeClimb
             RequestedRange = requestedRange;
             RequestedSpeed = requestedSpeed;
             Mode = mode;
-            landingWindow = mode == MovingReachability.TimingBased ? Mathf.Max(0f, bouncePeriod) : 0f;
+            landingWindow = mode == MovingReachability.TimingBased && movementAxis == PlatformerMovementAxis.Vertical ? Mathf.Max(0f, bouncePeriod) : 0f;
             axis = movementAxis;
             movementSpeed = Mathf.Max(0f, speed);
             movementDistance = generationTravelLimit = Mathf.Max(0f, distance);
             horizontalBoundary = boundary;
             Origin = Body.position;
             phase = 0f;
+            float ramp = TurnDistance;
+            if (ramp > 0f)
+            {
+                float length = TravelDistance * 2f;
+                float start = Mathf.Clamp(Origin.x - PathCenter.x + TravelDistance, 0f, length);
+                // Invert the turnaround curve so a boundary-shifted path starts at the spawn position.
+                phase = start < ramp ? Mathf.Sqrt(4f * ramp * start) :
+                    start > length - ramp ? length + 2f * ramp - Mathf.Sqrt(4f * ramp * (length - start)) : start + ramp;
+            }
         }
 
         void FixedUpdate()
@@ -108,12 +121,25 @@ namespace TreeClimb
             if (distance > 0f && movementSpeed > 0f)
             {
                 float speed = ActualSpeed;
-                float dwellDistance = landingWindow * speed;
-                phase = Mathf.Repeat(phase + speed * Time.fixedDeltaTime, distance * 4f + dwellDistance);
                 Vector2 center = PathCenter;
-                float start = axis == PlatformerMovementAxis.Horizontal ? Origin.x - center.x : 0f;
-                float travel = Mathf.Max(0f, phase - dwellDistance);
-                float offset = Mathf.PingPong(travel + distance + start, distance * 2f) - distance;
+                float offset;
+                if (axis == PlatformerMovementAxis.Horizontal)
+                {
+                    float ramp = TurnDistance;
+                    float leg = 2f * (distance + ramp);
+                    phase = Mathf.Repeat(phase + speed * Time.fixedDeltaTime, 2f * leg);
+                    float t = Mathf.PingPong(phase, leg);
+                    float remaining = leg - t;
+                    offset = t < 2f * ramp ? t * t / (4f * ramp) - distance :
+                        remaining < 2f * ramp ? distance - remaining * remaining / (4f * ramp) :
+                        t - ramp - distance;
+                }
+                else
+                {
+                    float dwell = landingWindow * speed;
+                    phase = Mathf.Repeat(phase + speed * Time.fixedDeltaTime, distance * 4f + dwell);
+                    offset = Mathf.PingPong(Mathf.Max(0f, phase - dwell) + distance, distance * 2f) - distance;
+                }
                 target = center + (axis == PlatformerMovementAxis.Horizontal ? Vector2.right : Vector2.up) * offset;
                 StepVelocity = (target - Body.position) / Time.fixedDeltaTime;
             }
