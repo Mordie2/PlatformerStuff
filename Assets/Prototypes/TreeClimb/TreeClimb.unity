@@ -156,6 +156,19 @@ MonoBehaviour:
   viewCamera: {fileID: 1478619711}
   platformGenerator: {fileID: 823332774}
   gameplayProfile: {fileID: 11400000, guid: cdd4170e29524cc184650ae39040f3bc, type: 2}
+  deathCinematic:
+    enabled: 1
+    previewInLiveSpectator: 0
+    reducedMotion: 0
+    impactFreeze: 0.08
+    zoomDuration: 0.55
+    closeUpSize: 0.5
+    closeUpHold: 0.35
+    scoreTransition: 0.22
+    shakeIntensity: 0.65
+    darkening: 0.18
+    allowSkipping: 1
+    minimumSkipDelay: 0.18
   interfaceView: {fileID: 1700000102}
   heightLabel: {fileID: 1415731768}
   finalHeightLabel: {fileID: 1519299809}

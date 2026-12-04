@@ -89,6 +89,7 @@ namespace TreeClimb.Editor
                 playErrors.Clear();
                 Application.logMessageReceived += RecordPlayError;
                 var manager = UnityEngine.Object.FindFirstObjectByType<GameManager>();
+                manager.deathCinematic.enabled = false;
                 playSteps = CheckPatternsPlayMode(manager, CheckPlay);
                 if (Application.isBatchMode) EditorApplication.isPaused = true;
                 nextPlayStep = EditorApplication.timeSinceStartup + 0.05;

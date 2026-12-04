@@ -88,6 +88,7 @@ namespace TreeClimb.Editor
                 if (Application.isBatchMode) EditorApplication.isPaused = true;
 
                 var gm = UnityEngine.Object.FindFirstObjectByType<GameManager>();
+                gm.deathCinematic.enabled = false;
                 activeRoutine = mode == "Comprehensive"
                     ? ComprehensiveRoutine(gm)
                     : mode == "CalibAndBench"

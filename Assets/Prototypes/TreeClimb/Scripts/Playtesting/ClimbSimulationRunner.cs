@@ -70,6 +70,8 @@ namespace TreeClimb
         int runCounter;
         bool hasActiveRun;
         bool autoRestartSpectator = true;
+        bool waitingForSpectatorCinematic;
+        internal bool InteractiveSpectator { get; private set; }
         bool batchModeSuppressVisuals;
         bool stateSnapshotCaptured;
 
@@ -135,7 +137,9 @@ namespace TreeClimb
             if (gm == null) return;
             if (gameManager == gm && agent != null) return;
 
+            if (gameManager != null && gameManager.SimulationRunner == this) gameManager.SimulationRunner = null;
             gameManager = gm;
+            gm.SimulationRunner = this;
             player = gm.player;
             generator = gm.platformGenerator;
             cameraController = gm.viewCamera != null ? gm.viewCamera.GetComponent<CameraController>() : null;
@@ -202,6 +206,7 @@ namespace TreeClimb
             }
             if (gameManager != null)
             {
+                InteractiveSpectator = false;
                 gameManager.SetForcedPractice(false);
                 gameManager.SetExternalRunProfile(null);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -230,13 +235,15 @@ namespace TreeClimb
             float speed = 1f,
             float maxDuration = 0f,
             int maxScore = 0,
-            RecordingDetailMode recMode = RecordingDetailMode.FailureRecording)
+            RecordingDetailMode recMode = RecordingDetailMode.FailureRecording,
+            bool interactivePreview = false)
         {
             StopSession();
             EnsureBound(gm);
             CaptureGlobalStateSnapshot();
             BeginNewSession("Spectator_" + DateTime.UtcNow.ToString("yyyyMMdd_HHmmss"), agentProfile, gameplayProfile, scenario, procSeed, agSeed, speed);
             mode = SimulationRunMode.LiveSpectator;
+            InteractiveSpectator = interactivePreview;
             batchModeSuppressVisuals = false;
             noProgressTimeoutSeconds = 0f;
 
@@ -376,6 +383,7 @@ namespace TreeClimb
             using (ClimbProfilerMarkers.PlaytestOrchestration.Auto())
             {
                 currentTask = task;
+                waitingForSpectatorCinematic = false;
                 runCounter++;
                 string runId = $"{sessionData.metadata.sessionId}_r{runCounter:000}";
                 var scen = task.scenario ?? ClimbScenarioCatalog.FindById("natural_full_run");
@@ -667,6 +675,15 @@ namespace TreeClimb
 
         void Update()
         {
+            if (waitingForSpectatorCinematic)
+            {
+                if (!gameManager.IsDeathCinematicActive)
+                {
+                    waitingForSpectatorCinematic = false;
+                    AdvanceSpectator(RunTerminationReason.Death);
+                }
+                return;
+            }
             if (!hasActiveRun || gameManager == null) return;
 
             if (activeStepCommand == StepDebugCommand.Frames && !gameManager.IsPaused)
@@ -707,16 +724,10 @@ namespace TreeClimb
 
             if (mode == SimulationRunMode.LiveSpectator)
             {
-                if (autoRestartSpectator && reason == RunTerminationReason.Death)
-                {
-                    currentTask.proceduralSeed = currentTask.proceduralSeed == 0 ? 0 : currentTask.proceduralSeed + 1;
-                    StartTaskInternal(currentTask, false);
-                }
-                else
-                {
-                    mode = SimulationRunMode.Idle;
-                    RestoreAllGlobalState();
-                }
+                // Recording and analytics are already closed. Only the next run waits.
+                if (reason == RunTerminationReason.Death && gameManager.IsDeathCinematicActive)
+                    waitingForSpectatorCinematic = true;
+                else AdvanceSpectator(reason);
                 return;
             }
 
@@ -734,6 +745,20 @@ namespace TreeClimb
                     FinishBatch();
                 else
                     StartTask(queuedTasks.Dequeue());
+            }
+        }
+
+        void AdvanceSpectator(RunTerminationReason reason)
+        {
+            if (autoRestartSpectator && reason == RunTerminationReason.Death)
+            {
+                currentTask.proceduralSeed = currentTask.proceduralSeed == 0 ? 0 : currentTask.proceduralSeed + 1;
+                StartTaskInternal(currentTask, false);
+            }
+            else
+            {
+                mode = SimulationRunMode.Idle;
+                RestoreAllGlobalState();
             }
         }
 
@@ -764,6 +789,7 @@ namespace TreeClimb
 
         public void StopSession()
         {
+            waitingForSpectatorCinematic = false;
             if (hasActiveRun)
                 FinishCurrentRun(RunTerminationReason.Cancelled, true);
             queuedTasks.Clear();

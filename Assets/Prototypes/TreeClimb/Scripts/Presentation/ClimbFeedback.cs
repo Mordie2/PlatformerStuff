@@ -281,7 +281,7 @@ namespace TreeClimb
             if (!feedbackEnabled) { if (dirty) ResetFeedback(); return; }
             if (manager.IsPaused) return;
             float dt = Time.deltaTime;
-            shakeTime = Mathf.Max(0f, shakeTime - dt);
+            shakeTime = Mathf.Max(0f, shakeTime - (manager.IsDeathCinematicActive ? Time.unscaledDeltaTime : dt));
             if (manager.State != PlatformerRunState.Playing) return;
             var player = manager.player;
             bool streaming = player.IsFlying || manager.platformGenerator.FreezeRemaining > 0f;

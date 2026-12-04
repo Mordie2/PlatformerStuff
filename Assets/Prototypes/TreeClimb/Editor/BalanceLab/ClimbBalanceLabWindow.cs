@@ -184,7 +184,7 @@ namespace TreeClimb.Editor
             if (!Application.isPlaying) { EditorApplication.isPlaying = true; return; }
             var ap = FindProfile(kind);
             var gp = AssetDatabase.LoadAssetAtPath<GameplayProfile>(ClimbAgentProfileAssets.DefaultGameplayPath);
-            Runner?.StartSpectatorRun(SceneGameManager, ap, gp, ClimbScenarioCatalog.FindById("natural_full_run"), 12345, 54321, 1f);
+            Runner?.StartSpectatorRun(SceneGameManager, ap, gp, ClimbScenarioCatalog.FindById("natural_full_run"), 12345, 54321, 1f, interactivePreview: true);
         }
 
         public void StartSeedInSpectator(int seed, AgentPresetKind kind)
@@ -193,7 +193,7 @@ namespace TreeClimb.Editor
             if (!Application.isPlaying) { EditorApplication.isPlaying = true; return; }
             var ap = FindProfile(kind);
             var gp = AssetDatabase.LoadAssetAtPath<GameplayProfile>(ClimbAgentProfileAssets.DefaultGameplayPath);
-            Runner?.StartSpectatorRun(SceneGameManager, ap, gp, ClimbScenarioCatalog.FindById("natural_full_run"), seed, seed ^ 0x1357, 1f);
+            Runner?.StartSpectatorRun(SceneGameManager, ap, gp, ClimbScenarioCatalog.FindById("natural_full_run"), seed, seed ^ 0x1357, 1f, interactivePreview: true);
         }
 
         public void QuickRunPresetBatch(AgentPresetKind kind, int count)

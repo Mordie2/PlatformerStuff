@@ -399,6 +399,7 @@ namespace TreeClimb.Editor
                 report.Clear();
 
                 mgr = UnityEngine.Object.FindFirstObjectByType<GameManager>();
+                mgr.deathCinematic.enabled = false;
                 gen = mgr.platformGenerator;
                 plr = mgr.player;
 

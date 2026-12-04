@@ -44,6 +44,8 @@ Always run batchmode Play Mode commands against a temporary workspace clone if U
 
 ## 4. Key Contracts & Limitations
 
+Enemy close-ups are off for batch/headless runs, verification, calibration and replays. **Game Manager → Death Cinematic → Preview In Live Spectator** enables them for interactive Balance Lab spectator launches. The runner closes the recording and analytics at its usual death handoff. Only the next spectator run waits for the optional close-up.
+
 - **Practice Protection**: `GameManager.SetForcedPractice(true)` and `SetExternalRunProfile(..., seed)` lock every automated, replay, scenario, mixed-control, or ghost-seed-retry run to `Practice` (`0 XP`, zero high-score / collectible writes to `PlayerPrefs`).
 - **Disabled-State & Ghost Non-Interference**: When `PlayerController.ExternalInputSource == null` and `ClimbGhostSettings.Enabled == false`, zero agent logic runs. With Ghost enabled, verified identical input-replay results (`scoreOff=1115 == scoreOn=1115`, `dPos=0.00000`, zero `Collider2D`/`Rigidbody2D`).
 - **Simulation Determinism Across Speeds**: Moving `PlatformerBreakablePlatform`, `PlatformGenerator.StepGenerationAndCleanup`, `GameManager` score/fall checks, `CameraController.StepFixedFollow` (`FixedFollowManagedExternally`), `PlayerController` fixed-time knockback timers, and `ClimbSimulationRunner.TriggerPendingStop` onto `FixedUpdate` yielded exact `0` drift across `1x`, `2x`, `4x`, and `8x` on `Seed 4242` (`600` ticks: `Score=8786`, `Alt=87.86m`, `15` landings at every speed).

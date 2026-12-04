@@ -10,6 +10,8 @@ namespace TreeClimb
     public class PlatformEnemy : MonoBehaviour
     {
         public PlatformEnemyType enemyType;
+        [Tooltip("Static enemies normally knock the player back. Enable for a lethal static variant.")]
+        public bool lethalStaticContact;
         [Min(0f)] public float horizontalKnockback = 6f;
         [Min(0f)] public float verticalKnockback = 4f;
         [Min(0f)] public float knockbackCooldown = 0.8f;
@@ -25,7 +27,8 @@ namespace TreeClimb
         [Min(0.1f)] public float stompBounceStrength = 12f;
         [Min(0)] public int killScoreReward = 50;
         public PlatformEnemyType Type => enemyType;
-        public bool IsLethal => enemyType != PlatformEnemyType.Static;
+        public bool IsLethal => enemyType != PlatformEnemyType.Static || lethalStaticContact;
+        internal SpriteRenderer Artwork => art;
         public bool CanBeStomped => IsAlive;
         public bool IsFrozen { get; private set; }
         public bool IsShowingShotWarning { get; private set; }
@@ -105,7 +108,7 @@ namespace TreeClimb
             platformMover = transform.parent != null ? transform.parent.GetComponent<PlatformerMovingPlatform>() : null;
             supportCollider = transform.parent != null ? transform.parent.GetComponent<BoxCollider2D>() : null;
             originLocal = transform.localPosition;
-            if (IsLethal && supportCollider != null)
+            if (Type != PlatformEnemyType.Static && supportCollider != null)
             {
                 float enemyHalfHeight = shape.size.y * Mathf.Abs(transform.lossyScale.y) * 0.5f;
                 float minimumY = supportCollider.offset.y + supportCollider.size.y * 0.5f + enemyHalfHeight / Mathf.Max(0.001f, Mathf.Abs(transform.parent.lossyScale.y));
@@ -231,8 +234,9 @@ namespace TreeClimb
             if (IsFrozen || player.ProtectedFromEnemies) return;
             if (IsLethal)
             {
-                var origin = Type == PlatformEnemyType.Shooting ? ClimbDeathOrigin.ShootingEnemy : ClimbDeathOrigin.MovingEnemy;
-                manager.GameOver(origin, transform.position);
+                var origin = Type == PlatformEnemyType.Static ? ClimbDeathOrigin.StaticEnemy :
+                    Type == PlatformEnemyType.Shooting ? ClimbDeathOrigin.ShootingEnemy : ClimbDeathOrigin.MovingEnemy;
+                manager.GameOver(origin, transform.position, this);
             }
             else if (touchingPlayers.Add(player))
             {

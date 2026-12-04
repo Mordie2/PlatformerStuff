@@ -49,7 +49,7 @@ Unsubscribe the same handlers when your host releases the minigame. No save syst
 - `StartRun()` starts from Start or Game Over; calling while Playing does nothing.
 - `RestartRun()` starts a fresh attempt from any state; aborting a current attempt gives no result.
 - `QuitRun()` stops/resets the run, clears generated objects, shows Start, and invokes `ExitRequested`.
-- `RunFinished(PlatformerRunResult)` fires exactly once per fall-death completion. Result contains `FinalScore`, `MaxHeightReached`, and `XpReward`. Replay is a new attempt.
+- `RunFinished(PlatformerRunResult)` fires once at death for a legitimate run. `LastResult` also contains the result for practice runs. The score screen can appear later.
 - `ExitRequested` is separate from completion and never awards XP.
 - `Configure(PlatformerGameplaySettings)` applies only supplied nullable overrides, preserving other Inspector values. Call before StartRun; calling during Playing throws InvalidOperationException. Overrides include movement speed, wind, bounce strength, min/max platform spacing, enemy/powerup chances, control mode and wrapping.
 - `SetControlMode(...)`, `UseKeyboard()`, `UseDeviceTilt()`, `UseTouchButtons()`, and `CalibrateTilt()` can also be called publicly.
@@ -63,6 +63,18 @@ Score is floor(new highest rising height above start × Score Scale), default 10
 Death still occurs when the player falls more than Death Fall Distance below their highest world Y. Platform cleanup still uses that highest Y, not the camera or current falling position. Restart clears player velocity, boost, knockback timers, high-water marks, score, camera smoothing, runtime branches and their enemies/seeds. Original starting branches are retained as inactive runtime templates and recreated with their authored overrides each run. No global Time.timeScale changes are made.
 
 ## Inspector and UI
+
+### Enemy death close-up
+
+**Tree Climb → Verify Enemy Death Cinematic** exercises direct contacts, projectile attribution, falling, practice results and headless bypass. A graphical Editor session also checks full zoom, skip and restart.
+
+In the TreeClimb scene, select **Game Manager → Game Manager (component) → Death Cinematic**. The default sequence uses 0.08 s of hit-stop, 0.55 s to reach half the normal camera size, a 0.35 s hold and a 0.22 s fade into the score screen. Timings use real seconds. **Reduced Motion** opens results immediately and suppresses the enemy death shake. **Enabled** and **Allow Skipping** can be changed independently.
+
+The score, rewards, death classification and ghost finish at impact. The camera centres a visual copy of the killer on its actual side of the tree. A confirmed projectile kill uses the visible shooter's sprite or the projectile at impact when the shooter is outside the camera. The existing owner-generation check still discards stale shots. Static caterpillars normally cause knockback. A static variant can opt into **Lethal Static Contact** on its Platform Enemy component. Falling still opens results immediately.
+
+Audio integrations can subscribe to `GameManager.DeathCinematicStarted(origin, focusPosition)`, `EnemyFocusReached(focusPosition)` and `DeathCinematicCompleted()`. The existing player-death audio event remains at impact. Skipping before the close-up omits the focus cue. Completion also releases listeners when a restart, quit or disable interrupts an active presentation. Hosts that show the built-in close-up should leave the scene loaded on `RunFinished`.
+
+To check the framing in Play Mode, use **Pause → Debug** to spawn a moving enemy or shooter. Resume and touch its side or fly into a shot. Check both edges of the screen and compare a body hit with a shot from across the screen. For a lethal static test, toggle **Lethal Static Contact** on a spawned caterpillar in Play Mode. Tap, click or press **Space**, **Esc** or **R** after 0.18 s to skip. The score screen should stay open until a fresh input. Retry and check the initial camera framing, then compare a normal fall and a reduced-motion enemy death. Debug-spawned attempts award zero XP.
 
 All references and button actions are already assigned in the scene. No manual assignments are required. Existing score/result Unity UI Text references were retained; the project has no imported TMP font resources, so no font-package import was added. New buttons have Unity Button components and saved Inspector OnClick handlers; directional buttons additionally use PlatformerTouchButton pointer down/up/exit handlers for continuous movement.
 

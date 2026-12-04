@@ -93,7 +93,7 @@ namespace TreeClimb
                 if (debug.activeSelf) RefreshDebug();
 #endif
                 game.touchControls.SetActive(playing && !game.IsPaused && game.player.controlMode == PlatformerControlMode.TouchButtons);
-                results.SetActive(game.IsGameOver && !showingScores);
+                results.SetActive(game.IsGameOver && !game.IsDeathCinematicActive && !showingScores);
                 rankings.SetActive(showingScores);
                 SetScore(game.Score);
                 if (results.activeSelf && game.LastResult.HasValue) ShowResult(game.LastResult.Value);

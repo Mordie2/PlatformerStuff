@@ -17,6 +17,12 @@ namespace TreeClimb
         public PlatformGenerator platformGenerator;
         [Tooltip("Gameplay tuning for the next run. Unassigned scenes use their component settings.")]
         public GameplayProfile gameplayProfile;
+        public EnemyDeathCinematic deathCinematic = new EnemyDeathCinematic();
+        public bool IsDeathCinematicActive => deathCinematic.Active;
+        internal ClimbSimulationRunner SimulationRunner { get; set; }
+        public event Action<ClimbDeathOrigin, Vector2> DeathCinematicStarted;
+        public event Action<Vector2> EnemyFocusReached;
+        public event Action DeathCinematicCompleted;
         public GameplayProfile RunProfile { get; private set; }
         GameplayProfile initialTuning;
         GameplayProfile externalRunProfile;
@@ -31,6 +37,7 @@ namespace TreeClimb
         internal ClimbScores Scores { get; private set; }
         internal bool PersonalBest { get; private set; }
         [SerializeField] TreeClimbUI interfaceView;
+        internal GameObject ResultsPanel => interfaceView != null ? interfaceView.results : gameOverPanel;
 #if UNITY_EDITOR
         GameplayProfile previewTuning;
 #endif
@@ -167,7 +174,7 @@ namespace TreeClimb
             if (IsPaused) return;
             if (State == PlatformerRunState.GameOver)
             {
-                if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame) RestartRun();
+                if (!IsDeathCinematicActive && Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame) RestartRun();
                 return;
             }
             if (State != PlatformerRunState.Playing) return;
@@ -200,15 +207,24 @@ namespace TreeClimb
         // Fall death and lethal enemy contact share this single guarded transition.
         public void GameOver() => GameOver(ClimbDeathOrigin.Unknown, player != null && player.Body != null ? player.Body.position : Vector2.zero);
 
-        internal void GameOver(ClimbDeathOrigin origin, Vector2 hazardPosition)
+        internal void GameOver(ClimbDeathOrigin origin, Vector2 hazardPosition, PlatformEnemy enemy = null, EnemyProjectile shot = null)
         {
             if (State != PlatformerRunState.Playing || IsPaused) return;
             UpdateHeightScore();
             State = PlatformerRunState.GameOver;
             LastDeathOrigin = origin;
             LastDeathHazardPosition = hazardPosition;
+            bool enemyDeath = EnemyDeathCinematic.IsEnemyDeath(origin);
+            bool replaying = SimulationRunner != null &&
+                (SimulationRunner.Replay.IsInputReplayActive || SimulationRunner.Replay.IsRecordedPlaybackActive);
+            bool cinematic = enemyDeath && !replaying && isActiveAndEnabled && deathCinematic.CanPresent(
+                forcedPracticeRun || player.ExternalInputSource != null, SimulationRunner != null && SimulationRunner.InteractiveSpectator,
+                Application.isBatchMode || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null);
+            if (cinematic) deathCinematic.Begin(this, cameraController, hazardPosition, enemy, shot);
+            if (shot != null) shot.Despawn();
             player.Stop();
-            player.Feedback?.Shake(1f);
+            if (!enemyDeath || !deathCinematic.reducedMotion)
+                player.Feedback?.Shake(cinematic ? deathCinematic.shakeIntensity : 1f);
             platformGenerator.EndEncounters();
             int xp = practiceRun ? 0 : RunProfile != null ? RunProfile.XpAtScore(Score) : CalculateXp(Score);
             var result = new PlatformerRunResult(Score, MaximumHeight, xp, practiceRun ? null : collectibleRewards.FinishRun(Score));
@@ -218,7 +234,32 @@ namespace TreeClimb
             DeathOccurred?.Invoke(origin, hazardPosition);
             RefreshUI();
             if (!practiceRun) RunFinished?.Invoke(result);
+            if (IsDeathCinematicActive) DeathCinematicStarted?.Invoke(origin, deathCinematic.FocusPoint);
         }
+
+        void LateUpdate()
+        {
+            if (!IsDeathCinematicActive) return;
+            bool previouslyReached = deathCinematic.FocusReached;
+            bool done = deathCinematic.Advance(cameraController);
+            if (!previouslyReached && deathCinematic.FocusReached) EnemyFocusReached?.Invoke(deathCinematic.FocusPoint);
+            if (done && IsDeathCinematicActive)
+            {
+                deathCinematic.Finish();
+                RefreshUI();
+                DeathCinematicCompleted?.Invoke();
+            }
+        }
+
+        void RestoreDeathPresentation()
+        {
+            bool interrupted = IsDeathCinematicActive;
+            deathCinematic.Restore(cameraController);
+            if (interrupted) DeathCinematicCompleted?.Invoke();
+        }
+
+        void OnDisable() => RestoreDeathPresentation();
+        void OnEnable() { if (initialized && IsGameOver) RefreshUI(); }
         internal void AwardEnemyBonus(int points)
         {
             if (State != PlatformerRunState.Playing || IsPaused || points <= 0) return;
@@ -235,6 +276,7 @@ namespace TreeClimb
         public void RestartRun() { Initialize(); BeginRun(); }
         void BeginRun()
         {
+            RestoreDeathPresentation();
             ResolveTuning();
             IsPaused = debugExpanded = false;
             State = PlatformerRunState.Playing;
@@ -284,6 +326,7 @@ namespace TreeClimb
         }
         void OnDestroy()
         {
+            deathCinematic.Dispose();
             ClimbQualitySettings.RestorePipelineSettings();
             if (RunProfile != null) Destroy(RunProfile);
             if (initialTuning != null) Destroy(initialTuning);
@@ -295,6 +338,7 @@ namespace TreeClimb
         public void QuitRun()
         {
             Initialize();
+            RestoreDeathPresentation();
             IsPaused = debugExpanded = false;
             player.ResetRun(startingPosition, false);
             platformGenerator.ClearRun();
@@ -386,7 +430,7 @@ namespace TreeClimb
             }
             startPanel.SetActive(State == PlatformerRunState.NotStarted);
             playingPanel.SetActive(State == PlatformerRunState.Playing);
-            gameOverPanel.SetActive(State == PlatformerRunState.GameOver);
+            gameOverPanel.SetActive(IsGameOver && !IsDeathCinematicActive);
             pausePanel.SetActive(State == PlatformerRunState.Playing && IsPaused);
             debugToggleButton.SetActive(DebugControlsAvailable);
             debugControlsPanel.SetActive(IsPaused && debugExpanded && DebugControlsAvailable);

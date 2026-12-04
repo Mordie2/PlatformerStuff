@@ -18,6 +18,9 @@ namespace TreeClimb
 
         Vector3 startingPosition;
         bool capturedStart;
+        bool focusing;
+        Vector3 focusStart, focusEnd;
+        float originalSize, closeSize;
         int lastFixedStepFrame = -1;
         internal bool FixedFollowManagedExternally { get; set; }
         public void CaptureStart()
@@ -30,9 +33,35 @@ namespace TreeClimb
         public void ResetRun()
         {
             CaptureStart();
+            EndDeathFocus();
             velocity = 0f;
             lastFixedStepFrame = -1;
             transform.position = startingPosition;
+            SyncOrthoSize();
+        }
+
+        internal void BeginDeathFocus(Vector3 subject, float sizeFraction)
+        {
+            focusStart = transform.position;
+            // Use the rendered side of the wrap boundary. Only the player wraps.
+            focusEnd = focusStart + Vector3.ProjectOnPlane(subject - focusStart, transform.forward);
+            originalSize = viewCamera.orthographicSize;
+            closeSize = originalSize * Mathf.Clamp(sizeFraction, .15f, 1f);
+            focusing = true;
+        }
+
+        internal void SetDeathFocus(float easedProgress)
+        {
+            transform.position = Vector3.Lerp(focusStart, focusEnd, easedProgress);
+            viewCamera.orthographicSize = Mathf.Lerp(originalSize, closeSize, easedProgress);
+        }
+
+        internal void EndDeathFocus()
+        {
+            if (!focusing) return;
+            focusing = false;
+            transform.position = focusStart;
+            viewCamera.orthographicSize = originalSize;
             SyncOrthoSize();
         }
 
@@ -69,6 +98,7 @@ namespace TreeClimb
 
         void StepFollow(float dt)
         {
+            if (focusing) return;
             using (ClimbProfilerMarkers.CameraUpdate.Auto())
             {
                 SyncOrthoSize();

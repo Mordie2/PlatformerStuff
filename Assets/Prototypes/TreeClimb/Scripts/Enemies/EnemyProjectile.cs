@@ -72,9 +72,8 @@ namespace TreeClimb
             bool ownerValid = owner != null && owner.Generation == ownerGeneration;
             if (ownerValid) owner.ResolvePlatformContact(player);
             if (spent || !ownerValid || !owner.IsAlive || !player.IsAlive) { Despawn(); return; }
-            Vector2 hitPos = Body.position;
-            Despawn();
-            manager.GameOver(ClimbDeathOrigin.Projectile, hitPos);
+            // GameOver captures the owner and impact before recycling this shot.
+            manager.GameOver(ClimbDeathOrigin.Projectile, Body.position, owner, this);
         }
         public void Despawn()
         {

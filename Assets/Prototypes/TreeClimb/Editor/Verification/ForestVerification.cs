@@ -49,6 +49,7 @@ namespace TreeClimb.Editor
             Directory.CreateDirectory(Folder);
             File.WriteAllText(Folder+"Results.txt","Portrait forest Play Mode review\n");
             var manager = Object.FindFirstObjectByType<GameManager>();
+            manager.deathCinematic.enabled = false;
             var g = manager.platformGenerator;
             var tree = g.environment;
             var camera = manager.viewCamera;

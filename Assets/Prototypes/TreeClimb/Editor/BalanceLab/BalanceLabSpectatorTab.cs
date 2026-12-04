@@ -113,7 +113,7 @@ namespace TreeClimb.Editor
                 var gp = gps.Count > 0 ? gps[Mathf.Clamp(selectedGameplayIdx, 0, gps.Count - 1)] : null;
                 var sc = scenarios[Mathf.Clamp(selectedScenarioIdx, 0, scenarios.Count - 1)];
                 int runSeed = randomizeSeedEachRun ? Random.Range(1000, 999999) : fixedSeed;
-                runner.StartSpectatorRun(gm, ap, gp, sc, runSeed, runSeed ^ 0x1357, speed, maxDuration, maxScore, recMode);
+                runner.StartSpectatorRun(gm, ap, gp, sc, runSeed, runSeed ^ 0x1357, speed, maxDuration, maxScore, recMode, interactivePreview: true);
             }
             if (GUILayout.Button(gm.IsPaused ? "Resume" : "Pause", GUILayout.Height(26)))
                 runner.TogglePause();

@@ -47,6 +47,10 @@ namespace TreeClimb.Editor
             if (state == PlayModeStateChange.EnteredPlayMode && SessionState.GetBool("TreeClimb.Verify", false))
             {
                 SessionState.SetBool("TreeClimb.Verify", false);
+                var game = UnityEngine.Object.FindFirstObjectByType<GameManager>();
+                bool verifyFocus = SessionState.GetBool("TreeClimb.VerifyDeathFocus", false);
+                SessionState.EraseBool("TreeClimb.VerifyDeathFocus");
+                game.deathCinematic.enabled = verifyFocus;
                 results.Clear();
                 consoleErrors.Clear();
                 Application.logMessageReceived += RecordError;
@@ -78,6 +82,7 @@ namespace TreeClimb.Editor
                     UnityEngine.Object.FindFirstObjectByType<GameManager>(), Check, Keys) : platformsOnly ? PlatformerPlatformVerification.CheckPlatforms(
                     UnityEngine.Object.FindFirstObjectByType<GameManager>(), Check, Keys) : CheckGameplay();
                 nextStep = Time.time + 1;
+                if (verifyFocus) steps = EnemyDeathCinematicVerification.CheckDeathFocus(game, Check, Keys);
                 EditorApplication.update += Tick;
             }
             if (state == PlayModeStateChange.ExitingPlayMode) Cleanup();
