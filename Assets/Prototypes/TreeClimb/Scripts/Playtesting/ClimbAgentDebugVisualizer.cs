@@ -181,6 +181,29 @@ namespace TreeClimb
                     }
                     DrawLineGL(pts[i], pts[i + 1], new Color(0.35f, 0.85f, 1f, 0.95f));
                 }
+
+                // Desired exit velocity vector & multi-step beam route (Steps 2..N speculative)
+                if (hasSelected && Mathf.Abs(selected.desiredExitVx) > 0.25f)
+                {
+                    Vector2 landAnchor = new Vector2(selected.aimX, selected.topY + 0.1f);
+                    Vector2 exitEnd = landAnchor + new Vector2(Mathf.Clamp(selected.desiredExitVx * 0.14f, -1.2f, 1.2f), 0.35f);
+                    DrawLineGL(landAnchor, exitEnd, Color.yellow);
+                }
+
+                int routeLen = agent.Evaluator.PlannedRouteLength;
+                if (routeLen >= 2)
+                {
+                    for (int s = 0; s < routeLen - 1; s++)
+                    {
+                        var aStep = agent.Evaluator.GetPlannedStep(s);
+                        var bStep = agent.Evaluator.GetPlannedStep(s + 1);
+                        Vector2 pA = new Vector2(aStep.aimX, aStep.topY + 0.08f);
+                        Vector2 pB = new Vector2(bStep.aimX, bStep.topY + 0.08f);
+                        if (Mathf.Abs(pB.x - pA.x) <= snap.player.horizontalLimit * 1.1f)
+                            DrawLineGL(pA, pB, new Color(0.95f, 0.35f, 0.95f, 0.65f));
+                        DrawCrossGL(pB, 0.11f, new Color(0.95f, 0.35f, 0.95f, 0.85f));
+                    }
+                }
             }
 
             if (showActualTrail && agent.TrailCount > 1)

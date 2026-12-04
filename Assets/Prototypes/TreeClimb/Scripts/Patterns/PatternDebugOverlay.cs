@@ -157,6 +157,44 @@ namespace TreeClimb
                 GUILayout.EndHorizontal();
             }
 
+            GUILayout.Space(4);
+            GUILayout.Label("<b>Previous-Run Ghost</b>");
+            var activeGhost = ClimbGhostStorage.GetGhostForSource(ClimbGhostSettings.SourceKind);
+            GUILayout.BeginHorizontal();
+            bool nextGhost = GUILayout.Toggle(ClimbGhostSettings.Enabled, ClimbGhostSettings.Enabled ? "Ghost: ON" : "Ghost: OFF", "Button");
+            if (nextGhost != ClimbGhostSettings.Enabled)
+            {
+                ClimbGhostSettings.Enabled = nextGhost;
+                ClimbGhostController.Instance?.RefreshPlaybackSource();
+            }
+            if (GUILayout.Button($"Src: {ClimbGhostSettings.SourceKind}"))
+            {
+                ClimbGhostSettings.CycleSourceKind();
+                ClimbGhostController.Instance?.RefreshPlaybackSource();
+            }
+            GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"Alpha {ClimbGhostSettings.Opacity:F2}", GUILayout.Width(68));
+            float nextAlpha = GUILayout.HorizontalSlider(ClimbGhostSettings.Opacity, 0.15f, 0.85f);
+            if (Mathf.Abs(nextAlpha - ClimbGhostSettings.Opacity) > 0.01f) ClimbGhostSettings.Opacity = nextAlpha;
+            ClimbGhostSettings.ShowTrail = GUILayout.Toggle(ClimbGhostSettings.ShowTrail, "Trail", GUILayout.Width(48));
+            ClimbGhostSettings.ShowScoreComparison = GUILayout.Toggle(ClimbGhostSettings.ShowScoreComparison, "HUD", GUILayout.Width(48));
+            GUILayout.EndHorizontal();
+
+            if (activeGhost != null && activeGhost.IsValid)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label($"{activeGhost.runOrigin} {activeGhost.finalScore:N0} (Seed {activeGhost.seed})");
+                if (activeGhost.seed != 0 && GUILayout.Button("Play Seed", GUILayout.Width(76)))
+                    ClimbGhostController.Instance?.RestartWithGhostSeed();
+                GUILayout.EndHorizontal();
+            }
+            else
+            {
+                GUILayout.Label("No ghost recorded yet.");
+            }
+
             GUI.DragWindow(new Rect(0f, 0f, 10000f, 22f));
         }
 

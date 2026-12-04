@@ -103,6 +103,42 @@ namespace TreeClimb
                 "Actual Rocket pickup flight followed by post-rocket landing recovery.",
                 (gen, pl) => BuildPowerupScenario(gen, pl, ClimbPowerup.Rocket));
 
+            // Advanced intelligence verification scenarios
+            AddDiag("narrow_ledge_precision", "Adv: Narrow Ledge Precision", ScenarioCategory.FundamentalMovement,
+                "Alternating narrow ledges testing precise discrete MPC braking.",
+                (gen, pl) => BuildStaticLadder(gen, pl, 1.15f, 1.85f, 2.3f, 8));
+            AddDiag("late_direction_reversal", "Adv: Late Direction Reversal", ScenarioCategory.FundamentalMovement,
+                "Large alternating horizontal swings requiring full acceleration and reversal braking.",
+                (gen, pl) => BuildStaticLadder(gen, pl, 1.65f, 2.85f, 2.55f, 8));
+            AddDiag("multistep_branch_route", "Adv: Multi-Step Dead-End Escape", ScenarioCategory.FundamentalMovement,
+                "High tempting dead-end branch paired with an ascending continuous route.",
+                BuildMultistepDeadEndScenario);
+            AddDiag("moving_phase_reversal", "Adv: Moving Phase Reversal", ScenarioCategory.PlatformMechanics,
+                "Fast moving platforms near reversal endpoints requiring multi-interception prediction.",
+                (gen, pl) => BuildMovingScenario(gen, pl, PlatformerMovementAxis.Horizontal, 2.15f, 2.2f));
+            AddDiag("projectile_descent_evasion", "Adv: Projectile Descent Evasion", ScenarioCategory.Enemies,
+                "Shooting enemies along the climb corridor requiring swept MPC evasion.",
+                (gen, pl) => BuildEnemyScenario(gen, pl, PlatformEnemyType.Shooting));
+            AddDiag("planned_enemy_stomp", "Adv: Planned Enemy Stomp", ScenarioCategory.Enemies,
+                "Centered enemies inviting safe high-arc stomps.",
+                BuildPlannedStompScenario);
+            AddDiag("emergency_lower_recovery", "Adv: Emergency Lower Recovery", ScenarioCategory.FundamentalMovement,
+                "Breakable miss/gap forcing safe descent onto a lower recovery safety platform.",
+                BuildEmergencyLowerRecoveryScenario);
+            AddDiag("rocket_exit_hazards", "Adv: Rocket Exit Near Hazards", ScenarioCategory.Powerups,
+                "Rocket flight terminating near inhabited upper platforms.",
+                BuildRocketExitHazardsScenario);
+            cachedCatalog.Add(new ClimbScenarioDefinition
+            {
+                id = "seed_1003_stall_regression",
+                displayName = "Regression: Seed 1003 Loop Escape",
+                category = ScenarioCategory.DifficultyStage,
+                description = "Natural climb on Seed 1003 verifying anti-oscillation loop escape past 5,159.",
+                isDiagnosticScenario = false,
+                isInitializedDifficultyScenario = false,
+                overrideDifficultyScore = -1
+            });
+
             // All 12 production patterns (forced diagnostic pattern runs)
             AddPattern("pat_recovery", "Pattern: Recovery", "recovery", 0);
             AddPattern("pat_staircase", "Pattern: Staircase", "staircase", 1000);
@@ -269,6 +305,63 @@ namespace TreeClimb
                 var b = gen.SpawnDiagnosticBranch(new Vector2(x, baseY + i * 2.55f), 3.0f, PlannedPlatformKind.Static);
                 if (kind == ClimbPowerup.Freeze && i == 3)
                     gen.SpawnDiagnosticEnemy(b, PlatformEnemyType.Moving, 0.25f, PlatformerMovementAxis.Horizontal, 0.45f, 0.55f, 2f);
+            }
+        }
+
+        static void BuildMultistepDeadEndScenario(PlatformGenerator gen, PlayerController pl)
+        {
+            float baseY = pl.transform.position.y - 0.7f;
+            gen.SpawnDiagnosticBranch(new Vector2(0f, baseY), 3.4f, PlannedPlatformKind.Static);
+            // High tempting dead-end branch on the left (nothing reachable above it for 6m)
+            gen.SpawnDiagnosticBranch(new Vector2(-2.2f, baseY + 2.8f), 2.8f, PlannedPlatformKind.Static);
+            // Slightly lower stepping stone on the right that connects continuously upward
+            gen.SpawnDiagnosticBranch(new Vector2(1.4f, baseY + 1.9f), 2.7f, PlannedPlatformKind.Static);
+            for (int i = 2; i <= 10; i++)
+            {
+                float x = (i % 2 == 0) ? 2.1f : 0.7f;
+                gen.SpawnDiagnosticBranch(new Vector2(x, baseY + 1.9f + (i - 1) * 2.1f), 2.7f, PlannedPlatformKind.Static);
+            }
+        }
+
+        static void BuildPlannedStompScenario(PlatformGenerator gen, PlayerController pl)
+        {
+            float baseY = pl.transform.position.y - 0.7f;
+            gen.SpawnDiagnosticBranch(new Vector2(0f, baseY), 3.4f, PlannedPlatformKind.Static);
+            for (int i = 1; i <= 8; i++)
+            {
+                float x = (i % 2 == 1) ? 0.85f : -0.85f;
+                bool enemyStep = i % 2 == 0;
+                var br = gen.SpawnDiagnosticBranch(new Vector2(x, baseY + i * 2.35f), enemyStep ? 1.50f : 2.7f, PlannedPlatformKind.Static);
+                if (enemyStep)
+                    gen.SpawnDiagnosticEnemy(br, PlatformEnemyType.Static, 0.5f, PlatformerMovementAxis.Horizontal, 0f, 0f, 0f);
+            }
+        }
+
+        static void BuildEmergencyLowerRecoveryScenario(PlatformGenerator gen, PlayerController pl)
+        {
+            float baseY = pl.transform.position.y - 0.7f;
+            gen.SpawnDiagnosticBranch(new Vector2(-2.5f, baseY - 1.2f), 3.2f, PlannedPlatformKind.Static); // Lower safety net
+            gen.SpawnDiagnosticBranch(new Vector2(0f, baseY), 2.6f, PlannedPlatformKind.Breakable);
+            gen.SpawnDiagnosticBranch(new Vector2(-1.4f, baseY + 1.4f), 2.7f, PlannedPlatformKind.Static);
+            for (int i = 2; i <= 8; i++)
+            {
+                float x = (i % 2 == 0) ? 0.8f : -1.2f;
+                gen.SpawnDiagnosticBranch(new Vector2(x, baseY + i * 1.85f), 2.8f, PlannedPlatformKind.Static);
+            }
+        }
+
+        static void BuildRocketExitHazardsScenario(PlatformGenerator gen, PlayerController pl)
+        {
+            float baseY = pl.transform.position.y - 0.7f;
+            gen.SpawnDiagnosticBranch(new Vector2(0f, baseY), 3.4f, PlannedPlatformKind.Static);
+            var pu = gen.SpawnDiagnosticBranch(new Vector2(0f, baseY + 2.3f), 3.0f, PlannedPlatformKind.Static);
+            gen.SpawnDiagnosticPowerup(pu, ClimbPowerup.Rocket);
+            for (int i = 2; i <= 26; i++)
+            {
+                float x = (i % 2 == 0) ? 1.2f : -1.2f;
+                var br = gen.SpawnDiagnosticBranch(new Vector2(x, baseY + i * 2.45f), 3.1f, PlannedPlatformKind.Static);
+                if (i >= 10 && i % 3 == 0)
+                    gen.SpawnDiagnosticEnemy(br, PlatformEnemyType.Moving, x < 0f ? 0.2f : 0.8f, PlatformerMovementAxis.Horizontal, 0.4f, 0.45f, 1.5f);
             }
         }
     }

@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3ec7181edcbaf3741bf671427d7c67fd, type: 3}
+  m_Name: EliteAnalytical
+  m_EditorClassIdentifier: Assembly-CSharp::TreeClimb.ClimbAgentProfile
+  displayName: Elite Analytical
+  presetKind: 12
+  perceptionMode: 1
+  useLegacyPlanner: 0
+  enableMpcSteering: 1
+  beamWidth: 8
+  reactionDelay: 0
+  reactionDelayVariance: 0
+  perceptionDistance: 24
+  decisionInterval: 0.02
+  planningHorizon: 5
+  steeringAccuracy: 1
+  steeringNoise: 0
+  predictionError: 0
+  wrapAwareness: 1
+  movingPredictionAccuracy: 1
+  exitVelocityWeight: 0.95
+  targetCommitment: 0.78
+  targetSwitchThreshold: 0.45
+  minCommitmentSeconds: 0.1
+  revisitPenaltyWeight: 1.65
+  stagnationEscapeSeconds: 2.4
+  verticalProgressionWeight: 1.25
+  widthSafetyWeight: 0.85
+  recoveryWeight: 1.05
+  hazardAvoidanceWeight: 1.9
+  projectileSafetyMargin: 0.7
+  enemyStompPreference: 0.7
+  powerupPreference: 1.3
+  riskTolerance: 0.35
+  breakableCaution: 0.3
+  recoveryAggressiveness: 1.45

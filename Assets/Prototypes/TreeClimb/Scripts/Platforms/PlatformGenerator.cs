@@ -607,6 +607,12 @@ namespace TreeClimb
 
         void Update()
         {
+            if (gameManager != null) return;
+            StepGenerationAndCleanup();
+        }
+
+        internal void StepGenerationAndCleanup()
+        {
             if (!IsRunning || !player.IsAlive) return;
             GenerateAhead();
             using (ClimbProfilerMarkers.PlatformCleanup.Auto())
@@ -661,7 +667,8 @@ namespace TreeClimb
             using (ClimbProfilerMarkers.GenerateAhead.Auto())
             {
                 float maxGap = MaximumGenerationGap;
-                float targetHeight = Mathf.Max(player.transform.position.y + Mathf.Max(generationDistanceAhead, platformsAhead * maxGap),
+                float playerY = player.Body != null ? player.Body.position.y : player.transform.position.y;
+                float targetHeight = Mathf.Max(playerY + Mathf.Max(generationDistanceAhead, platformsAhead * maxGap),
                     viewCamera.transform.position.y + viewCamera.orthographicSize + maxGap);
                 targetHeight = Mathf.Max(targetHeight, minimumHeight);
                 float halfWidth = plannerContext.prefabBranchWidth * 0.5f;

@@ -17,13 +17,15 @@ Primary working root for the endless vertical climbing prototype (`Unity 6000.3.
 ## Quick Verification Commands
 
 - **Fast C# 9.0 compile check** (when Unity Editor holds `Temp/UnityLockfile`):
-  Run `csc.dll` against `TreeClimb` runtime (`62` `.cs` files) and editor (`38` `.cs` files) scripts.
+  Run `csc.dll` against `TreeClimb` runtime (`64` `.cs` files) and editor (`39` `.cs` files) scripts.
 - **Unity batchmode verification** (run against a temporary clone if Unity Editor is open on the main repo; Play Mode invocations must omit `-quit` and rely on `EditorApplication.Exit`):
   1. Pattern unit & 7,680-slot determinism suite: `TreeClimb.Editor.PlatformerPatternVerification.RunBatchVerification`
   2. Play Mode generation, skip, & practice suite: `TreeClimb.Editor.PlatformerPatternVerification.RunBatchPlayModeVerification`
   3. Optimization, pooling, quality, asset integrity & memory suite: `TreeClimb.Editor.TreeClimbOptimizationVerification.RunAfterVerification`
   4. Automated playtesting, physics calibration & replay suite: `TreeClimb.Editor.ClimbPlaytestVerification.RunPlaytestVerification`
-  5. Demo capability, 12-pattern, speed & endurance experiments: `TreeClimb.Editor.ClimbPlaytestVerification.RunDemoExperiments`
+  5. Ghost, extended scenarios (Seed 1003), speed parity (`1x..8x`) & endurance memory suite: `TreeClimb.Editor.ClimbAdvancedVerification.RunComprehensiveVerification`
+  6. Multi-seed calibration, 20-seed Before/After benchmark & skill ladder: `TreeClimb.Editor.ClimbAdvancedVerification.RunCalibrationAndBeforeAfter`
+  7. Organic high-score endurance challenge: `TreeClimb.Editor.ClimbAdvancedVerification.RunHighScoreChallenge`
 
 ## Deep-Dive References
 

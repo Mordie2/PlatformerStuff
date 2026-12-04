@@ -109,7 +109,10 @@ namespace TreeClimb
             sb.Append("Pattern: ").Append(string.IsNullOrEmpty(patternName) ? "Ordinary" : patternName)
               .Append(" | Practice: ").Append(gameManager.IsPractice ? "YES" : "NO").Append('\n');
 
-            sb.Append("State: ").Append(agent.State).Append(" (").Append(agent.TimeInState.ToString("F2")).Append("s)\n");
+            sb.Append("State: ").Append(agent.State).Append(" [").Append(eval.StrategyMode).Append("] (").Append(agent.TimeInState.ToString("F2")).Append("s)\n");
+            sb.Append("Plan: Depth ").Append(eval.PlannedRouteLength).Append(" Exp=").Append(eval.LastSearchExpansions)
+              .Append(" MPC=").Append(agent.Movement.LastMpcPoliciesEvaluated)
+              .Append(" Stag=").Append(eval.StagnationSeconds.ToString("F1")).Append("s\n");
             sb.Append("Pos: (").Append(p.position.x.ToString("F2")).Append(", ").Append(p.position.y.ToString("F2"))
               .Append(") Vel: (").Append(p.velocity.x.ToString("F1")).Append(", ").Append(p.velocity.y.ToString("F1")).Append(")\n");
             sb.Append("Input: ").Append(p.currentInput.ToString("F2"))

@@ -15,25 +15,32 @@ MonoBehaviour:
   displayName: Oracle (Diagnostic)
   presetKind: 4
   perceptionMode: 2
+  useLegacyPlanner: 0
+  enableMpcSteering: 1
+  beamWidth: 8
   reactionDelay: 0
   reactionDelayVariance: 0
   perceptionDistance: 28
   decisionInterval: 0.02
-  planningHorizon: 2
+  planningHorizon: 5
   steeringAccuracy: 1
   steeringNoise: 0
   predictionError: 0
   wrapAwareness: 1
   movingPredictionAccuracy: 1
+  exitVelocityWeight: 0.95
   targetCommitment: 0.78
-  targetSwitchThreshold: 0.4
+  targetSwitchThreshold: 0.45
   minCommitmentSeconds: 0.1
-  verticalProgressionWeight: 1.15
+  revisitPenaltyWeight: 1.65
+  stagnationEscapeSeconds: 2.4
+  verticalProgressionWeight: 1.25
   widthSafetyWeight: 0.85
-  recoveryWeight: 1
-  hazardAvoidanceWeight: 1.45
-  enemyStompPreference: 0.55
-  powerupPreference: 1.2
-  riskTolerance: 0.4
+  recoveryWeight: 1.05
+  hazardAvoidanceWeight: 1.9
+  projectileSafetyMargin: 0.7
+  enemyStompPreference: 0.7
+  powerupPreference: 1.3
+  riskTolerance: 0.35
   breakableCaution: 0.3
-  recoveryAggressiveness: 1.15
+  recoveryAggressiveness: 1.45

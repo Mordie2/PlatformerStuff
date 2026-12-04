@@ -18,6 +18,8 @@ namespace TreeClimb
 
         Vector3 startingPosition;
         bool capturedStart;
+        int lastFixedStepFrame = -1;
+        internal bool FixedFollowManagedExternally { get; set; }
         public void CaptureStart()
         {
             if (capturedStart) return;
@@ -29,6 +31,7 @@ namespace TreeClimb
         {
             CaptureStart();
             velocity = 0f;
+            lastFixedStepFrame = -1;
             transform.position = startingPosition;
             SyncOrthoSize();
         }
@@ -52,14 +55,29 @@ namespace TreeClimb
             }
         }
 
+        internal void StepFixedFollow(float dt)
+        {
+            lastFixedStepFrame = Time.frameCount;
+            StepFollow(dt);
+        }
+
         void LateUpdate()
+        {
+            if (FixedFollowManagedExternally || lastFixedStepFrame == Time.frameCount) return;
+            StepFollow(Time.deltaTime);
+        }
+
+        void StepFollow(float dt)
         {
             using (ClimbProfilerMarkers.CameraUpdate.Auto())
             {
                 SyncOrthoSize();
                 if (!player.IsAlive || player.IsPaused) return;
                 float currentY = transform.position.y;
-                float desiredY = player.transform.position.y + lookAhead;
+                float playerY = FixedFollowManagedExternally && player.Body != null
+                    ? player.Body.position.y
+                    : player.transform.position.y;
+                float desiredY = playerY + lookAhead;
                 float targetY = currentY;
                 if (desiredY > currentY + verticalDeadZone) targetY = desiredY - verticalDeadZone;
                 else if (desiredY < currentY - verticalDeadZone) targetY = desiredY + verticalDeadZone;
@@ -67,7 +85,7 @@ namespace TreeClimb
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 if (player.DebugFlying) followTime = Mathf.Min(followTime, .05f);
 #endif
-                float y = Mathf.SmoothDamp(currentY, targetY, ref velocity, followTime);
+                float y = Mathf.SmoothDamp(currentY, targetY, ref velocity, followTime, float.PositiveInfinity, Mathf.Max(0.0001f, dt));
                 transform.position = new Vector3(0f, y, -10f);
             }
         }

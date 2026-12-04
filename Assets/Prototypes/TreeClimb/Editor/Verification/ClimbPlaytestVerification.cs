@@ -16,6 +16,7 @@ namespace TreeClimb.Editor
     {
         const string VerifyReportPath = "Logs/PlaytestVerificationReport.txt";
         const string DemoReportPath = "Logs/PlaytestDemoReport.txt";
+        const string BaselineBeforeReportPath = "Assets/Prototypes/TreeClimb/PlaytestResults/Baseline_Before.txt";
         const string SessionModeKey = "TreeClimb.PlaytestBatchMode";
 
         static IEnumerator activeRoutine;
@@ -46,6 +47,12 @@ namespace TreeClimb.Editor
             StartMode("Demo", true);
         }
 
+        [MenuItem("Tree Climb/Playtesting/Verify Long Baseline (Before)")]
+        public static void RunLongBaselineBenchmark()
+        {
+            StartMode("BaselineBefore", true);
+        }
+
         static void StartMode(string mode, bool isBatch)
         {
             if (EditorApplication.isPlaying) return;
@@ -61,6 +68,11 @@ namespace TreeClimb.Editor
                 report.AppendLine("=== TreeClimb Playtesting & Balance Lab Verification ===");
                 report.AppendLine($"Unity: {Application.unityVersion} | Platform: {Application.platform}");
                 RunEditModeUnitChecks();
+            }
+            else if (mode == "BaselineBefore")
+            {
+                report.AppendLine("=== TreeClimb Pre-Upgrade Long Baseline Benchmark (20 Shared Seeds x 180s) ===");
+                report.AppendLine($"Unity: {Application.unityVersion} | Platform: {Application.platform} | Timestamp: {DateTime.UtcNow:O}");
             }
             else
             {
@@ -164,7 +176,11 @@ namespace TreeClimb.Editor
                 if (Application.isBatchMode) EditorApplication.isPaused = true;
 
                 var gm = UnityEngine.Object.FindFirstObjectByType<GameManager>();
-                activeRoutine = currentMode == "Verify" ? RunPlayModeVerifyRoutine(gm) : RunDemoExperimentsRoutine(gm);
+                activeRoutine = currentMode == "Verify"
+                    ? RunPlayModeVerifyRoutine(gm)
+                    : currentMode == "BaselineBefore"
+                        ? RunBaselineBeforeRoutine(gm)
+                        : RunDemoExperimentsRoutine(gm);
                 EditorApplication.update += TickRoutine;
             }
             else if (state == PlayModeStateChange.ExitingPlayMode)
@@ -214,8 +230,16 @@ namespace TreeClimb.Editor
             }
 
             Directory.CreateDirectory("Logs");
-            string outPath = currentMode == "Verify" ? VerifyReportPath : DemoReportPath;
+            string outPath = currentMode == "Verify"
+                ? VerifyReportPath
+                : currentMode == "BaselineBefore"
+                    ? BaselineBeforeReportPath
+                    : DemoReportPath;
+            string dir = Path.GetDirectoryName(outPath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
             File.WriteAllText(outPath, report.ToString());
+            if (currentMode == "BaselineBefore")
+                File.WriteAllText("Logs/Baseline_Before.txt", report.ToString());
             Debug.Log("Wrote " + outPath + " | AllPassed=" + allChecksPassed);
 
             Application.runInBackground = prevRunInBackground;
@@ -259,7 +283,9 @@ namespace TreeClimb.Editor
             // 2. Input integration, Practice protection & Manual takeover check
             var natural = ClimbScenarioCatalog.FindById("natural_full_run");
             runner.StartSpectatorRun(gm, expert, gp, natural, 4242, 9001, 1f, 0f, 0, RecordingDetailMode.FailureRecording);
-            for (int i = 0; i < 60; i++) yield return null;
+            int specGuard = 0;
+            while (runner.IsBusy && runner.Analytics.CurrentRunPhysicsTicks < 60 && specGuard++ < 2000)
+                yield return null;
 
             bool movedViaRealPhysics = Mathf.Abs(gm.player.Body.position.x) > 0.01f && gm.player.BounceCount > 0;
             bool practiceLocked = gm.IsPractice;
@@ -309,7 +335,7 @@ namespace TreeClimb.Editor
                 };
                 runner.StartBatchExperiment(gm, "Calib_" + cid, new[] { task }, true);
                 int guard = 0;
-                while (!done && runner.IsBusy && guard++ < 900) yield return null;
+                while (!done && runner.IsBusy && guard++ < 4000) yield return null;
                 runner.RunCompleted -= CaptureDone;
                 runner.StopSession();
 
@@ -341,7 +367,7 @@ namespace TreeClimb.Editor
             runner.BatchCompleted += _ => recDone = true;
             runner.StartBatchExperiment(gm, "ReplaySrc", new[] { recTask }, true);
             int rg = 0;
-            while (!recDone && runner.IsBusy && rg++ < 600) yield return null;
+            while (!recDone && runner.IsBusy && rg++ < 3000) yield return null;
             var rec = runner.RetainedRecordings.Count > 0 ? runner.RetainedRecordings[0] : null;
             runner.StopSession();
 
@@ -353,7 +379,9 @@ namespace TreeClimb.Editor
                 if (replayJsonOk)
                 {
                     runner.StartInputReplayRun(gm, loaded, gp, 1f);
-                    for (int i = 0; i < 60; i++) yield return null;
+                    int rWait1 = 0;
+                    while (runner.IsBusy && runner.Replay.InputSource.CurrentTick < 40 && rWait1++ < 2000)
+                        yield return null;
                     replaySyncOk = !runner.Replay.Divergence.diverged && runner.Replay.InputSource.CurrentTick > 10;
                     string syncFailReason = runner.Replay.Divergence.reason;
                     var syncTrace = new List<string>(runner.Replay.diagnosticTrace);
@@ -364,7 +392,9 @@ namespace TreeClimb.Editor
                     for (int t = 2; t < perturbCount; t++)
                         loaded.inputTimeline[t] = loaded.inputTimeline[t] >= 0f ? -1f : 1f;
                     runner.StartInputReplayRun(gm, loaded, gp, 1f);
-                    for (int i = 0; i < 80; i++) yield return null;
+                    int rWait2 = 0;
+                    while (runner.IsBusy && !runner.Replay.Divergence.diverged && runner.Replay.InputSource.CurrentTick < 80 && rWait2++ < 2000)
+                        yield return null;
                     divDetectOk = runner.Replay.Divergence.diverged && runner.Replay.Divergence.firstDivergentTick > 0;
                     runner.StopSession();
                     if (!replaySyncOk)
@@ -574,6 +604,127 @@ namespace TreeClimb.Editor
             gm.SetForcedPractice(false);
             gm.SetExternalRunProfile(null);
             Time.timeScale = 1f;
+        }
+
+        static IEnumerator RunBaselineBeforeRoutine(GameManager gm)
+        {
+            yield return null;
+            var runnerGo = new GameObject("PlaytestBaselineRunner");
+            var runner = runnerGo.AddComponent<ClimbSimulationRunner>();
+            runner.EnsureBound(gm);
+            runner.CompactAnalyticsMode = true;
+            runner.MaxRetainedRecordings = 0;
+
+            var gp = AssetDatabase.LoadAssetAtPath<GameplayProfile>(ClimbAgentProfileAssets.DefaultGameplayPath);
+            var natural = ClimbScenarioCatalog.FindById("natural_full_run");
+
+            var origExpert = ClimbAgentProfile.CreateOriginalBaseline(AgentPresetKind.Expert);
+            var origOracle = ClimbAgentProfile.CreateOriginalBaseline(AgentPresetKind.Oracle);
+            var origAdv = ClimbAgentProfile.CreateOriginalBaseline(AgentPresetKind.Advanced);
+
+            ClimbAgentProfile[] profiles = { origAdv, origExpert, origOracle };
+            var tasks = new List<SimulationRunTask>(60);
+            for (int a = 0; a < profiles.Length; a++)
+            {
+                for (int s = 0; s < 20; s++)
+                {
+                    tasks.Add(new SimulationRunTask
+                    {
+                        label = profiles[a].displayName,
+                        agentProfile = profiles[a],
+                        gameplayProfile = gp,
+                        scenario = natural,
+                        proceduralSeed = 2001 + s,
+                        agentSeed = 7001 + s,
+                        requestedSpeed = 4f,
+                        maxSimDuration = 180f,
+                        maxScore = 300000,
+                        recordingDetail = RecordingDetailMode.SummaryOnly
+                    });
+                }
+            }
+
+            bool done = false;
+            runner.BatchCompleted += _ => done = true;
+            runner.StartBatchExperiment(gm, "Baseline_Before_20Seeds", tasks, true, 300.0);
+            int guard = 0;
+            while (!done && runner.IsBusy && guard++ < 500000) yield return null;
+
+            var session = runner.SessionData;
+            runner.StopSession();
+            string expDir = ClimbDataExporter.ExportSession(session, ClimbBalanceRecommender.GenerateRecommendations(session));
+            report.AppendLine($"Runs completed: {session.runs.Count} | Exported: {expDir}");
+            report.AppendLine();
+            for (int a = 0; a < profiles.Length; a++)
+                AppendBenchmarkStats(report, session, profiles[a].displayName);
+
+            UnityEngine.Object.Destroy(origExpert);
+            UnityEngine.Object.Destroy(origOracle);
+            UnityEngine.Object.Destroy(origAdv);
+            UnityEngine.Object.Destroy(runnerGo);
+            gm.QuitRun();
+            gm.SetForcedPractice(false);
+            gm.SetExternalRunProfile(null);
+            Time.timeScale = 1f;
+        }
+
+        internal static void AppendBenchmarkStats(StringBuilder sb, PlaytestSessionData session, string agentName)
+        {
+            var scores = new List<float>();
+            var durations = new List<float>();
+            var decisionMs = new List<float>();
+            int landings = 0, attempts = 0, watchdogCount = 0, stomps = 0, plannedStomps = 0, incidentalStomps = 0, powerups = 0;
+            double landErrSum = 0.0;
+            int landErrCount = 0;
+            int[] milestones = { 10000, 25000, 50000, 75000, 100000, 150000, 200000, 250000 };
+            int[] hitCounts = new int[milestones.Length];
+            var deathMap = new Dictionary<DeathCauseCategory, int>();
+
+            for (int i = 0; i < session.runs.Count; i++)
+            {
+                var r = session.runs[i];
+                if (r.agentName != agentName) continue;
+                scores.Add(r.finalScore);
+                durations.Add(r.simulatedDuration);
+                decisionMs.Add(r.avgDecisionMs);
+                landings += r.successfulLandings;
+                attempts += r.attemptedLandings;
+                stomps += r.enemyStomps;
+                plannedStomps += r.plannedStomps;
+                incidentalStomps += r.incidentalStomps;
+                if (r.meanLandingXError > 0f) { landErrSum += r.meanLandingXError; landErrCount++; }
+                powerups += r.powerupsCollected;
+                if (r.terminationReason == RunTerminationReason.NoProgressWatchdog) watchdogCount++;
+                for (int m = 0; m < milestones.Length; m++)
+                    if (r.finalScore >= milestones[m]) hitCounts[m]++;
+                deathMap.TryGetValue(r.deathCause, out int dc);
+                deathMap[r.deathCause] = dc + 1;
+            }
+
+            if (scores.Count == 0)
+            {
+                sb.AppendLine($"### {agentName}: No runs");
+                return;
+            }
+
+            var st = ClimbStatistics.ComputeDescriptive(scores);
+            var dSt = ClimbStatistics.ComputeDescriptive(durations);
+            var msSt = ClimbStatistics.ComputeDescriptive(decisionMs);
+            float landRate = attempts > 0 ? landings * 100f / attempts : 0f;
+            float meanLandXErr = landErrCount > 0 ? (float)(landErrSum / landErrCount) : 0f;
+
+            sb.AppendLine($"### {agentName} (N={scores.Count})");
+            sb.AppendLine($"  Scores  : Median={st.median:F0} | Mean={st.mean:F0} | Std={st.stdDev:F0} | Min={st.min:F0} | P10={st.p10:F0} | P25={st.p25:F0} | P75={st.p75:F0} | P90={st.p90:F0} | Best={st.max:F0}");
+            sb.AppendLine($"  Survival: MeanDur={dSt.mean:F1}s | LandRate={landRate:F1}% ({landings}/{attempts}) | LandErrX={meanLandXErr:F3}m | Watchdog={watchdogCount}/{scores.Count} | Stomps={stomps} (plan={plannedStomps}, inc={incidentalStomps}) | Powerups={powerups} | MeanDecision={msSt.mean:F3}ms");
+            var mLine = new StringBuilder("  Milestones: ");
+            for (int m = 0; m < milestones.Length; m++)
+                mLine.Append($"{milestones[m] / 1000}k={hitCounts[m]}/{scores.Count} ({hitCounts[m] * 100f / scores.Count:F0}%)  ");
+            sb.AppendLine(mLine.ToString());
+            var cLine = new StringBuilder("  Deaths  : ");
+            foreach (var kv in deathMap)
+                cLine.Append($"{kv.Key}={kv.Value}  ");
+            sb.AppendLine(cLine.ToString());
+            sb.AppendLine();
         }
 
         static float GetAgentMedian(PlaytestSessionData data, string agentName)

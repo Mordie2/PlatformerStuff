@@ -39,7 +39,7 @@ namespace TreeClimb
         public float CurrentHorizontalInput => horizontalInput;
         public float FlightRemaining => flightRemaining;
         public float ProtectionRemaining => protectionRemaining;
-        public float KnockbackRemaining => Mathf.Max(0f, knockbackUntil - Time.time);
+        public float KnockbackRemaining => Mathf.Max(0f, knockbackUntil - Time.fixedTime);
         public int BounceCount { get; private set; }
         public bool IsAlive { get; private set; }
         public bool HasBoost { get; private set; }
@@ -198,12 +198,12 @@ namespace TreeClimb
             {
                 pausedVelocity = Body.linearVelocity;
                 pausedAngularVelocity = Body.angularVelocity;
-                pausedAt = Time.time;
+                pausedAt = Time.fixedTime;
                 Body.simulated = false;
             }
             else
             {
-                float duration = Time.time - pausedAt;
+                float duration = Time.fixedTime - pausedAt;
                 knockbackUntil += duration;
                 enemyKnockbackCooldownUntil += duration;
                 Body.linearVelocity = pausedVelocity;
@@ -288,7 +288,7 @@ namespace TreeClimb
             if (ExternalInputSource != null)
                 horizontalInput = Mathf.Clamp(ExternalInputSource.SampleHorizontalInput(this, delta), -1f, 1f);
             float steering = IsFlying ? rocketSteeringMultiplier : 1f;
-            if (Time.time >= knockbackUntil)
+            if (Time.fixedTime >= knockbackUntil)
                 velocity.x = Mathf.MoveTowards(velocity.x, horizontalInput * moveSpeed * steering + windStrength,
                     (Mathf.Abs(horizontalInput) < 0.001f ? deceleration : acceleration) * Time.fixedDeltaTime);
             if (Mathf.Abs(Body.position.x) > horizontalLimit)
@@ -462,7 +462,7 @@ namespace TreeClimb
         {
             horizontal = Mathf.Max(0f, horizontal);
             vertical = Mathf.Max(0f, vertical);
-            if (!IsAlive || IsPaused || !Body.simulated || Time.time < enemyKnockbackCooldownUntil ||
+            if (!IsAlive || IsPaused || !Body.simulated || Time.fixedTime < enemyKnockbackCooldownUntil ||
                 (horizontal == 0f && vertical == 0f)) return false;
             float direction = Body.position.x < enemyX ? -1f : 1f;
             // An opposing incoming velocity must not cancel the outward hit. Keep
@@ -471,8 +471,8 @@ namespace TreeClimb
             if (horizontal > 0f) velocity.x = direction * Mathf.Max(horizontal, direction * velocity.x);
             if (vertical > 0f) velocity.y -= vertical;
             Body.linearVelocity = velocity;
-            if (horizontal > 0f) knockbackUntil = Time.time + Mathf.Max(0f, steeringSuppression);
-            enemyKnockbackCooldownUntil = Time.time + Mathf.Max(0f, cooldown);
+            if (horizontal > 0f) knockbackUntil = Time.fixedTime + Mathf.Max(0f, steeringSuppression);
+            enemyKnockbackCooldownUntil = Time.fixedTime + Mathf.Max(0f, cooldown);
             ClimbAudioEvents.RaisePlayerKnockback(Body.position);
             return true;
         }

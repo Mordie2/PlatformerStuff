@@ -15,25 +15,32 @@ MonoBehaviour:
   displayName: Intermediate
   presetKind: 1
   perceptionMode: 0
-  reactionDelay: 0.15
+  useLegacyPlanner: 0
+  enableMpcSteering: 1
+  beamWidth: 4
+  reactionDelay: 0.14
   reactionDelayVariance: 0.04
   perceptionDistance: 11
-  decisionInterval: 0.11
-  planningHorizon: 1
-  steeringAccuracy: 0.85
-  steeringNoise: 0.12
-  predictionError: 0.16
-  wrapAwareness: 0.5
-  movingPredictionAccuracy: 0.62
+  decisionInterval: 0.1
+  planningHorizon: 2
+  steeringAccuracy: 0.86
+  steeringNoise: 0.11
+  predictionError: 0.14
+  wrapAwareness: 0.55
+  movingPredictionAccuracy: 0.65
+  exitVelocityWeight: 0.25
   targetCommitment: 0.65
   targetSwitchThreshold: 0.35
   minCommitmentSeconds: 0.12
+  revisitPenaltyWeight: 0.9
+  stagnationEscapeSeconds: 4.5
   verticalProgressionWeight: 1
   widthSafetyWeight: 1.15
-  recoveryWeight: 0.8
-  hazardAvoidanceWeight: 0.85
+  recoveryWeight: 0.85
+  hazardAvoidanceWeight: 0.95
+  projectileSafetyMargin: 0.32
   enemyStompPreference: 0.3
-  powerupPreference: 0.75
+  powerupPreference: 0.8
   riskTolerance: 0.4
   breakableCaution: 0.45
   recoveryAggressiveness: 0.85

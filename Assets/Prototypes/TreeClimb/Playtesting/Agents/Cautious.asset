@@ -15,25 +15,32 @@ MonoBehaviour:
   displayName: Cautious
   presetKind: 5
   perceptionMode: 0
-  reactionDelay: 0.07
-  reactionDelayVariance: 0.02
+  useLegacyPlanner: 0
+  enableMpcSteering: 1
+  beamWidth: 5
+  reactionDelay: 0.06
+  reactionDelayVariance: 0.015
   perceptionDistance: 13.5
-  decisionInterval: 0.05
-  planningHorizon: 2
-  steeringAccuracy: 0.94
-  steeringNoise: 0.04
-  predictionError: 0.06
-  wrapAwareness: 0.88
-  movingPredictionAccuracy: 0.84
+  decisionInterval: 0.04
+  planningHorizon: 3
+  steeringAccuracy: 0.95
+  steeringNoise: 0.035
+  predictionError: 0.05
+  wrapAwareness: 0.9
+  movingPredictionAccuracy: 0.86
+  exitVelocityWeight: 0.5
   targetCommitment: 0.72
   targetSwitchThreshold: 0.4
-  minCommitmentSeconds: 0.14
+  minCommitmentSeconds: 0.13
+  revisitPenaltyWeight: 1.25
+  stagnationEscapeSeconds: 3.5
   verticalProgressionWeight: 0.75
   widthSafetyWeight: 1.65
-  recoveryWeight: 0.8
-  hazardAvoidanceWeight: 2
+  recoveryWeight: 0.85
+  hazardAvoidanceWeight: 2.15
+  projectileSafetyMargin: 0.75
   enemyStompPreference: 0.05
-  powerupPreference: 0.95
+  powerupPreference: 1
   riskTolerance: 0.15
   breakableCaution: 0.95
-  recoveryAggressiveness: 0.95
+  recoveryAggressiveness: 1

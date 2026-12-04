@@ -67,6 +67,42 @@ namespace TreeClimb.Editor
             maxDuration = EditorGUILayout.FloatField("Max Duration (0=∞)", maxDuration);
             maxScore = EditorGUILayout.IntField("Max Score (0=∞)", maxScore);
             EditorGUILayout.EndHorizontal();
+
+            // Previous-run ghost comparison controls
+            EditorGUILayout.BeginHorizontal();
+            bool ghostOn = EditorGUILayout.ToggleLeft("Show Previous Ghost", ClimbGhostSettings.Enabled, GUILayout.Width(145));
+            if (ghostOn != ClimbGhostSettings.Enabled)
+            {
+                ClimbGhostSettings.Enabled = ghostOn;
+                ClimbGhostController.Instance?.RefreshPlaybackSource();
+            }
+            var ghostSrc = (ClimbGhostSourceKind)EditorGUILayout.EnumPopup(ClimbGhostSettings.SourceKind, GUILayout.Width(135));
+            if (ghostSrc != ClimbGhostSettings.SourceKind)
+            {
+                ClimbGhostSettings.SourceKind = ghostSrc;
+                ClimbGhostController.Instance?.RefreshPlaybackSource();
+            }
+            ClimbGhostSettings.Opacity = EditorGUILayout.Slider(ClimbGhostSettings.Opacity, 0.15f, 0.85f);
+            if (GUILayout.Button("Load...", GUILayout.Width(60)))
+            {
+                string path = EditorUtility.OpenFilePanel("Load Ghost or ClimbRunRecording", "PlaytestResults", "json");
+                if (!string.IsNullOrEmpty(path) && ClimbGhostStorage.LoadSavedRecordingFromPath(path, out _))
+                {
+                    ClimbGhostSettings.SourceKind = ClimbGhostSourceKind.SavedRecording;
+                    ClimbGhostSettings.Enabled = true;
+                    ClimbGhostController.Instance?.RefreshPlaybackSource();
+                }
+            }
+            var previewGhost = ClimbGhostStorage.GetGhostForSource(ClimbGhostSettings.SourceKind);
+            using (new EditorGUI.DisabledScope(previewGhost == null || !previewGhost.IsValid || previewGhost.seed == 0))
+            {
+                if (GUILayout.Button("Ghost Seed", GUILayout.Width(82)))
+                {
+                    fixedSeed = previewGhost.seed;
+                    randomizeSeedEachRun = false;
+                }
+            }
+            EditorGUILayout.EndHorizontal();
             EditorGUILayout.EndVertical();
 
             // Transport & Speed controls

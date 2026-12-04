@@ -47,6 +47,7 @@ namespace TreeClimb
         GameManager gameManager;
         PlayerController player;
         PlatformGenerator generator;
+        CameraController cameraController;
         ClimbPlaytestAgent agent;
         AgentClimbInputSource agentInput;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -92,7 +93,17 @@ namespace TreeClimb
         int initialBatchCount;
         bool batchPaused;
         bool stopAfterCurrentRun;
+        bool hasPendingStop;
+        RunTerminationReason pendingStopReason;
+        public Vector2 LastCompletedEndPosition { get; private set; }
+        public int LastCompletedEndScore { get; private set; }
 
+        public int MaxRetainedRecordings { get; set; } = 8;
+        public bool CompactAnalyticsMode
+        {
+            get => analytics.CompactAnalyticsMode;
+            set => analytics.CompactAnalyticsMode = value;
+        }
         public SimulationRunMode Mode => mode;
         public bool IsBusy => mode != SimulationRunMode.Idle;
         public bool IsBatchPaused => batchPaused;
@@ -127,6 +138,7 @@ namespace TreeClimb
             gameManager = gm;
             player = gm.player;
             generator = gm.platformGenerator;
+            cameraController = gm.viewCamera != null ? gm.viewCamera.GetComponent<CameraController>() : null;
 
             agent = GetComponent<ClimbPlaytestAgent>();
             if (agent == null) agent = gameObject.AddComponent<ClimbPlaytestAgent>();
@@ -196,6 +208,8 @@ namespace TreeClimb
                 gameManager.SetDesignerDifficulty(false, 0);
 #endif
             }
+            if (cameraController != null) cameraController.FixedFollowManagedExternally = false;
+            ClimbGhostController.SuppressBatchGhostRecording = false;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (spectatorOverlay != null) spectatorOverlay.visible = false;
             if (debugVisualizer != null) debugVisualizer.SetEnabled(false);
@@ -270,6 +284,7 @@ namespace TreeClimb
             BeginNewSession(sessionName, first.agentProfile, first.gameplayProfile, first.scenario, first.proceduralSeed, first.agentSeed, first.requestedSpeed > 0f ? first.requestedSpeed : 4f);
             mode = SimulationRunMode.BatchExperiment;
             noProgressTimeoutSeconds = 12f;
+            ClimbGhostController.SuppressBatchGhostRecording = true;
             Application.runInBackground = true;
 
             if (suppressVisuals)
@@ -290,7 +305,7 @@ namespace TreeClimb
                 FinishBatch();
         }
 
-        public bool StartInputReplayRun(GameManager gm, ClimbRunRecording recording, GameplayProfile overrideProfile = null, float speed = 1f)
+        public bool StartInputReplayRun(GameManager gm, ClimbRunRecording recording, GameplayProfile overrideProfile = null, float speed = 1f, int maxTicks = 0)
         {
             if (recording == null || recording.inputTimeline == null || recording.inputTimeline.Length == 0) return false;
             StopSession();
@@ -312,6 +327,7 @@ namespace TreeClimb
                 proceduralSeed = replaySeed,
                 agentSeed = meta.agentSeed,
                 requestedSpeed = speed,
+                maxPhysicsTicks = maxTicks,
                 recordingDetail = RecordingDetailMode.SummaryOnly
             };
             StartTaskInternal(currentTask, true);
@@ -406,6 +422,7 @@ namespace TreeClimb
                     Physics2D.SyncTransforms();
                 }
 
+                if (cameraController != null) cameraController.FixedFollowManagedExternally = true;
                 SetSimulationSpeed(task.requestedSpeed > 0f ? task.requestedSpeed : 1f);
                 analytics.AttachAndStartRun(
                     gameManager,
@@ -418,6 +435,7 @@ namespace TreeClimb
                 recorder.BeginRecording(task.recordingDetail);
 
                 hasActiveRun = true;
+                hasPendingStop = false;
                 activeStepCommand = StepDebugCommand.None;
                 noProgressTimer = 0f;
                 lastProgressScore = 0;
@@ -533,8 +551,16 @@ namespace TreeClimb
 
         void FixedUpdate()
         {
-            if (!hasActiveRun || gameManager == null || batchPaused) return;
+            if (!hasActiveRun || gameManager == null || batchPaused || hasPendingStop) return;
+            if (gameManager.State == PlatformerRunState.GameOver)
+            {
+                TriggerPendingStop(RunTerminationReason.Death);
+                return;
+            }
             if (gameManager.State != PlatformerRunState.Playing || gameManager.IsPaused) return;
+
+            if (cameraController != null)
+                cameraController.StepFixedFollow(Time.fixedDeltaTime);
 
             bool mixed = agentInput != null && agentInput.HasMixedControl;
             bool dynamic = agent != null && agent.IsDynamicallyConfigured;
@@ -575,6 +601,38 @@ namespace TreeClimb
             }
 #endif
 
+            // Deterministic per-tick stop checks so accelerated batch runs never overrun score/duration/watchdog caps between frames.
+            if (mode == SimulationRunMode.BatchExperiment && batchWallClockLimitSeconds > 0.0 &&
+                (Time.realtimeSinceStartupAsDouble - batchWallClockStart) >= batchWallClockLimitSeconds)
+            {
+                LastCompletedEndPosition = player != null && player.Body != null ? player.Body.position : Vector2.zero;
+                LastCompletedEndScore = gameManager.Score;
+                CompleteAndAdvance(RunTerminationReason.Cancelled, true);
+                queuedTasks.Clear();
+                FinishBatch();
+                return;
+            }
+            if (currentTask.maxScore > 0 && gameManager.Score >= currentTask.maxScore)
+            {
+                TriggerPendingStop(RunTerminationReason.MaxScoreReached);
+                return;
+            }
+            if (currentTask.maxSimDuration > 0f && analytics.CurrentRunSimTime >= currentTask.maxSimDuration)
+            {
+                TriggerPendingStop(RunTerminationReason.MaxDurationReached);
+                return;
+            }
+            if (currentTask.maxPhysicsTicks > 0 && analytics.CurrentRunPhysicsTicks >= currentTask.maxPhysicsTicks)
+            {
+                TriggerPendingStop(RunTerminationReason.MaxTicksReached);
+                return;
+            }
+            if (noProgressTimeoutSeconds > 0f && mode == SimulationRunMode.BatchExperiment && noProgressTimer >= noProgressTimeoutSeconds)
+            {
+                TriggerPendingStop(RunTerminationReason.NoProgressWatchdog);
+                return;
+            }
+
             if (activeStepCommand == StepDebugCommand.PhysicsTicks || activeStepCommand == StepDebugCommand.Decisions)
             {
                 stepRemainingCount--;
@@ -597,6 +655,16 @@ namespace TreeClimb
             }
         }
 
+        void TriggerPendingStop(RunTerminationReason reason)
+        {
+            hasPendingStop = true;
+            pendingStopReason = reason;
+            LastCompletedEndPosition = player != null && player.Body != null ? player.Body.position : Vector2.zero;
+            LastCompletedEndScore = gameManager != null ? gameManager.Score : 0;
+            if (player != null) player.SetPaused(true);
+            if (generator != null) generator.SetRunning(false);
+        }
+
         void Update()
         {
             if (!hasActiveRun || gameManager == null) return;
@@ -614,44 +682,22 @@ namespace TreeClimb
 
             if (batchPaused) return;
 
+            if (hasPendingStop)
+            {
+                hasPendingStop = false;
+                if (pendingStopReason == RunTerminationReason.Death && activeStepCommand == StepDebugCommand.UntilDeath)
+                    activeStepCommand = StepDebugCommand.None;
+                CompleteAndAdvance(pendingStopReason, false);
+                return;
+            }
+
             if (gameManager.IsGameOver)
             {
                 if (activeStepCommand == StepDebugCommand.UntilDeath)
                     activeStepCommand = StepDebugCommand.None;
+                LastCompletedEndPosition = player != null && player.Body != null ? player.Body.position : Vector2.zero;
+                LastCompletedEndScore = gameManager.Score;
                 CompleteAndAdvance(RunTerminationReason.Death, false);
-                return;
-            }
-
-            // Watchdogs & limits
-            if (mode == SimulationRunMode.BatchExperiment && batchWallClockLimitSeconds > 0.0 &&
-                (Time.realtimeSinceStartupAsDouble - batchWallClockStart) >= batchWallClockLimitSeconds)
-            {
-                CompleteAndAdvance(RunTerminationReason.Cancelled, true);
-                queuedTasks.Clear();
-                FinishBatch();
-                return;
-            }
-
-            if (currentTask.maxScore > 0 && gameManager.Score >= currentTask.maxScore)
-            {
-                CompleteAndAdvance(RunTerminationReason.MaxScoreReached, false);
-                return;
-            }
-            if (currentTask.maxSimDuration > 0f && analytics.CurrentRunSimTime >= currentTask.maxSimDuration)
-            {
-                CompleteAndAdvance(RunTerminationReason.MaxDurationReached, false);
-                return;
-            }
-            if (currentTask.maxPhysicsTicks > 0 && analytics.CurrentRunPhysicsTicks >= currentTask.maxPhysicsTicks)
-            {
-                CompleteAndAdvance(RunTerminationReason.MaxTicksReached, false);
-                return;
-            }
-
-            if (noProgressTimeoutSeconds > 0f && mode == SimulationRunMode.BatchExperiment && noProgressTimer >= noProgressTimeoutSeconds)
-            {
-                CompleteAndAdvance(RunTerminationReason.NoProgressWatchdog, false);
-                return;
             }
         }
 
@@ -694,12 +740,15 @@ namespace TreeClimb
         ClimbRunSummary FinishCurrentRun(RunTerminationReason reason, bool incomplete)
         {
             hasActiveRun = false;
-            bool saveRec = currentTask.recordingDetail >= RecordingDetailMode.FailureRecording;
+            hasPendingStop = false;
+            if (mode == SimulationRunMode.LiveSpectator && !incomplete)
+                ClimbGhostController.Instance?.NotifyExternalRunFinished(reason.ToString());
+            bool saveRec = currentTask.recordingDetail >= RecordingDetailMode.FailureRecording && MaxRetainedRecordings > 0;
             var summary = analytics.FinalizeRun(reason, incomplete, saveRec);
             if (saveRec)
             {
                 var rec = recorder.FinalizeRecording(sessionData.metadata, summary, analytics.FailureClassifier, agent);
-                if (retainedRecordings.Count >= 24) retainedRecordings.RemoveAt(0);
+                while (retainedRecordings.Count >= MaxRetainedRecordings) retainedRecordings.RemoveAt(0);
                 retainedRecordings.Add(rec);
             }
             RunCompleted?.Invoke(summary);

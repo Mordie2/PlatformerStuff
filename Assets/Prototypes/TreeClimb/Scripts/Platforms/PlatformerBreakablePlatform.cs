@@ -32,10 +32,10 @@ namespace TreeClimb
             if (visual != null && brokenSprite != null) visual.sprite = brokenSprite;
             if (remaining <= 0f) Break();
         }
-        void Update()
+        void FixedUpdate()
         {
             if (!IsBreaking || (generator != null && !generator.IsRunning)) return;
-            remaining -= Time.deltaTime;
+            remaining -= Time.fixedDeltaTime;
             if (remaining <= 0f) Break();
         }
         void Break()

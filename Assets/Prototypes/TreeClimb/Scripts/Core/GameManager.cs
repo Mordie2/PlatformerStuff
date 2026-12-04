@@ -130,6 +130,7 @@ namespace TreeClimb
             ClimbQualitySettings.EnsureInitialized();
             ClimbQualitySettings.ApplyActivePipelineSettings();
             Scores = new ClimbScores();
+            ClimbGhostController.EnsureOn(this);
             if (interfaceView != null) interfaceView.Bind(this);
             startingPosition = player.transform.position;
             cameraController = viewCamera.GetComponent<CameraController>();
@@ -144,15 +145,16 @@ namespace TreeClimb
             if (Application.isMobilePlatform) player.SetControlMode(PlatformerControlMode.DeviceTilt);
             RefreshUI();
         }
-        // Runs before enemies and shooters so every affected enemy thaws on the same step.
+        // Runs before enemies and shooters so every affected enemy thaws on the same step,
+        // and drives score/generation/fall-check deterministically across 1x..8x timeScale.
         void FixedUpdate()
         {
             if (State != PlatformerRunState.Playing || IsPaused) return;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            // Capture the last upward physics step even when several steps run between rendered frames.
-            if (player.DebugFlying) UpdateHeightScore();
-#endif
+            UpdateHeightScore();
             platformGenerator.TickFreeze();
+            platformGenerator.StepGenerationAndCleanup();
+            if (player.HighestY - player.Body.position.y > deathFallDistance)
+                GameOver(ClimbDeathOrigin.Fall, player.Body.position);
         }
         void Update()
         {
@@ -175,9 +177,6 @@ namespace TreeClimb
             UpdateHeightScore();
             if (interfaceView != null) interfaceView.SetScore(Score);
             else heightLabel.text = "Score: " + Score;
-            // Preserve the original maximum-fall death condition, independent of camera position.
-            if (player.HighestY - player.Body.position.y <= deathFallDistance) return;
-            GameOver(ClimbDeathOrigin.Fall, player.Body.position);
         }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         public void ActivateDebugSkip()

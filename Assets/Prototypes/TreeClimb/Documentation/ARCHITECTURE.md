@@ -13,25 +13,28 @@
 | **Visual & Audio Boundaries** | `Scripts/Presentation/ClimbFeedback.cs`, `Scripts/Core/ClimbAudioEvents.cs` | Pooled floating score text (`scoreTextCache`), quality-scaled particle bursts (`Flecks`, prefabs under `Feedback/`), branch bend deformation, and 14 static zero-alloc gameplay events ready for FMOD/AudioSource listeners. |
 | **Quality & Diagnostics** | `Scripts/Core/ClimbQualitySettings.cs`, `Scripts/Diagnostics/PerformanceMonitor.cs`, `ClimbProfilerMarkers.cs`, `FPSCounter.cs`, `Scripts/Patterns/PatternDebugOverlay.cs` | `Low`/`Medium`/`High` quality profiles (particle multiplier, branch bend toggle, shader quality tier, mobile URP `renderScale`), 18 `ProfilerMarker` scopes, 180-frame circular frame-time stats (Avg, Median, P95, P99, 1% Low), and on-device debug overlay. |
 | **Progression & UI** | `Scripts/Progression/ClimbScores.cs`, `PlatformerCollectibleRewards.cs`, `PlatformerRunResult.cs`, `Scripts/UI/TreeClimbUI.cs`, `PlatformerSafeArea.cs`, `PlatformerTouchButton.cs` | Safe-area HUD, run results, persistent high scores, XP/collectible persistence (gated off during Practice runs). |
-| **Playtesting & Balance Lab** | `Scripts/Playtesting/ClimbInputSources.cs`, `ClimbPlaytestAgent.cs`, `ClimbAgentPerception.cs`, `ClimbTrajectoryPredictor.cs`, `ClimbHazardEvaluator.cs`, `ClimbTargetEvaluator.cs`, `ClimbMovementController.cs`, `ClimbGameplayAnalytics.cs`, `ClimbSimulationRunner.cs`, `Editor/BalanceLab/*` | Physical agent control via `PlayerController.ExternalInputSource`, trajectory/hazard prediction, failure classification, replay, analytics export, and Balance Lab tooling (`PLAYTESTING.md`). Zero overhead when `ExternalInputSource == null`. |
+| **Playtesting & Balance Lab** | `Scripts/Playtesting/ClimbInputSources.cs`, `ClimbGhostModels.cs`, `ClimbGhostController.cs`, `ClimbPlaytestAgent.cs`, `ClimbAgentPerception.cs`, `ClimbTrajectoryPredictor.cs`, `ClimbHazardEvaluator.cs`, `ClimbTargetEvaluator.cs`, `ClimbMovementController.cs`, `ClimbAgentCalibrator.cs`, `ClimbGameplayAnalytics.cs`, `ClimbSimulationRunner.cs`, `Editor/BalanceLab/*` | Physical agent control via `PlayerController.ExternalInputSource`, multi-interception prediction, swept hazard checks, zero-GC beam search + MPC steering, cosmetic previous-run ghost, disjoint multi-seed calibration, failure/replay tooling, and Balance Lab (`PLAYTESTING.md`). Zero agent overhead when `ExternalInputSource == null`. |
 
 ## 2. Core Frame & Generation Flow
 
 ```text
 GameManager (Start / RestartRun / QuitRun)
   ├─► ClimbQualitySettings.ApplyActivePipelineSettings()
-  ├─► PlatformGenerator.RestartGeneration()
+  ├─► ClimbGhostController.EnsureOn(this)
+  ├─► PlatformGenerator.ResetRun()
   │     ├─ Clears active branches/enemies/pickups & EnemyProjectilePool
   │     └─ Fills lookahead via EncounterDirector -> PatternPlanner (PlannerContext reused)
-  ├─► FixedUpdate:
-  │     ├─ PlayerController (input, wrap, velocity, enemy bounce/stomp -> ClimbAudioEvents)
-  │     ├─ PlatformEnemy / PlatformEnemyShooter -> EnemyProjectilePool.Acquire(...)
-  │     └─ EnemyProjectile (checks owner.Generation == ownerGeneration before damage)
+  ├─► FixedUpdate (Deterministic across 1x..8x simulation speeds):
+  │     ├─ GameManager (-100): UpdateHeightScore, TickFreeze, StepGenerationAndCleanup, fall-death check
+  │     ├─ PlayerController (0): input, wrap, velocity, enemy bounce/stomp -> ClimbAudioEvents
+  │     ├─ PlatformEnemy / PlatformEnemyShooter / PlatformerBreakablePlatform
+  │     ├─ CameraController.StepFixedFollow (when FixedFollowManagedExternally) & ClimbGhostController (25 Hz capture / playback)
+  │     └─ ClimbSimulationRunner (+50): replay divergence, analytics, TriggerPendingStop
   ├─► Update:
-  │     ├─ PlatformGenerator (spawns above camera, retires below threshold via LiveBranchEntry)
-  │     └─ TreeClimbUI / PerformanceMonitor
+  │     ├─ Pause/Skip input handling & TreeClimbUI / PerformanceMonitor refresh
+  │     └─ ClimbSimulationRunner pending-stop handoff (Clean Update-phase run transition)
   └─► LateUpdate:
-        ├─ CameraController (updates ortho size only when viewport aspect/scale changes)
+        ├─ CameraController (human 1x SmoothDamp follow when !FixedFollowManagedExternally)
         ├─ ClimbEnvironment (altitude bands & pooled strip materials)
         └─ ClimbFeedback (flecks/score popups; skips loop when idle)
 ```

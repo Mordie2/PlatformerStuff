@@ -34,6 +34,11 @@ namespace TreeClimb
         bool showingScores, showSkip;
         int displayedScore = -1;
         PlatformerRunState previousState;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        Text ghostToggleLabel;
+        Text ghostSourceLabel;
+        Button ghostSeedButton;
+#endif
 
         internal void Bind(GameManager manager)
         {
@@ -52,6 +57,9 @@ namespace TreeClimb
                 monitor.performanceLabel.transform.SetParent(hud.transform, false);
                 monitor.performanceToggle.isOn = false;
             }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            CreateGhostDebugControls();
+#endif
         }
 
         internal void SetScore(int value)
@@ -220,6 +228,106 @@ namespace TreeClimb
             }
             monitorLabel.text = "Performance monitor   " + (monitor.performanceToggle.isOn ? "On" : "Off");
             skipLabel.text = "Show +10k Skip Button   " + (showSkip ? "On" : "Off");
+            RefreshGhostControls();
+        }
+
+        void CreateGhostDebugControls()
+        {
+            Button template = null;
+            Button backButton = null;
+            foreach (var binding in controls)
+            {
+                if (binding.button == null) continue;
+                if (binding.action == Action.ShowSkip) template = binding.button;
+                else if (binding.action == Action.Debug && binding.button.transform.parent == debug.transform ||
+                         (template != null && binding.action == Action.Debug && binding.button.transform.parent == template.transform.parent))
+                    backButton = binding.button;
+            }
+            if (template == null) return;
+
+            var card = template.transform.parent as RectTransform;
+            if (card != null)
+            {
+                card.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, card.rect.height + 50f);
+                foreach (var binding in controls)
+                {
+                    if (binding.button != null && binding.action == Action.Debug && binding.button.transform.parent == card)
+                    {
+                        var r = (RectTransform)binding.button.transform;
+                        r.anchoredPosition += new Vector2(0f, -50f);
+                    }
+                }
+            }
+            if (status != null)
+                status.rectTransform.anchoredPosition += new Vector2(0f, -50f);
+
+            var toggleBtn = Instantiate(template, template.transform.parent);
+            toggleBtn.name = "GhostToggle";
+            var tr = (RectTransform)toggleBtn.transform;
+            tr.anchoredPosition = new Vector2(-60f, -668f);
+            tr.sizeDelta = new Vector2(156f, 44f);
+            toggleBtn.onClick = new Button.ButtonClickedEvent();
+            toggleBtn.onClick.AddListener(() =>
+            {
+                ClimbGhostSettings.Enabled = !ClimbGhostSettings.Enabled;
+                ClimbGhostController.Instance?.RefreshPlaybackSource();
+                RefreshDebug();
+            });
+            ghostToggleLabel = toggleBtn.GetComponentInChildren<Text>(true);
+
+            var srcBtn = Instantiate(template, template.transform.parent);
+            srcBtn.name = "GhostSource";
+            var sr = (RectTransform)srcBtn.transform;
+            sr.anchoredPosition = new Vector2(61f, -668f);
+            sr.sizeDelta = new Vector2(78f, 44f);
+            srcBtn.onClick = new Button.ButtonClickedEvent();
+            srcBtn.onClick.AddListener(() =>
+            {
+                ClimbGhostSettings.CycleSourceKind();
+                ClimbGhostController.Instance?.RefreshPlaybackSource();
+                RefreshDebug();
+            });
+            ghostSourceLabel = srcBtn.GetComponentInChildren<Text>(true);
+
+            ghostSeedButton = Instantiate(template, template.transform.parent);
+            ghostSeedButton.name = "GhostSeedRetry";
+            var xr = (RectTransform)ghostSeedButton.transform;
+            xr.anchoredPosition = new Vector2(129f, -668f);
+            xr.sizeDelta = new Vector2(52f, 44f);
+            ghostSeedButton.onClick = new Button.ButtonClickedEvent();
+            ghostSeedButton.onClick.AddListener(() =>
+            {
+                if (ClimbGhostController.Instance == null || !ClimbGhostController.Instance.RestartWithGhostSeed())
+                {
+                    if (status != null) status.text = "No previous ghost seed available";
+                }
+            });
+            var seedTxt = ghostSeedButton.GetComponentInChildren<Text>(true);
+            if (seedTxt != null) seedTxt.text = "Seed";
+
+            RefreshGhostControls();
+        }
+
+        void RefreshGhostControls()
+        {
+            if (ghostToggleLabel != null)
+                ghostToggleLabel.text = "Ghost: " + (ClimbGhostSettings.Enabled ? "On" : "Off");
+            if (ghostSourceLabel != null)
+            {
+                switch (ClimbGhostSettings.SourceKind)
+                {
+                    case ClimbGhostSourceKind.LastHuman: ghostSourceLabel.text = "Human"; break;
+                    case ClimbGhostSourceKind.LastAutomated: ghostSourceLabel.text = "Agent"; break;
+                    case ClimbGhostSourceKind.BestRecorded: ghostSourceLabel.text = "Best"; break;
+                    case ClimbGhostSourceKind.SavedRecording: ghostSourceLabel.text = "Saved"; break;
+                    default: ghostSourceLabel.text = "Recent"; break;
+                }
+            }
+            if (ghostSeedButton != null)
+            {
+                var g = ClimbGhostStorage.GetGhostForSource(ClimbGhostSettings.SourceKind);
+                ghostSeedButton.interactable = g != null && g.IsValid && g.seed != 0;
+            }
         }
 #endif
     }

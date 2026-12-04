@@ -15,25 +15,32 @@ MonoBehaviour:
   displayName: Speedrunner
   presetKind: 6
   perceptionMode: 0
+  useLegacyPlanner: 0
+  enableMpcSteering: 1
+  beamWidth: 7
   reactionDelay: 0.02
   reactionDelayVariance: 0.005
   perceptionDistance: 15
   decisionInterval: 0.02
-  planningHorizon: 2
+  planningHorizon: 4
   steeringAccuracy: 0.99
-  steeringNoise: 0.008
-  predictionError: 0.015
+  steeringNoise: 0.005
+  predictionError: 0.01
   wrapAwareness: 1
   movingPredictionAccuracy: 0.96
+  exitVelocityWeight: 0.75
   targetCommitment: 0.75
   targetSwitchThreshold: 0.45
   minCommitmentSeconds: 0.12
+  revisitPenaltyWeight: 1.5
+  stagnationEscapeSeconds: 3
   verticalProgressionWeight: 2.15
   widthSafetyWeight: 0.45
-  recoveryWeight: 0.85
-  hazardAvoidanceWeight: 0.85
+  recoveryWeight: 0.95
+  hazardAvoidanceWeight: 0.95
+  projectileSafetyMargin: 0.55
   enemyStompPreference: 0.65
   powerupPreference: 1.45
-  riskTolerance: 0.8
+  riskTolerance: 0.78
   breakableCaution: 0.1
-  recoveryAggressiveness: 1.05
+  recoveryAggressiveness: 1.2

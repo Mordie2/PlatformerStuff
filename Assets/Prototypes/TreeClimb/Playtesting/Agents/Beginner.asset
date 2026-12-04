@@ -15,23 +15,30 @@ MonoBehaviour:
   displayName: Beginner
   presetKind: 0
   perceptionMode: 0
-  reactionDelay: 0.26
+  useLegacyPlanner: 0
+  enableMpcSteering: 0
+  beamWidth: 2
+  reactionDelay: 0.25
   reactionDelayVariance: 0.08
   perceptionDistance: 8.5
   decisionInterval: 0.2
   planningHorizon: 1
   steeringAccuracy: 0.7
   steeringNoise: 0.24
-  predictionError: 0.32
+  predictionError: 0.3
   wrapAwareness: 0.12
   movingPredictionAccuracy: 0.3
+  exitVelocityWeight: 0
   targetCommitment: 0.5
   targetSwitchThreshold: 0.25
   minCommitmentSeconds: 0.08
+  revisitPenaltyWeight: 0.4
+  stagnationEscapeSeconds: 6
   verticalProgressionWeight: 0.85
   widthSafetyWeight: 1.65
   recoveryWeight: 0.9
   hazardAvoidanceWeight: 0.55
+  projectileSafetyMargin: 0.2
   enemyStompPreference: 0.1
   powerupPreference: 0.45
   riskTolerance: 0.25

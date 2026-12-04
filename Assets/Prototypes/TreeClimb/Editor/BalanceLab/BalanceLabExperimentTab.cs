@@ -34,6 +34,10 @@ namespace TreeClimb.Editor
         float sweepMax = 2.0f;
         int sweepSteps = 4;
         int scenarioIndex;
+        CalibrationParameterSet lastCalibBestParams;
+        ClimbAgentProfile lastCalibBaseProfile;
+        bool hasCalibResult;
+        string lastCalibSummaryText = string.Empty;
 
         static readonly string[] SweepParams =
         {
@@ -77,15 +81,18 @@ namespace TreeClimb.Editor
             // Agent multi-select
             EditorGUILayout.BeginVertical(EditorStyles.helpBox);
             EditorGUILayout.LabelField("Select Agents:", EditorStyles.boldLabel);
-            EditorGUILayout.BeginHorizontal();
-            for (int i = 0; i < agents.Count && i < 6; i++)
+            for (int row = 0; row < agents.Count; row += 5)
             {
-                bool on = selectedAgentIndices.Contains(i);
-                bool next = GUILayout.Toggle(on, agents[i].displayName, "Button");
-                if (next && !on) selectedAgentIndices.Add(i);
-                else if (!next && on) selectedAgentIndices.Remove(i);
+                EditorGUILayout.BeginHorizontal();
+                for (int i = row; i < agents.Count && i < row + 5; i++)
+                {
+                    bool on = selectedAgentIndices.Contains(i);
+                    bool next = GUILayout.Toggle(on, agents[i].displayName, "Button");
+                    if (next && !on) selectedAgentIndices.Add(i);
+                    else if (!next && on) selectedAgentIndices.Remove(i);
+                }
+                EditorGUILayout.EndHorizontal();
             }
-            EditorGUILayout.EndHorizontal();
             EditorGUILayout.EndVertical();
 
             // Mode-specific configuration
@@ -123,8 +130,25 @@ namespace TreeClimb.Editor
             }
             else if (expMode == ExperimentMode.AgentCalibration)
             {
-                plannedRuns = 4 * Mathf.Min(5, seedCount);
-                EditorGUILayout.LabelField("Runs bounded coordinate search on temporary cloned profile (never overwrites assets).", EditorStyles.miniLabel);
+                int calSeeds = Mathf.Clamp(seedCount, 3, 12);
+                int candCount = 5;
+                plannedRuns = candCount * calSeeds;
+                EditorGUILayout.LabelField("Multi-seed composite search across disjoint seeds (never overwrites built-in presets).", EditorStyles.miniLabel);
+                if (hasCalibResult && lastCalibBaseProfile != null)
+                {
+                    EditorGUILayout.HelpBox(lastCalibSummaryText, MessageType.Info);
+                    if (GUILayout.Button("Save Calibrated Profile As New Asset..."))
+                    {
+                        ClimbAgentProfileAssets.EnsureDefaultAssets(false);
+                        string path = AssetDatabase.GenerateUniqueAssetPath($"{ClimbAgentProfileAssets.AgentFolder}/Calibrated_{lastCalibBaseProfile.presetKind}.asset");
+                        var asset = UnityEngine.Object.Instantiate(lastCalibBaseProfile);
+                        asset.displayName = $"{lastCalibBaseProfile.displayName} (Calibrated)";
+                        lastCalibBestParams.ApplyToProfile(asset);
+                        AssetDatabase.CreateAsset(asset, path);
+                        AssetDatabase.SaveAssets();
+                        EditorGUIUtility.PingObject(asset);
+                    }
+                }
             }
             else if (gps.Count > 0)
             {
@@ -144,6 +168,17 @@ namespace TreeClimb.Editor
                     if (tasks.Count > 0)
                     {
                         runStartReal = EditorApplication.timeSinceStartup;
+                        if (expMode == ExperimentMode.AgentCalibration)
+                        {
+                            runner.CompactAnalyticsMode = true;
+                            runner.MaxRetainedRecordings = 0;
+                            runner.BatchCompleted += OnCalibrationBatchCompleted;
+                        }
+                        else
+                        {
+                            runner.CompactAnalyticsMode = false;
+                            runner.MaxRetainedRecordings = 8;
+                        }
                         runner.StartBatchExperiment(gm, $"Exp_{expMode}_{DateTime.UtcNow:HHmmss}", tasks, suppressVisuals, 0.0);
                     }
                 }
@@ -233,16 +268,18 @@ namespace TreeClimb.Editor
             }
             else if (expMode == ExperimentMode.AgentCalibration)
             {
-                var candidates = ClimbAgentCalibrator.BuildBoundedSearchGrid(chosenAgents[0], 4);
-                int nSeeds = Mathf.Min(5, seedCount);
+                var baseAgent = chosenAgents[0];
+                lastCalibBaseProfile = baseAgent;
+                hasCalibResult = false;
+                var baseParams = CalibrationParameterSet.FromProfile(baseAgent);
+                var rng = new System.Random(startSeed ^ 0x4242);
+                var candidates = ClimbAgentCalibrator.GenerateSearchCandidates(baseParams, 1.0f, 5, rng);
+                int nSeeds = Mathf.Clamp(seedCount, 3, 12);
                 for (int c = 0; c < candidates.Count; c++)
                 {
-                    var tempAgent = UnityEngine.Object.Instantiate(chosenAgents[0]);
-                    tempAgent.hideFlags = HideFlags.HideAndDontSave;
-                    tempAgent.displayName = $"{chosenAgents[0].displayName}_Calib{c}";
-                    ClimbAgentCalibrator.ApplyCandidateToProfile(tempAgent, candidates[c]);
+                    var tempAgent = ClimbAgentCalibrator.CreateClonedProfile(baseAgent, candidates[c], $"{baseAgent.displayName}_Calib{c}");
                     for (int s = 0; s < nSeeds; s++)
-                        tasks.Add(MakeTask(tempAgent.displayName, tempAgent, baseGp, nat, startSeed + s));
+                        tasks.Add(MakeTask($"Calib_{c}", tempAgent, baseGp, nat, startSeed + s));
                 }
             }
             return tasks;
@@ -288,5 +325,43 @@ namespace TreeClimb.Editor
                     break;
             }
         }
+
+        void OnCalibrationBatchCompleted(PlaytestSessionData session)
+        {
+            var runner = ClimbSimulationRunnerExists();
+            if (runner != null) runner.BatchCompleted -= OnCalibrationBatchCompleted;
+            if (session == null || session.runs.Count == 0 || lastCalibBaseProfile == null) return;
+
+            int nSeeds = Mathf.Clamp(seedCount, 3, 12);
+            var baseParams = CalibrationParameterSet.FromProfile(lastCalibBaseProfile);
+            var rng = new System.Random(startSeed ^ 0x4242);
+            var candidates = ClimbAgentCalibrator.GenerateSearchCandidates(baseParams, 1.0f, 5, rng);
+
+            int bestCand = 0;
+            float bestFit = float.NegativeInfinity;
+            CalibrationFitnessBreakdown bestBreak = default;
+            CalibrationFitnessBreakdown baseBreak = default;
+
+            for (int c = 0; c < candidates.Count; c++)
+            {
+                int offset = c * nSeeds;
+                if (offset + nSeeds > session.runs.Count) break;
+                var fb = ClimbAgentCalibrator.ComputeCompositeFitness(session.runs, offset, nSeeds);
+                if (c == 0) baseBreak = fb;
+                if (fb.compositeFitness > bestFit)
+                {
+                    bestFit = fb.compositeFitness;
+                    bestCand = c;
+                    bestBreak = fb;
+                }
+            }
+
+            lastCalibBestParams = candidates[bestCand];
+            hasCalibResult = true;
+            lastCalibSummaryText = $"Best candidate #{bestCand}: Fit {baseBreak.compositeFitness:F0} -> {bestBreak.compositeFitness:F0} | Med {baseBreak.medianScore:F0} -> {bestBreak.medianScore:F0} | Land {bestBreak.landingSuccessRate * 100f:F1}%";
+        }
+
+        static ClimbSimulationRunner ClimbSimulationRunnerExists() =>
+            UnityEngine.Object.FindFirstObjectByType<ClimbSimulationRunner>();
     }
 }

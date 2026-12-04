@@ -38,10 +38,11 @@
    - `Low` / `Medium` / `High` control `particleMultiplier` (`0.45` / `0.80` / `1.0`), `allowBranchBend` (`false` on Low), shader `_SceneryQuality` (`0` / `1` / `2`), and mobile URP `renderScale` (`0.75` / `0.85` / `1.0`). Default initializes to `Medium` on mobile (`Application.isMobilePlatform`) and `High` on desktop, persisted via `PlayerPrefs`.
    - `TreeScenery.shader` early-skips `_Near` samples behind the opaque trunk center, skips `_Far`/`_Middle` when layer opacity `<= 0.001`, and disables `_UVBend`, `Haze`, and `Motes` when `_SceneryQuality < 0.5`.
 
-5. **Playtesting Overhead & Batch Throughput (`PlaytestDemoReport.txt` / `Demo_ExpA_AgentCapability/runs.csv`)**:
-   - **Disabled state (`ExternalInputSource == null`)**: `0` agent ticks, `0` snapshot allocations, `0` event subscriptions; baseline regression (`TreeClimbOptimizationVerification.RunAfterVerification` post-integration) measured `Avg: 0.362 ms`, `Median: 0.273 ms` per Physics/Step tick and `0.0 KB` Mono growth across 5 restart cycles.
-   - **Active agent CPU cost (headless `6000.3.25f1`)**: Mean decision time per physics step ranged from **`0.013 ms`** (`Beginner`/`Intermediate`), **`0.017 ms`** (`Advanced`, 2-step lookahead), **`0.020 ms`** (`Expert`), to **`0.031 ms`** (`Oracle`, 28 m range + queue scan), allowing 30 s simulated runs (1,500 ticks) to execute in **`~0.14–0.18 s`** real CPU time at `4x` (~`180x` real-time batch step throughput).
-   - **Endurance**: `10` consecutive `Expert` batch runs completed with `+1988.0 KB` Mono heap delta (`0` errors, clean state/pool cleanup).
+5. **Playtesting, MPC & Endurance Overhead (`BeforeAfterBenchmarkReport.txt` / `ComprehensiveVerificationReport.txt`)**:
+   - **Disabled state (`ExternalInputSource == null`, `ClimbGhostSettings.Enabled == false`)**: `0` agent ticks, `0` snapshot allocations, `0` event subscriptions; Ghost playback spawns zero colliders/`Rigidbody2D`s and limits long runs to `<= 12,000` samples via 2x uniform decimation.
+   - **Upgraded strategic agent CPU cost (headless `6000.3.25f1`, `20` shared seeds)**: Mean decision time per physics step is **`0.154 ms`** (`Expert`), **`0.151 ms`** (`Elite Human-Like`, depth 4 beam + MPC + swept checks), **`0.194 ms`** (`Elite Analytical`, depth 5), and **`0.199 ms`** (`Oracle`), well under `2.0 ms/tick` with zero per-tick allocations.
+   - **Fixed-step parity & Endurance memory**: `1x`, `2x`, `4x`, and `8x` produce bit-identical `8786` score (`87.86m`, `15` landings, `0` drift) over `600` ticks (`Seed 4242`). `12` consecutive high-speed (`8x`) endurance runs with `CompactAnalyticsMode = true` measured **`-8.0 KB`** net Mono heap delta (`0` leaks).
+   - **Planner post-integration check (`BaselineMetrics_After.txt`)**: `7,680` slots in `34.33 ms` (`4.47 ms / 1,000` slots, `0` GC0, `Seed 424242` `D753F7EE905D4838`).
 
 ## 3. Project-Wide Recommendations (Out-of-Prototype Scope)
 

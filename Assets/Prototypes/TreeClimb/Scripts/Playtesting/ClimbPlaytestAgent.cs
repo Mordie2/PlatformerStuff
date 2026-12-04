@@ -80,6 +80,11 @@ namespace TreeClimb
         public int EnemyStomps { get; private set; }
         public int PowerupsCollected { get; private set; }
         public int NearMisses { get; private set; }
+        public int LastPredictedBranchId { get; private set; }
+        public float LastPredictedLandX { get; private set; }
+        public float LastPredictedLandTime { get; private set; }
+        public bool HasLaunchPrediction => LastPredictedBranchId != 0 && LastPredictedLandTime > 0.02f;
+        bool captureNextLaunchPrediction;
 
         public bool BuildVisualTrajectory { get => visualArcEnabled; set => visualArcEnabled = value; }
         public int TrailCount => trailCount;
@@ -147,6 +152,9 @@ namespace TreeClimb
             simulatedTime = 0f;
             trailHead = trailCount = 0;
             SuccessfulLandings = MissedTargets = EmergencyRecoveries = EnemyStomps = PowerupsCollected = NearMisses = 0;
+            LastPredictedBranchId = 0;
+            LastPredictedLandX = LastPredictedLandTime = 0f;
+            captureNextLaunchPrediction = true;
             LastPerceptionMs = LastTrajectoryMs = LastDecisionMs = 0.0;
             TransitionTo(ClimbAgentState.Observing, "Run reset");
         }
@@ -154,9 +162,10 @@ namespace TreeClimb
         void OnPlayerBounced(Collider2D col, Vector2 point, float impact, bool isSpring)
         {
             SuccessfulLandings++;
+            int landedId = col != null ? col.GetInstanceID() : 0;
+            evaluator.NotifyPlatformLanded(landedId, player != null ? player.HighestY : point.y, gameManager != null ? gameManager.Score : 0);
             if (evaluator.HasSelectedCandidate)
             {
-                int landedId = col != null ? col.GetInstanceID() : 0;
                 if (landedId != 0 && evaluator.SelectedCandidate.branchId != 0 && landedId != evaluator.SelectedCandidate.branchId)
                 {
                     MissedTargets++;
@@ -167,6 +176,7 @@ namespace TreeClimb
             }
             springActiveThisJump = isSpring;
             forceNextDecision = true;
+            captureNextLaunchPrediction = true;
         }
 
         void OnPowerupActivated(ClimbPowerup kind, Vector2 pos)
@@ -239,12 +249,23 @@ namespace TreeClimb
 
                 var target = evaluator.SelectedCandidate;
                 bool hasTarget = evaluator.HasSelectedCandidate;
-                float input = movement.ComputeHorizontalInput(snapshot.player, target, hasTarget, profile, simulatedTime, fixedDelta, agentRandom);
+                if (snapshot.player.isFlying && !hasTarget && snapshot.platforms.Count > 0)
+                    hasTarget = TryBuildRocketExitTarget(snapshot, out target);
+
+                if (captureNextLaunchPrediction && hasTarget && !snapshot.player.isFlying)
+                {
+                    LastPredictedBranchId = target.branchId;
+                    LastPredictedLandX = target.aimX;
+                    LastPredictedLandTime = target.landingTime;
+                    captureNextLaunchPrediction = false;
+                }
+
+                float input = movement.ComputeHorizontalInput(snapshot, target, hasTarget, profile, simulatedTime, fixedDelta, agentRandom);
 
                 UpdateAgentState(hasTarget, target);
 
                 if (visualArcEnabled && hasTarget)
-                    predictor.BuildVisualArc(snapshot.player, input, Mathf.Clamp(target.landingTime, 0.05f, 1.4f));
+                    predictor.BuildVisualArcPolicy(snapshot.player, movement.LastIssuedInput, movement.SelectedPolicyU1, movement.SelectedPolicySwitchFrac, Mathf.Clamp(target.landingTime, 0.05f, 1.4f));
                 else
                     predictor.hasSelectedArc = false;
 
@@ -252,6 +273,37 @@ namespace TreeClimb
                 LastDecisionMs = (tEnd - t0) * 1000.0 / Stopwatch.Frequency;
                 return input;
             }
+        }
+
+        static bool TryBuildRocketExitTarget(PerceptionSnapshot snap, out CandidateEvaluation exitTarget)
+        {
+            exitTarget = default;
+            var p = snap.player;
+            float approxExitY = p.feetY + p.rocketSpeed * p.flightRemaining + (p.rocketSpeed * p.rocketSpeed) / (2f * Mathf.Max(1f, p.gravity));
+            float bestScore = float.NegativeInfinity;
+            for (int i = 0; i < snap.platforms.Count; i++)
+            {
+                var pl = snap.platforms[i];
+                if (pl.isBreaking) continue;
+                float dy = pl.topY - approxExitY;
+                if (dy > 1.2f || dy < -9f) continue;
+                float sc = pl.width * 0.8f - Mathf.Abs(dy + 2.5f) * 0.25f - (pl.hasEnemy ? 2.5f : 0f);
+                if (sc > bestScore)
+                {
+                    bestScore = sc;
+                    exitTarget = new CandidateEvaluation
+                    {
+                        branchId = pl.branchId,
+                        aimX = pl.position.x,
+                        safeMinX = pl.position.x - pl.width * 0.35f,
+                        safeMaxX = pl.position.x + pl.width * 0.35f,
+                        landingTime = Mathf.Max(0.25f, p.flightRemaining + 0.3f),
+                        topY = pl.topY,
+                        isReachable = true
+                    };
+                }
+            }
+            return bestScore > float.NegativeInfinity;
         }
 
         void UpdateAgentState(bool hasTarget, in CandidateEvaluation target)

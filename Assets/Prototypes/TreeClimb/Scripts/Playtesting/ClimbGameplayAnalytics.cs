@@ -56,7 +56,16 @@ namespace TreeClimb
         int missedIntended;
         int recoveredMistakes;
         int enemyStomps;
+        int plannedStomps;
+        int incidentalStomps;
         int projectileEncounters;
+        double landingXErrorAccum;
+        float maxLandingXError;
+        double landingTimeErrorAccum;
+        int predictionErrorSamples;
+        int lastPredictedBranchId;
+        float lastPredictedLandX;
+        float lastPredictedLandTime;
         int patternsEnteredCount;
         int patternsCompletedCount;
         int patternsBypassedCount;
@@ -72,6 +81,7 @@ namespace TreeClimb
         int runSpeedSampleCount;
         float lastNoProgressCheckScore;
 
+        public bool CompactAnalyticsMode { get; set; }
         public ClimbFailureClassifier FailureClassifier => failureClassifier ?? (failureClassifier = new ClimbFailureClassifier());
         public int CurrentRunAttemptedLandings => attemptedLandings;
         public int CurrentRunSuccessfulLandings => successfulLandings;
@@ -153,7 +163,12 @@ namespace TreeClimb
             decisionMsAccum = 0.0;
             decisionSampleCount = 0;
             jumpsIndex = attemptedLandings = successfulLandings = missedIntended = recoveredMistakes = 0;
-            enemyStomps = projectileEncounters = patternsEnteredCount = patternsCompletedCount = patternsBypassedCount = 0;
+            enemyStomps = plannedStomps = incidentalStomps = projectileEncounters = patternsEnteredCount = patternsCompletedCount = patternsBypassedCount = 0;
+            landingXErrorAccum = landingTimeErrorAccum = 0.0;
+            maxLandingXError = 0f;
+            predictionErrorSamples = 0;
+            lastPredictedBranchId = 0;
+            lastPredictedLandX = lastPredictedLandTime = 0f;
             lastRunAvgDecisionMs = 0f;
             isMixedControl = false;
             isDynamicProfile = agent != null && agent.IsDynamicallyConfigured;
@@ -217,6 +232,8 @@ namespace TreeClimb
                 {
                     decisionMsAccum += agent.LastDecisionMs;
                     decisionSampleCount++;
+                    if (lastPredictedBranchId == 0 && agent.HasLaunchPrediction)
+                        RecordCurrentJumpPrediction(agent.LastPredictedBranchId, agent.LastPredictedLandX, agent.LastPredictedLandTime);
                 }
 
                 FailureClassifier.RecordFrame(physicsTick, simTime, player, agent);
@@ -284,8 +301,20 @@ namespace TreeClimb
                 missedIntended++;
                 recoveredMistakes++;
             }
+            else if (hasIntended && colId == lastPredictedBranchId && lastPredictedLandTime > 0.02f)
+            {
+                float hl = player != null ? player.horizontalLimit : 4.7f;
+                float xErr = player != null && player.screenWrapping
+                    ? Mathf.Abs(Mathf.Repeat((contactPoint.x - lastPredictedLandX) + hl, hl * 2f) - hl)
+                    : Mathf.Abs(contactPoint.x - lastPredictedLandX);
+                float tErr = Mathf.Abs(Mathf.Max(0f, simTime - lastJumpStartTime) - lastPredictedLandTime);
+                landingXErrorAccum += xErr;
+                landingTimeErrorAccum += tErr;
+                if (xErr > maxLandingXError) maxLandingXError = xErr;
+                predictionErrorSamples++;
+            }
 
-            if (sessionData != null)
+            if (!CompactAnalyticsMode && sessionData != null)
             {
                 float halfW = hasInfo ? Mathf.Max(0.1f, branchInfo.worldWidth * 0.5f) : 1.2f;
                 float platX = col != null ? col.bounds.center.x : contactPoint.x;
@@ -348,6 +377,16 @@ namespace TreeClimb
             lastJumpStartPos = player != null && player.Body != null ? player.Body.position : contactPoint;
             lastJumpStartVel = player != null && player.Body != null ? player.Body.linearVelocity : Vector2.zero;
             lastJumpStartTime = simTime;
+            lastPredictedBranchId = 0;
+            lastPredictedLandTime = 0f;
+        }
+
+        public void RecordCurrentJumpPrediction(int branchId, float predLandX, float predLandTime)
+        {
+            if (branchId == 0 || predLandTime <= 0.02f) return;
+            lastPredictedBranchId = branchId;
+            lastPredictedLandX = predLandX;
+            lastPredictedLandTime = predLandTime;
         }
 
         void ClosePassedOpenPatterns(int currentPatternInstanceId, float landedY)
@@ -369,7 +408,7 @@ namespace TreeClimb
                 rec.outcome = PatternTraversalOutcome.Completed;
                 patternsCompletedCount++;
                 GetOrCreateStageBucket(currentStageMinScore).patternsCompleted++;
-                sessionData?.patterns.Add(rec);
+                if (!CompactAnalyticsMode) sessionData?.patterns.Add(rec);
                 activePatterns.Remove(pid);
             }
             completedPatternScratch.Clear();
@@ -412,7 +451,7 @@ namespace TreeClimb
                 rec.exitTime = simTime;
                 patternsCompletedCount++;
                 GetOrCreateStageBucket(currentStageMinScore).patternsCompleted++;
-                sessionData?.patterns.Add(rec);
+                if (!CompactAnalyticsMode) sessionData?.patterns.Add(rec);
                 activePatterns.Remove(pid);
                 return;
             }
@@ -474,29 +513,34 @@ namespace TreeClimb
             lastStompEventTime = Time.fixedTime;
             lastStompEnemyId = id;
             enemyStomps++;
+            bool planned = agent != null && agent.Evaluator.HasSelectedCandidate && agent.Evaluator.SelectedCandidate.stompChosen;
+            if (planned) plannedStomps++;
+            else incidentalStomps++;
 
-            sessionData?.enemies.Add(new EnemyEncounterRecord
-            {
-                runId = currentRunId,
-                enemyType = enemy != null ? enemy.Type : PlatformEnemyType.Static,
-                stageMinimumScore = currentStageMinScore,
-                stomped = true,
-                approached = true,
-                patternId = LastDeathPatternId
-            });
+            if (!CompactAnalyticsMode)
+                sessionData?.enemies.Add(new EnemyEncounterRecord
+                {
+                    runId = currentRunId,
+                    enemyType = enemy != null ? enemy.Type : PlatformEnemyType.Static,
+                    stageMinimumScore = currentStageMinScore,
+                    stomped = true,
+                    approached = true,
+                    patternId = LastDeathPatternId
+                });
         }
 
         void OnEnemyKnockedBack(PlatformEnemy enemy, Vector2 pos)
         {
-            sessionData?.enemies.Add(new EnemyEncounterRecord
-            {
-                runId = currentRunId,
-                enemyType = enemy != null ? enemy.Type : PlatformEnemyType.Static,
-                stageMinimumScore = currentStageMinScore,
-                approached = true,
-                causedDamageOrDeath = true,
-                patternId = LastDeathPatternId
-            });
+            if (!CompactAnalyticsMode)
+                sessionData?.enemies.Add(new EnemyEncounterRecord
+                {
+                    runId = currentRunId,
+                    enemyType = enemy != null ? enemy.Type : PlatformEnemyType.Static,
+                    stageMinimumScore = currentStageMinScore,
+                    approached = true,
+                    causedDamageOrDeath = true,
+                    patternId = LastDeathPatternId
+                });
         }
 
         void OnPowerupSpawned(LeafPowerup pickup)
@@ -521,7 +565,7 @@ namespace TreeClimb
             if (kind == ClimbPowerup.Spring) FailureClassifier.LastSpringSimTime = simTime;
             GetOrCreateStageBucket(currentStageMinScore).powerupsCollected++;
 
-            if (sessionData != null)
+            if (!CompactAnalyticsMode && sessionData != null)
             {
                 sessionData.powerups.Add(new PowerupEventRecord
                 {
@@ -678,6 +722,8 @@ namespace TreeClimb
                 recoveredMistakes = recoveredMistakes,
                 enemyEncounters = trackedEnemyIds.Count,
                 enemyStomps = enemyStomps,
+                plannedStomps = plannedStomps,
+                incidentalStomps = incidentalStomps,
                 projectileEncounters = projectileEncounters,
                 powerupEncounters = openPowerups.Count,
                 powerupsCollected = agent != null ? agent.PowerupsCollected : 0,
@@ -685,6 +731,9 @@ namespace TreeClimb
                 patternsCompleted = patternsCompletedCount,
                 patternsBypassed = patternsBypassedCount,
                 highestStageScore = runHighestStageScore,
+                meanLandingXError = predictionErrorSamples > 0 ? (float)(landingXErrorAccum / predictionErrorSamples) : 0f,
+                maxLandingXError = maxLandingXError,
+                meanLandingTimeError = predictionErrorSamples > 0 ? (float)(landingTimeErrorAccum / predictionErrorSamples) : 0f,
                 deathOrigin = gameManager != null ? gameManager.LastDeathOrigin : ClimbDeathOrigin.Unknown,
                 deathCause = deathCause,
                 deathConfidence = confidence,

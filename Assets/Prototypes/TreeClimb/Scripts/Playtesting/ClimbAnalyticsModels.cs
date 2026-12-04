@@ -140,6 +140,8 @@ namespace TreeClimb
         public int recoveredMistakes;
         public int enemyEncounters;
         public int enemyStomps;
+        public int plannedStomps;
+        public int incidentalStomps;
         public int projectileEncounters;
         public int powerupEncounters;
         public int powerupsCollected;
@@ -147,6 +149,9 @@ namespace TreeClimb
         public int patternsCompleted;
         public int patternsBypassed;
         public int highestStageScore;
+        public float meanLandingXError;
+        public float maxLandingXError;
+        public float meanLandingTimeError;
         public ClimbDeathOrigin deathOrigin;
         public DeathCauseCategory deathCause;
         public FailureConfidence deathConfidence;
