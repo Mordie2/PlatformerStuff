@@ -47,6 +47,7 @@ namespace TreeClimb
         public PickupTypes pickups;
         [Range(0, 1)] public float pickupChance;
         public Vector3 pickupWeights;
+        public StagePatternSettings patternSettings = new StagePatternSettings();
 
         public Vector3 Platforms(GameplayProfile p) => MaskWeights(platformWeights, (int)(platforms & p.platforms.enabledTypes));
         public Vector3 Enemies(GameplayProfile p) => p.enemies.spawn ?
@@ -202,6 +203,7 @@ namespace TreeClimb
         public PowerupsTuning powerups = new PowerupsTuning();
         public RewardsTuning rewards = new RewardsTuning();
         public AdvancedTuning advanced = new AdvancedTuning();
+        public PatternsTuning patterns = new PatternsTuning();
         public List<GameplayStage> stages = new List<GameplayStage> { new GameplayStage { displayName = "Starting branches" } };
 
         public GameplayStage AtScore(int score)

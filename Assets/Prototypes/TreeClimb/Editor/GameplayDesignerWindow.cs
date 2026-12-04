@@ -10,13 +10,14 @@ namespace TreeClimb.Editor
     public sealed class GameplayDesignerWindow : EditorWindow
     {
         const string DefaultPath = "Assets/Prototypes/TreeClimb/Gameplay/DefaultGameplay.asset";
-        static readonly string[] Tabs = { "Overview", "Platforms", "Enemies", "Powerups", "Player", "Progression", "Rewards", "Advanced" };
+        static readonly string[] Tabs = { "Overview", "Platforms", "Enemies", "Powerups", "Patterns", "Player", "Progression", "Rewards", "Advanced" };
         static readonly string[] PlatformNames = { "Static", "Moving", "Breakable" };
         static readonly string[] EnemyNames = { "Static", "Moving", "Shooting" };
         static readonly string[] PickupNames = { "Spring", "Freeze", "Rocket" };
         [SerializeField] GameplayProfile selected;
         [SerializeField] int tab, stageIndex, previewScore;
         [SerializeField] bool movingSurface;
+        readonly PatternDesignerTab patternTab = new PatternDesignerTab();
         GameManager manager;
         GameplayProfile draft;
         SerializedObject settings;
@@ -93,10 +94,11 @@ namespace TreeClimb.Editor
                 case 1: Platforms(); break;
                 case 2: Enemies(); break;
                 case 3: Powerups(); break;
-                case 4: Player(); break;
-                case 5: Progression(); break;
-                case 6: Rewards(); break;
-                case 7: Advanced(); break;
+                case 4: patternTab.Draw(Target, settings, manager); break;
+                case 5: Player(); break;
+                case 6: Progression(); break;
+                case 7: Rewards(); break;
+                case 8: Advanced(); break;
             }
             if (tab > 0) ResetSection();
             EditorGUILayout.EndScrollView();
@@ -425,17 +427,75 @@ namespace TreeClimb.Editor
                 Heading("Powerups");
                 Chance(stage, "pickupChance");
                 StageWeights(stage, "pickups", "pickupWeights", PickupNames);
-            }
-            Heading("Density Presets");
 
-            if (GUILayout.Button("Apply Progressive Platform Density"))
-            {
-                ApplySuggestedDensity();
+                Heading("Pattern Pacing");
+                var patProp = stage.FindPropertyRelative("patternSettings");
+                if (patProp != null)
+                {
+                    var overridePat = patProp.FindPropertyRelative("overridePatternSettings");
+                    EditorGUILayout.PropertyField(overridePat, new GUIContent("Override Pattern Pacing"));
+                    if (overridePat.boolValue)
+                    {
+                        var sc = patProp.FindPropertyRelative("patternStartChance");
+                        sc.floatValue = EditorGUILayout.Slider("Pattern Start Chance (%)", sc.floatValue * 100f, 0f, 100f) / 100f;
+                        var rp = patProp.FindPropertyRelative("recoveryPreference");
+                        rp.floatValue = EditorGUILayout.Slider("Recovery Preference (%)", rp.floatValue * 100f, 0f, 100f) / 100f;
+                        EditorGUILayout.PropertyField(patProp.FindPropertyRelative("allowedCategories"), new GUIContent("Allowed Categories"));
+                        EditorGUILayout.PropertyField(patProp.FindPropertyRelative("maxChallengeIntensity"), new GUIContent("Max Challenge Intensity (0-1)"));
+                        EditorGUILayout.PropertyField(patProp.FindPropertyRelative("lengthScale"), new GUIContent("Length Scale (x)"));
+                        EditorGUILayout.PropertyField(patProp.FindPropertyRelative("geometryScale"), new GUIContent("Geometry Scale (x)"));
+                        EditorGUILayout.PropertyField(patProp.FindPropertyRelative("patternWeightOverrides"), new GUIContent("Pattern Weight Multipliers"), true);
+                    }
+                    else
+                    {
+                        EncounterDirector.GetPacingForScore(Target.patterns, null, Target.stages[stageIndex].minimumScore, out float autoStart, out float autoRec);
+                        EditorGUILayout.LabelField("Using default pacing curve", $"Start {autoStart * 100f:F0}% | Recovery {autoRec * 100f:F0}%", EditorStyles.miniLabel);
+                    }
+                }
             }
+            Heading("Progression & Pattern Presets");
+
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("Apply Progressive Platform Density"))
+                {
+                    ApplySuggestedDensity();
+                }
+                if (GUILayout.Button("Apply Default Pattern Pacing"))
+                {
+                    EditStages(() => PatternPresets.ApplyDefaultStagePacing(Target));
+                }
+            }
+
+            DrawProgressionVisualization();
 
             Heading("Score preview");
             Preview();
             ValidateProfile(false);
+        }
+
+        void DrawProgressionVisualization()
+        {
+            if (Target == null || Target.stages == null || Target.stages.Count == 0) return;
+            Heading("Progression Overview (Pattern % / Recovery % / Enemy %)");
+            var ordered = Target.stages.Where(s => s != null).OrderBy(s => s.minimumScore).ToList();
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                var st = ordered[i];
+                EncounterDirector.GetPacingForScore(Target.patterns, st, st.minimumScore, out float patStart, out float recPref);
+                Rect row = GUILayoutUtility.GetRect(100f, 18f, GUILayout.ExpandWidth(true));
+                Rect labelRect = new Rect(row.x, row.y, 130f, row.height);
+                GUI.Label(labelRect, $"{st.minimumScore,6:N0}+ {st.displayName}", EditorStyles.miniLabel);
+                float barAreaX = row.x + 135f;
+                float barAreaW = Mathf.Max(60f, row.width - 255f);
+                Rect bg = new Rect(barAreaX, row.y + 3f, barAreaW, row.height - 6f);
+                EditorGUI.DrawRect(bg, new Color(0.16f, 0.16f, 0.18f));
+                if (Target.patterns != null && Target.patterns.enabled)
+                    EditorGUI.DrawRect(new Rect(bg.x, bg.y, bg.width * Mathf.Clamp01(patStart), bg.height * 0.5f), new Color(0.32f, 0.78f, 0.96f));
+                EditorGUI.DrawRect(new Rect(bg.x, bg.y + bg.height * 0.5f, bg.width * Mathf.Clamp01(st.enemyChance), bg.height * 0.5f), new Color(0.92f, 0.42f, 0.35f));
+                Rect statRect = new Rect(barAreaX + barAreaW + 6f, row.y, 114f, row.height);
+                GUI.Label(statRect, $"P:{patStart * 100f:0}% R:{recPref * 100f:0}% E:{st.enemyChance * 100f:0}%", EditorStyles.miniLabel);
+            }
         }
         int NextThreshold()
         {
@@ -486,6 +546,22 @@ namespace TreeClimb.Editor
             Mix("Platforms", PlatformNames, platform, p.platforms.generate && p.platforms.enabledTypes != 0 ? 1f : 0f);
             Mix("Powerups", PickupNames, pickups, rate);
             Mix("Enemies", EnemyNames, stage.Enemies(p), stage.enemyChance);
+            if (p.patterns != null && p.patterns.enabled)
+            {
+                p.patterns.EnsureInitialized();
+                EncounterDirector.GetPacingForScore(p.patterns, stage, previewScore, out float patStart, out float recPref);
+                var ctx = PlannerContext.FromProfile(p);
+                var dir = new EncounterDirector();
+                int eligibleCount = 0;
+                foreach (var def in p.patterns.definitions)
+                    if (dir.IsPatternEligible(ctx, p.patterns, stage, def, previewScore, null, true, out _, out _))
+                        eligibleCount++;
+                EditorGUILayout.LabelField("Patterns", $"Start {patStart:P0} · Recovery bias {recPref:P0} · {eligibleCount} eligible patterns");
+            }
+            else
+            {
+                EditorGUILayout.LabelField("Patterns", "Disabled (pure ordinary generation)");
+            }
             EditorGUILayout.LabelField("Per eligible branch, before fit and spacing checks. A successful pickup takes the branch's encounter slot first.", EditorStyles.wordWrappedMiniLabel);
             if (Application.isPlaying && manager != null && manager.State == PlatformerRunState.Playing)
             {
@@ -555,6 +631,20 @@ namespace TreeClimb.Editor
                     }
                 }
             }
+            if (p.patterns != null && p.patterns.enabled && p.patterns.definitions != null)
+            {
+                var seenIds = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var d in p.patterns.definitions)
+                {
+                    if (d == null) continue;
+                    if (string.IsNullOrWhiteSpace(d.id) || !seenIds.Add(d.id))
+                        Warning("Pattern library contains an empty or duplicate ID: '" + d.id + "'.");
+                    if (d.minLength > d.maxLength)
+                        Warning("Pattern '" + d.displayName + "' has minLength > maxLength.");
+                    if (d.maximumScore > 0 && d.maximumScore < d.minimumScore)
+                        Warning("Pattern '" + d.displayName + "' has maximumScore < minimumScore.");
+                }
+            }
             if (includeScene && count == 0) EditorGUILayout.LabelField("No configuration warnings.");
         }
         void ResetSection()
@@ -564,7 +654,7 @@ namespace TreeClimb.Editor
                 if (!GUILayout.Button("Restore this tab from DefaultGameplay", GUILayout.ExpandWidth(false))) return;
                 if (!EditorUtility.DisplayDialog("Restore " + Tabs[tab] + "?", "Replace this section with the saved default values?", "Restore", "Cancel")) return;
                 var source = new SerializedObject(Default);
-                string key = tab == 5 ? "stages" : Tabs[tab].ToLowerInvariant();
+                string key = Tabs[tab] == "Progression" ? "stages" : Tabs[tab].ToLowerInvariant();
                 settings.CopyFromSerializedProperty(source.FindProperty(key));
                 settings.ApplyModifiedProperties();
                 stageIndex = 0;

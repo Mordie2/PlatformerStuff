@@ -197,9 +197,13 @@ namespace TreeClimb
             var stage = game.RunProfile?.AtScore(g.EnemyProgressionScore);
             var natural = game.RunProfile?.AtScore(game.Score);
             bool manual = g.overrideEnemyDifficultyScore;
+            var stats = g.PatternStats;
+            string patLine = g.PatternsActive
+                ? $"Patterns: {(string.IsNullOrEmpty(stats.currentGeneratedPatternId) ? "Ordinary" : stats.currentGeneratedPatternName)} | {stats.PatternCoveragePercent:F0}% ({stats.patternsCompleted} ok/{stats.patternsAborted} abort) [F9]"
+                : "Patterns: Off";
             stageLabel.text = $"Natural: {natural?.displayName ?? "Legacy progression"}\n" +
                 $"Selected: {stage?.displayName ?? "Legacy"} ({stage?.minimumScore ?? 0:N0})\n" +
-                $"New content only  |  {(game.IsPractice ? "Practice run" : "Ranked run")}\n" +
+                $"{patLine}\n" +
                 $"Input: {game.player.controlMode}  |  Freeze: {g.FreezeRemaining:F1}s ({g.FrozenEnemyCount})";
             foreach (var binding in controls)
             {

@@ -19,7 +19,7 @@ namespace TreeClimb
         GameplayProfile initialTuning;
         readonly PlatformerGameplaySettings hostOverrides = new PlatformerGameplaySettings();
         bool practiceRun;
-        internal bool IsPractice => practiceRun;
+        public bool IsPractice => practiceRun;
         internal ClimbScores Scores { get; private set; }
         internal bool PersonalBest { get; private set; }
         [SerializeField] TreeClimbUI interfaceView;
@@ -149,7 +149,7 @@ namespace TreeClimb
             GameOver();
         }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-        internal void ActivateDebugSkip()
+        public void ActivateDebugSkip()
         {
             if (!enableDebugSkip || State != PlatformerRunState.Playing || IsPaused || !player.IsAlive) return;
             MarkPractice();
@@ -217,7 +217,7 @@ namespace TreeClimb
             var source = gameplayProfile;
             practiceRun = false;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            practiceRun = platformGenerator.overrideEnemyDifficultyScore;
+            practiceRun = platformGenerator.overrideEnemyDifficultyScore || platformGenerator.HasPatternDebugOverrides;
 #endif
 #if UNITY_EDITOR
             if (previewTuning != null) { source = previewTuning; practiceRun = true; }
@@ -235,7 +235,8 @@ namespace TreeClimb
             {
                 RunProfile.hideFlags = HideFlags.HideAndDontSave;
                 RunProfile.Apply(this, cameraController);
-                practiceRun |= RunProfile.rewards.practice;
+                practiceRun |= RunProfile.rewards.practice ||
+                    (RunProfile.patterns != null && RunProfile.patterns.enableExperimentalSkillAssist);
                 if (!RunProfile.player.keepCurrentControls) player.SetControlMode(RunProfile.player.controlMode);
             }
             ApplyOverrides(hostOverrides);

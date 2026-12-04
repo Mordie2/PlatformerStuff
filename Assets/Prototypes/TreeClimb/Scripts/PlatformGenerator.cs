@@ -234,6 +234,94 @@ namespace TreeClimb
         int horizontalDirection = 1;
         public int CurrentRunScore => gameManager != null ? gameManager.Score : 0;
         System.Random random, contentRandom, enemyRandom;
+        System.Random patternSelectRandom, patternGeometryRandom, patternRetryRandom;
+
+        readonly EncounterDirector encounterDirector = new EncounterDirector();
+        readonly PatternPlanner patternPlanner = new PatternPlanner();
+        readonly PatternTelemetry patternTelemetry = new PatternTelemetry();
+        readonly PlannerContext plannerContext = new PlannerContext();
+        readonly PlannedSequence plannedSequence = new PlannedSequence();
+        readonly Queue<PlannedPlatformSlot> plannedQueue = new Queue<PlannedPlatformSlot>(12);
+        readonly List<PlannedPlatformSlot> pendingOptionalBranches = new List<PlannedPlatformSlot>(4);
+        readonly List<Bounds> existingEnvelopeCache = new List<Bounds>(32);
+        readonly List<ActiveSlotRecord> activeSlotRecords = new List<ActiveSlotRecord>(48);
+
+        public EncounterDirector Director => encounterDirector;
+        public PatternTelemetry PatternStats => patternTelemetry;
+        public bool PatternsActive => Profile != null && Profile.patterns != null && Profile.patterns.enabled && !encounterDirector.DisablePatternsOverride;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        public bool showPatternGizmos;
+        public bool showPatternDiagnosticsOverlay;
+        internal bool HasPatternDebugOverrides => encounterDirector.HasAnyDebugOverride;
+
+        public void ForceNextPattern(string patternId, bool repeat = false)
+        {
+            encounterDirector.ForcedPatternId = patternId ?? string.Empty;
+            encounterDirector.RepeatForcedPattern = repeat;
+            encounterDirector.ForceOrdinaryOverride = false;
+            encounterDirector.ForceRecoveryNext = false;
+            if (gameManager != null) gameManager.MarkPractice();
+        }
+
+        public void ForceRecoveryNextPattern()
+        {
+            encounterDirector.ForceRecoveryNext = true;
+            encounterDirector.ForceOrdinaryOverride = false;
+            encounterDirector.ForcedPatternId = string.Empty;
+            if (gameManager != null) gameManager.MarkPractice();
+        }
+
+        public void SetForceOrdinaryGeneration(bool active)
+        {
+            encounterDirector.ForceOrdinaryOverride = active;
+            if (active)
+            {
+                encounterDirector.ForcedPatternId = string.Empty;
+                encounterDirector.RepeatForcedPattern = false;
+                plannedQueue.Clear();
+                pendingOptionalBranches.Clear();
+            }
+            if (active && gameManager != null) gameManager.MarkPractice();
+        }
+
+        public void SetPatternsDisabledOverride(bool disabled)
+        {
+            encounterDirector.DisablePatternsOverride = disabled;
+            if (disabled)
+            {
+                plannedQueue.Clear();
+                pendingOptionalBranches.Clear();
+            }
+            if (disabled && gameManager != null) gameManager.MarkPractice();
+        }
+
+        public void ClearPatternDebugOverrides() => encounterDirector.ClearDebugOverrides();
+#endif
+
+        public bool TryGetTraversedPattern(float playerY, out ActiveSlotRecord record)
+        {
+            record = default;
+            float bestDist = float.PositiveInfinity;
+            bool found = false;
+            for (int i = 0; i < activeSlotRecords.Count; i++)
+            {
+                var r = activeSlotRecords[i];
+                if (r.isOptionalBranch) continue;
+                float center = (r.minY + r.maxY) * 0.5f;
+                float d = Mathf.Abs(center - playerY);
+                if (d < bestDist && playerY >= r.minY - 1.5f && playerY <= r.maxY + 1.5f)
+                {
+                    bestDist = d;
+                    record = r;
+                    found = true;
+                }
+            }
+            return found;
+        }
+
+        internal bool HasPowerupSprite(ClimbPowerup kind) => kind == ClimbPowerup.Spring
+            ? springPowerupSprite != null
+            : kind == ClimbPowerup.Freeze ? freezePowerupSprite != null : rocketPowerupSprite != null;
 
         public bool IsRunning { get; private set; }
         Transform templates;
@@ -243,6 +331,10 @@ namespace TreeClimb
         {
             if (initialized) return;
             initialized = true;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (GetComponent<PatternDebugOverlay>() == null)
+                gameObject.AddComponent<PatternDebugOverlay>();
+#endif
             // Preserve the authored starting layout and its serialized prefab overrides.
             var originals = new List<Transform>();
             foreach (Transform child in transform) originals.Add(child);
@@ -261,6 +353,12 @@ namespace TreeClimb
             random = new System.Random(runSeed);
             contentRandom = new System.Random(unchecked(runSeed ^ 0x5f3759df));
             enemyRandom = new System.Random(unchecked(runSeed ^ 0x3942a1b7));
+            patternSelectRandom = new System.Random(unchecked(runSeed ^ 0x6a09e667));
+            patternGeometryRandom = new System.Random(unchecked(runSeed ^ 0x4b12c389));
+            patternRetryRandom = new System.Random(unchecked(runSeed ^ 0x2c9e8d15));
+            if (Profile != null && Profile.patterns != null && Profile.patterns.enabled)
+                Profile.patterns.EnsureInitialized();
+            plannerContext.SyncFromGenerator(this, Profile, runSeed);
             lastPosition = new Vector2(0f, float.NegativeInfinity);
             Transform launchBranch = null;
             if (Profile != null && !Profile.platforms.useStartingLayout)
@@ -306,6 +404,13 @@ namespace TreeClimb
             lastEnemyIndex = lastPowerupIndex = -2;
             ProceduralPlatformsGenerated = EnemyPlatformsEvaluated = EnemyChancePasses = StaticEnemiesGenerated = MovingEnemiesGenerated = ShootingEnemiesGenerated = 0;
             EnemyPlacementSkips = EnemySafetySkips = EnemyWeightSkips = 0;
+            encounterDirector.Reset();
+            patternTelemetry.Reset();
+            plannedSequence.Clear();
+            plannedQueue.Clear();
+            pendingOptionalBranches.Clear();
+            existingEnvelopeCache.Clear();
+            activeSlotRecords.Clear();
         }
 
         void Update()
@@ -329,6 +434,8 @@ namespace TreeClimb
                 Platforms.RemoveAt(i);
                 TotalRemoved++;
             }
+            for (int i = activeSlotRecords.Count - 1; i >= 0; i--)
+                if (activeSlotRecords[i].maxY < cutoff) activeSlotRecords.RemoveAt(i);
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -350,137 +457,411 @@ namespace TreeClimb
             var prefabShape = platformPrefab.GetComponent<BoxCollider2D>();
             float halfWidth = prefabShape.size.x * Mathf.Abs(platformPrefab.transform.lossyScale.x) * 0.5f;
             float range = Mathf.Max(0f, Mathf.Min(horizontalSpawnRange, player.horizontalLimit - halfWidth));
+            if (PatternsActive)
+            {
+                GenerateAheadWithPatterns(targetHeight, range, maxGap);
+                return;
+            }
             for (int batch = 0; lastPosition.y < targetHeight && batch < 128; batch++)
             {
-                // Positions are type-independent. One lookahead position reserves room
-                // for the next branch's sweep without inserting or moving any rows.
-                if (!hasPendingPosition) pendingPosition = CalculateNextPosition(lastPosition, range);
-                var position = pendingPosition;
-                if (!(position.y > lastPosition.y)) return;
-                var nextPosition = CalculateNextPosition(position, range);
-                hasPendingPosition = true;
-                pendingPosition = nextPosition;
-                var kind = ChoosePlatformKind();
-                var axis = contentRandom.NextDouble() < horizontalMovementChance ?
-                    PlatformerMovementAxis.Horizontal : PlatformerMovementAxis.Vertical;
-                float horizontalTravel = 0f, verticalTravel = 0f;
-                float width = WidthAt(position.y);
-                float screenRange = Mathf.Max(0f, player.horizontalLimit - width * 0.5f);
-                var stage = kind == PlatformKind.Moving && Profile != null ? Profile.AtScore(EnemyProgressionScore) : null;
-                var mode = stage != null && stage.overrideMovementMode ? stage.movementMode :
-                    Profile != null ? Profile.platforms.movementMode : MovingReachability.Strict;
-                bool tune = stage != null && stage.overrideMovementTuning;
-                float requestedSpeed = tune ? stage.movementSpeed : platformMovementSpeed;
-                float requestedRange;
-                var firstPosition = position;
-                var firstAxis = axis;
-                float nextY = nextPosition.y;
-                var tuning = Profile?.platforms;
-                int attempts = Mathf.Clamp(tuning?.maximumPlacementAttempts ?? 12, 1, 64);
-                for (int attempt = 0; ; attempt++)
-                {
-                    bool fallback = attempt >= attempts;
-                    if (fallback && kind == PlatformKind.Moving)
-                    {
-                        kind = PlatformKind.Static;
-                        MovingFallbacks++;
-                    }
-                    if (attempt > 0)
-                    {
-                        position = fallback ? firstPosition : PositionAtGap(lastPosition, range, firstPosition.y - lastPosition.y);
-                        nextPosition = PositionAtGap(position, range, nextY - position.y);
-                        if (!fallback && attempt >= Mathf.Max(1, attempts / 2))
-                            axis = firstAxis == PlatformerMovementAxis.Vertical ? PlatformerMovementAxis.Horizontal : PlatformerMovementAxis.Vertical;
-                    }
-                    horizontalTravel = verticalTravel = 0f;
-                    requestedRange = axis == PlatformerMovementAxis.Horizontal ?
-                        (tune ? stage.horizontalTravel : HorizontalTravelRange) : (tune ? stage.verticalTravel : VerticalTravelRange);
-                    if (kind == PlatformKind.Moving && mode == MovingReachability.Strict)
-                    {
-                        float incomingGap = position.y - lastPosition.y;
-                        float outgoingGap = nextPosition.y - position.y;
-                        float incomingX = Mathf.Abs(GetHorizontalDelta(lastPosition.x, position.x));
-                        float outgoingX = Mathf.Abs(GetHorizontalDelta(position.x, nextPosition.x));
-                        if (axis == PlatformerMovementAxis.Horizontal)
-                        {
-                            float incomingBudget = HorizontalReach(incomingGap + lastVerticalTravel) + LandingReachAllowance - incomingX - lastHorizontalTravel;
-                            float outgoingBudget = (HorizontalReach(outgoingGap) + LandingReachAllowance - outgoingX) * 0.5f;
-                            horizontalTravel = Mathf.Max(0f, Mathf.Min(Mathf.Min(requestedRange, HorizontalTravelLimit) * 0.5f, incomingBudget, outgoingBudget,
-                                Mathf.Min(range, screenRange) - Mathf.Abs(position.x)));
-                        }
-                        else
-                        {
-                            float incomingBudget = Mathf.Min(incomingGap - MinimumGenerationGap - lastVerticalTravel,
-                                maxGap - incomingGap - lastVerticalTravel,
-                                GapForHorizontalOffset(Mathf.Max(0f, incomingX + lastHorizontalTravel - LandingReachAllowance)) - incomingGap - lastVerticalTravel);
-                            float outgoingBudget = Mathf.Min(outgoingGap - MinimumGenerationGap, maxGap - outgoingGap,
-                                GapForHorizontalOffset(Mathf.Max(0f, outgoingX - LandingReachAllowance)) - outgoingGap) * 0.5f;
-                            verticalTravel = Mathf.Max(0f, Mathf.Min(Mathf.Min(requestedRange, VerticalTravelLimit) * 0.5f, incomingBudget, outgoingBudget));
-                        }
-                    }
-                    if (tuning?.preventPlatformOverlap == false) break;
-                    float halfTravel = kind != PlatformKind.Moving ? 0f : mode != MovingReachability.Strict ?
-                        requestedRange * 0.5f : axis == PlatformerMovementAxis.Horizontal ? horizontalTravel : verticalTravel;
-                    var swept = CandidateEnvelope(position, axis, mode, halfTravel);
-                    var next = CandidateEnvelope(nextPosition, axis, mode, 0f);
-                    float clearance = tuning?.minimumMovementClearance ?? 0.1f;
-                    swept.Expand(2f * clearance);
-                    if (!Blocked(swept) && !swept.Intersects(next))
-                    {
-                        next.Expand(2f * clearance);
-                        if (!Blocked(next))
-                        {
-                            if (attempt > 0 && !fallback) PlacementAdjustments++;
-                            break;
-                        }
-                    }
-                    OverlapRejections++;
-                    if (fallback)
-                    {
-                        // Retry this uncommitted row on the next generation tick.
-                        pendingPosition = firstPosition;
-                        return;
-                    }
-                }
-                pendingPosition = nextPosition;
-                var branch = Instantiate(platformPrefab, position, Quaternion.identity, transform);
-                if (environment != null)
-                {
-                    var surface = branch.GetComponent<BoxCollider2D>();
-                    surface.size = new Vector2(width / Mathf.Abs(branch.transform.lossyScale.x), surface.size.y);
-                }
-                int index = TotalSpawned++;
-                branch.name = kind + " Branch " + index;
-                if (kind == PlatformKind.Moving)
-                {
-                    float distance = axis == PlatformerMovementAxis.Horizontal ? horizontalTravel : verticalTravel;
-                    var mover = branch.AddComponent<PlatformerMovingPlatform>();
-                    bool strict = mode == MovingReachability.Strict;
-                    mover.Configure(axis, strict ? Mathf.Min(requestedSpeed, player.bounceSpeed * 0.2f) : requestedSpeed,
-                        strict ? distance : requestedRange * 0.5f, player.horizontalLimit, mode,
-                        2f * player.bounceSpeed / player.Gravity, requestedRange, requestedSpeed);
-                    if (showGenerationDebug)
-                    {
-                        Debug.Log($"[Moving platform] score={EnemyProgressionScore} {axis} {mode}: range {requestedRange:F2} -> {mover.ActualTravelRange:F2} u ({mover.RangeConstraint}), speed {requestedSpeed:F2} -> {mover.ActualSpeed:F2} u/s, cycle {mover.CycleSeconds:F2} s", branch);
-                    }
-                    ApplyPlatformSprite(branch, movingPlatformSprite, true);
-                }
-                else if (kind == PlatformKind.Breakable)
-                {
-                    var visual = ApplyPlatformSprite(branch, weakPlatformSprite);
-                    var breakable = branch.AddComponent<PlatformerBreakablePlatform>();
-                    breakable.breakDelay = platformBreakDelay;
-                    breakable.SetBrokenVisual(visual, brokenPlatformSprite);
-                }
-                else ApplyPlatformSprite(branch, normalPlatformSprite);
-                Platforms.Add(branch.transform);
-                SpawnExtras(branch);
-                if (showGenerationDebug)
-                    Debug.Log($"[TreeClimb Generation] index={index} rejected={OverlapRejections} adjusted={PlacementAdjustments} fallback={MovingFallbacks} type={kind} spawn=({position.x:F3}, {position.y:F3}) deltaY={position.y - lastPosition.y:F3}", branch);
-                lastPosition = position;
-                lastHorizontalTravel = horizontalTravel;
-                lastVerticalTravel = verticalTravel;
+                if (!GenerateSingleOrdinarySlot(range, maxGap, false)) return;
             }
+        }
+
+        bool GenerateSingleOrdinarySlot(float range, float maxGap, bool trackPatternStats, bool forceStaticBridge = false)
+        {
+            // Positions are type-independent. One lookahead position reserves room
+            // for the next branch's sweep without inserting or moving any rows.
+            if (!hasPendingPosition) pendingPosition = CalculateNextPosition(lastPosition, range);
+            var position = pendingPosition;
+            if (!(position.y > lastPosition.y)) return false;
+            var nextPosition = CalculateNextPosition(position, range);
+            hasPendingPosition = true;
+            pendingPosition = nextPosition;
+            var kind = forceStaticBridge ? PlatformKind.Static : ChoosePlatformKind();
+            var axis = contentRandom.NextDouble() < horizontalMovementChance ?
+                PlatformerMovementAxis.Horizontal : PlatformerMovementAxis.Vertical;
+            float horizontalTravel = 0f, verticalTravel = 0f;
+            float width = WidthAt(position.y);
+            float screenRange = Mathf.Max(0f, player.horizontalLimit - width * 0.5f);
+            var stage = kind == PlatformKind.Moving && Profile != null ? Profile.AtScore(EnemyProgressionScore) : null;
+            var mode = stage != null && stage.overrideMovementMode ? stage.movementMode :
+                Profile != null ? Profile.platforms.movementMode : MovingReachability.Strict;
+            bool tune = stage != null && stage.overrideMovementTuning;
+            float requestedSpeed = tune ? stage.movementSpeed : platformMovementSpeed;
+            float requestedRange;
+            var firstPosition = position;
+            var firstAxis = axis;
+            float nextY = nextPosition.y;
+            var tuning = Profile?.platforms;
+            int attempts = Mathf.Clamp(tuning?.maximumPlacementAttempts ?? 12, 1, 64);
+            for (int attempt = 0; ; attempt++)
+            {
+                bool fallback = attempt >= attempts;
+                if (fallback && kind == PlatformKind.Moving)
+                {
+                    kind = PlatformKind.Static;
+                    MovingFallbacks++;
+                }
+                if (attempt > 0)
+                {
+                    position = fallback ? firstPosition : PositionAtGap(lastPosition, range, firstPosition.y - lastPosition.y);
+                    nextPosition = PositionAtGap(position, range, nextY - position.y);
+                    if (!fallback && attempt >= Mathf.Max(1, attempts / 2))
+                        axis = firstAxis == PlatformerMovementAxis.Vertical ? PlatformerMovementAxis.Horizontal : PlatformerMovementAxis.Vertical;
+                }
+                horizontalTravel = verticalTravel = 0f;
+                requestedRange = axis == PlatformerMovementAxis.Horizontal ?
+                    (tune ? stage.horizontalTravel : HorizontalTravelRange) : (tune ? stage.verticalTravel : VerticalTravelRange);
+                if (kind == PlatformKind.Moving && mode == MovingReachability.Strict)
+                {
+                    float incomingGap = position.y - lastPosition.y;
+                    float outgoingGap = nextPosition.y - position.y;
+                    float incomingX = Mathf.Abs(GetHorizontalDelta(lastPosition.x, position.x));
+                    float outgoingX = Mathf.Abs(GetHorizontalDelta(position.x, nextPosition.x));
+                    if (axis == PlatformerMovementAxis.Horizontal)
+                    {
+                        float incomingBudget = HorizontalReach(incomingGap + lastVerticalTravel) + LandingReachAllowance - incomingX - lastHorizontalTravel;
+                        float outgoingBudget = (HorizontalReach(outgoingGap) + LandingReachAllowance - outgoingX) * 0.5f;
+                        horizontalTravel = Mathf.Max(0f, Mathf.Min(Mathf.Min(requestedRange, HorizontalTravelLimit) * 0.5f, incomingBudget, outgoingBudget,
+                            Mathf.Min(range, screenRange) - Mathf.Abs(position.x)));
+                    }
+                    else
+                    {
+                        float incomingBudget = Mathf.Min(incomingGap - MinimumGenerationGap - lastVerticalTravel,
+                            maxGap - incomingGap - lastVerticalTravel,
+                            GapForHorizontalOffset(Mathf.Max(0f, incomingX + lastHorizontalTravel - LandingReachAllowance)) - incomingGap - lastVerticalTravel);
+                        float outgoingBudget = Mathf.Min(outgoingGap - MinimumGenerationGap, maxGap - outgoingGap,
+                            GapForHorizontalOffset(Mathf.Max(0f, outgoingX - LandingReachAllowance)) - outgoingGap) * 0.5f;
+                        verticalTravel = Mathf.Max(0f, Mathf.Min(Mathf.Min(requestedRange, VerticalTravelLimit) * 0.5f, incomingBudget, outgoingBudget));
+                    }
+                }
+                if (tuning?.preventPlatformOverlap == false) break;
+                float halfTravel = kind != PlatformKind.Moving ? 0f : mode != MovingReachability.Strict ?
+                    requestedRange * 0.5f : axis == PlatformerMovementAxis.Horizontal ? horizontalTravel : verticalTravel;
+                var swept = CandidateEnvelope(position, axis, mode, halfTravel);
+                var next = CandidateEnvelope(nextPosition, axis, mode, 0f);
+                float clearance = tuning?.minimumMovementClearance ?? 0.1f;
+                swept.Expand(2f * clearance);
+                if (!Blocked(swept) && !swept.Intersects(next))
+                {
+                    next.Expand(2f * clearance);
+                    if (!Blocked(next))
+                    {
+                        if (attempt > 0 && !fallback) PlacementAdjustments++;
+                        break;
+                    }
+                }
+                OverlapRejections++;
+                if (fallback)
+                {
+                    // Retry this uncommitted row on the next generation tick.
+                    pendingPosition = firstPosition;
+                    return false;
+                }
+            }
+            if (forceStaticBridge) hasPendingPosition = false;
+            else pendingPosition = nextPosition;
+            var branch = Instantiate(platformPrefab, position, Quaternion.identity, transform);
+            if (environment != null)
+            {
+                var surface = branch.GetComponent<BoxCollider2D>();
+                surface.size = new Vector2(width / Mathf.Abs(branch.transform.lossyScale.x), surface.size.y);
+            }
+            int index = TotalSpawned++;
+            branch.name = kind + " Branch " + index;
+            if (kind == PlatformKind.Moving)
+            {
+                float distance = axis == PlatformerMovementAxis.Horizontal ? horizontalTravel : verticalTravel;
+                var mover = branch.AddComponent<PlatformerMovingPlatform>();
+                bool strict = mode == MovingReachability.Strict;
+                mover.Configure(axis, strict ? Mathf.Min(requestedSpeed, player.bounceSpeed * 0.2f) : requestedSpeed,
+                    strict ? distance : requestedRange * 0.5f, player.horizontalLimit, mode,
+                    2f * player.bounceSpeed / player.Gravity, requestedRange, requestedSpeed);
+                if (showGenerationDebug)
+                {
+                    Debug.Log($"[Moving platform] score={EnemyProgressionScore} {axis} {mode}: range {requestedRange:F2} -> {mover.ActualTravelRange:F2} u ({mover.RangeConstraint}), speed {requestedSpeed:F2} -> {mover.ActualSpeed:F2} u/s, cycle {mover.CycleSeconds:F2} s", branch);
+                }
+                ApplyPlatformSprite(branch, movingPlatformSprite, true);
+            }
+            else if (kind == PlatformKind.Breakable)
+            {
+                var visual = ApplyPlatformSprite(branch, weakPlatformSprite);
+                var breakable = branch.AddComponent<PlatformerBreakablePlatform>();
+                breakable.breakDelay = platformBreakDelay;
+                breakable.SetBrokenVisual(visual, brokenPlatformSprite);
+            }
+            else ApplyPlatformSprite(branch, normalPlatformSprite);
+            Platforms.Add(branch.transform);
+            SpawnExtras(branch);
+            if (showGenerationDebug)
+                Debug.Log($"[TreeClimb Generation] index={index} rejected={OverlapRejections} adjusted={PlacementAdjustments} fallback={MovingFallbacks} type={kind} spawn=({position.x:F3}, {position.y:F3}) deltaY={position.y - lastPosition.y:F3}", branch);
+            lastPosition = position;
+            lastHorizontalTravel = horizontalTravel;
+            lastVerticalTravel = verticalTravel;
+            if (trackPatternStats)
+            {
+                patternTelemetry.ordinaryPlatformsGenerated++;
+                patternTelemetry.currentGeneratedPatternId = string.Empty;
+                patternTelemetry.currentGeneratedPatternName = "Ordinary";
+                patternTelemetry.currentGeneratedStep = 0;
+                patternTelemetry.currentGeneratedLength = 0;
+                patternTelemetry.currentChallengeIntensity = 0f;
+                encounterDirector.OnOrdinaryGenerated();
+                float h = plannerContext.branchHeight * 0.5f;
+                activeSlotRecords.Add(new ActiveSlotRecord
+                {
+                    minY = position.y - h - verticalTravel,
+                    maxY = position.y + h + verticalTravel,
+                    patternId = string.Empty,
+                    patternDisplayName = "Ordinary"
+                });
+                patternTelemetry.HashSlot(new PlannedPlatformSlot
+                {
+                    slotIndex = index,
+                    position = position,
+                    branchWidth = width,
+                    kind = (PlannedPlatformKind)(int)kind,
+                    movement = new MovementSpec { actualHalfTravel = kind == PlatformKind.Moving ? (axis == PlatformerMovementAxis.Horizontal ? horizontalTravel : verticalTravel) : 0f }
+                });
+            }
+            return true;
+        }
+
+        void GenerateAheadWithPatterns(float targetHeight, float range, float maxGap)
+        {
+            plannerContext.SyncFromGenerator(this, Profile, layoutSeed);
+            double frameBudgetStart = Time.realtimeSinceStartupAsDouble;
+            float maxBudgetMs = Profile != null && Profile.patterns != null ? Profile.patterns.planningBudgetMs : 2.5f;
+
+            for (int batch = 0; lastPosition.y < targetHeight && batch < 128; batch++)
+            {
+                if (plannedQueue.Count > 0)
+                {
+                    var slot = plannedQueue.Peek();
+                    var activeStage = Profile.AtScore(EnemyProgressionScore);
+                    if (Profile.patterns.stageTransitionPolicy == StageTransitionPolicy.AdaptToNewStage &&
+                        activeStage != null && activeStage.minimumScore != slot.stageMinimumScore)
+                    {
+                        plannedQueue.Clear();
+                        pendingOptionalBranches.Clear();
+                        patternTelemetry.patternsCompleted++;
+                        continue;
+                    }
+
+                    plannedQueue.Dequeue();
+                    float clearance = Profile.platforms.minimumMovementClearance;
+                    Bounds testBounds = slot.sweptEnvelope;
+                    testBounds.Expand(2f * clearance);
+                    if (Profile.platforms.preventPlatformOverlap && Blocked(testBounds))
+                    {
+                        patternTelemetry.envelopeRejections++;
+                        patternTelemetry.ordinaryFallbacks++;
+                        plannedQueue.Clear();
+                        pendingOptionalBranches.Clear();
+                        patternTelemetry.patternsAborted++;
+                        patternTelemetry.IncrementAbortCount(slot.patternId);
+                        patternTelemetry.lastAbortReason = "Live overlap detected before committing queued slot";
+                        if (!GenerateSingleOrdinarySlot(range, maxGap, true)) return;
+                        continue;
+                    }
+
+                    InstantiatePlannedSlot(slot);
+                    lastPosition = slot.position;
+                    lastHorizontalTravel = slot.HorizontalHalfTravel;
+                    lastVerticalTravel = slot.VerticalHalfTravel;
+                    hasPendingPosition = false;
+
+                    // Spawn any optional branch platforms whose vertical position is ready.
+                    for (int k = pendingOptionalBranches.Count - 1; k >= 0; k--)
+                    {
+                        var opt = pendingOptionalBranches[k];
+                        if (opt.position.y > slot.position.y + 0.05f) continue;
+                        pendingOptionalBranches.RemoveAt(k);
+                        Bounds optEnv = opt.sweptEnvelope;
+                        optEnv.Expand(2f * clearance);
+                        if (!Profile.platforms.preventPlatformOverlap || !Blocked(optEnv))
+                            InstantiatePlannedSlot(opt);
+                    }
+
+                    if (slot.indexInPattern >= slot.patternLength - 1)
+                    {
+                        patternTelemetry.patternsCompleted++;
+                        patternTelemetry.currentGeneratedPatternId = string.Empty;
+                        patternTelemetry.currentGeneratedPatternName = "Ordinary";
+                        patternTelemetry.currentGeneratedStep = 0;
+                        patternTelemetry.currentGeneratedLength = 0;
+                        patternTelemetry.currentChallengeIntensity = 0f;
+                    }
+                    continue;
+                }
+
+                int score = EnemyProgressionScore;
+                var stage = Profile.AtScore(score);
+                double elapsedMs = (Time.realtimeSinceStartupAsDouble - frameBudgetStart) * 1000.0;
+                float remainingBudget = Mathf.Max(0f, maxBudgetMs - (float)elapsedMs);
+                bool skillAssistActive = Profile.patterns.enableExperimentalSkillAssist && player != null && gameManager != null &&
+                    (player.HighestY - player.Body.position.y) > gameManager.deathFallDistance * 0.45f;
+
+                if (remainingBudget > 0.1f &&
+                    encounterDirector.TrySelectNextPattern(
+                        plannerContext, Profile.patterns, stage, score, lastPosition.y,
+                        patternTelemetry, patternSelectRandom, out var selectedDef, out int targetLen, skillAssistActive))
+                {
+                    if (hasPendingPosition)
+                    {
+                        if (!GenerateSingleOrdinarySlot(range, maxGap, true, true)) return;
+                        if (lastPosition.y >= targetHeight) return;
+                    }
+                    BuildExistingEnvelopeCache();
+                    float entranceWidth = lastPosition.y > float.NegativeInfinity && Platforms.Count > 0
+                        ? GetLastBranchWidth() : plannerContext.MinimumBranchWidth;
+
+                    if (patternPlanner.PlanSequence(
+                        plannerContext, selectedDef, stage, lastPosition, entranceWidth,
+                        lastHorizontalTravel, lastVerticalTravel, TotalSpawned, horizontalDirection,
+                        targetLen, existingEnvelopeCache, patternGeometryRandom, patternRetryRandom,
+                        remainingBudget, plannedSequence))
+                    {
+                        patternTelemetry.patternsStarted++;
+                        patternTelemetry.placementRetries += plannedSequence.retriesUsed;
+                        if (plannedSequence.isRelaxed) patternTelemetry.patternsRelaxed++;
+                        if (plannedSequence.fallbackSlotsCount > 0)
+                        {
+                            patternTelemetry.ordinaryFallbacks += plannedSequence.fallbackSlotsCount;
+                            patternTelemetry.IncrementFallbackCount(selectedDef.id);
+                        }
+                        patternTelemetry.IncrementPatternCount(selectedDef.id);
+                        encounterDirector.OnPatternCommitted(selectedDef, Profile.patterns, patternTelemetry);
+
+                        for (int s = 0; s < plannedSequence.slots.Count; s++)
+                            plannedQueue.Enqueue(plannedSequence.slots[s]);
+                        pendingOptionalBranches.Clear();
+                        for (int o = 0; o < plannedSequence.optionalBranchSlots.Count; o++)
+                            pendingOptionalBranches.Add(plannedSequence.optionalBranchSlots[o]);
+                        continue;
+                    }
+                    else
+                    {
+                        patternTelemetry.patternsAborted++;
+                        patternTelemetry.placementRetries += plannedSequence.retriesUsed;
+                        patternTelemetry.ordinaryFallbacks++;
+                        patternTelemetry.IncrementAbortCount(selectedDef.id);
+                        patternTelemetry.IncrementFallbackCount(selectedDef.id);
+                        patternTelemetry.lastAbortReason = plannedSequence.diagnosticReason;
+                    }
+                }
+                else if (remainingBudget <= 0.1f)
+                {
+                    patternTelemetry.budgetExceededFallbacks++;
+                }
+
+                if (!GenerateSingleOrdinarySlot(range, maxGap, true)) return;
+            }
+        }
+
+        float GetLastBranchWidth()
+        {
+            if (Platforms.Count == 0) return plannerContext.MinimumBranchWidth;
+            var last = Platforms[Platforms.Count - 1];
+            if (last == null) return plannerContext.MinimumBranchWidth;
+            var col = last.GetComponent<BoxCollider2D>();
+            return col != null ? col.size.x * Mathf.Abs(last.lossyScale.x) : plannerContext.MinimumBranchWidth;
+        }
+
+        void BuildExistingEnvelopeCache()
+        {
+            existingEnvelopeCache.Clear();
+            float minRelevantY = lastPosition.y - 12f;
+            for (int i = 0; i < Platforms.Count; i++)
+            {
+                var branch = Platforms[i];
+                if (branch == null) continue;
+                var shape = branch.GetComponent<BoxCollider2D>();
+                if (shape == null || !shape.isActiveAndEnabled) continue;
+                Vector3 center = branch.TransformPoint(shape.offset);
+                Vector3 horizontal = branch.TransformVector(Vector3.right * shape.size.x);
+                Vector3 vertical = branch.TransformVector(Vector3.up * shape.size.y);
+                Vector2 size = new Vector2(Mathf.Abs(horizontal.x) + Mathf.Abs(vertical.x), Mathf.Abs(horizontal.y) + Mathf.Abs(vertical.y));
+                if (branch.TryGetComponent<PlatformerMovingPlatform>(out var mover))
+                {
+                    center += (Vector3)mover.PathCenter - branch.position;
+                    size += (mover.axis == PlatformerMovementAxis.Horizontal ? Vector2.right : Vector2.up) * mover.ActualTravelRange;
+                }
+                if (center.y + size.y * 0.5f < minRelevantY) continue;
+                center.z = 0f;
+                existingEnvelopeCache.Add(new Bounds(center, size));
+            }
+        }
+
+        void InstantiatePlannedSlot(in PlannedPlatformSlot slot)
+        {
+            var branch = Instantiate(platformPrefab, slot.position, Quaternion.identity, transform);
+            var surface = branch.GetComponent<BoxCollider2D>();
+            if (surface != null)
+                surface.size = new Vector2(slot.branchWidth / Mathf.Abs(branch.transform.lossyScale.x), surface.size.y);
+
+            int index = TotalSpawned++;
+            branch.name = $"{slot.kind} Branch {index} [{slot.patternId}:{slot.indexInPattern + 1}/{slot.patternLength}]";
+
+            if (slot.kind == PlannedPlatformKind.Moving)
+            {
+                var mover = branch.AddComponent<PlatformerMovingPlatform>();
+                mover.Configure(
+                    slot.movement.axis,
+                    slot.movement.actualSpeed,
+                    slot.movement.actualHalfTravel,
+                    player.horizontalLimit,
+                    slot.movement.mode,
+                    2f * player.bounceSpeed / player.Gravity,
+                    slot.movement.requestedRange,
+                    slot.movement.requestedSpeed);
+                ApplyPlatformSprite(branch, movingPlatformSprite, true);
+            }
+            else if (slot.kind == PlannedPlatformKind.Breakable)
+            {
+                var visual = ApplyPlatformSprite(branch, weakPlatformSprite);
+                var breakable = branch.AddComponent<PlatformerBreakablePlatform>();
+                breakable.breakDelay = platformBreakDelay;
+                breakable.SetBrokenVisual(visual, brokenPlatformSprite);
+            }
+            else
+            {
+                ApplyPlatformSprite(branch, normalPlatformSprite);
+            }
+
+            Platforms.Add(branch.transform);
+            SpawnExtrasForSlot(branch, index, slot);
+
+            if (slot.isOptionalBranch) patternTelemetry.optionalBranchPlatformsGenerated++;
+            else
+            {
+                patternTelemetry.patternPlatformsGenerated++;
+                patternTelemetry.currentGeneratedPatternId = slot.patternId;
+                patternTelemetry.currentGeneratedPatternName = slot.patternDisplayName;
+                patternTelemetry.currentGeneratedStep = slot.indexInPattern + 1;
+                patternTelemetry.currentGeneratedLength = slot.patternLength;
+                patternTelemetry.currentChallengeIntensity = slot.challengeIntensity;
+            }
+            if (!slot.movement.timingReachabilityVerified && slot.kind == PlannedPlatformKind.Moving && slot.movement.mode != MovingReachability.Strict)
+                patternTelemetry.timingWarnings++;
+
+            activeSlotRecords.Add(new ActiveSlotRecord
+            {
+                minY = slot.position.y - slot.HalfHeight - slot.VerticalHalfTravel,
+                maxY = slot.position.y + slot.HalfHeight + slot.VerticalHalfTravel,
+                patternId = slot.patternId,
+                patternDisplayName = slot.patternDisplayName,
+                patternInstanceId = slot.patternInstanceId,
+                indexInPattern = slot.indexInPattern,
+                patternLength = slot.patternLength,
+                challengeIntensity = slot.challengeIntensity,
+                isOptionalBranch = slot.isOptionalBranch
+            });
+            patternTelemetry.HashSlot(slot);
+
+            if (showGenerationDebug)
+                Debug.Log($"[TreeClimb Pattern] slot={index} pattern={slot.patternId} ({slot.indexInPattern + 1}/{slot.patternLength}) type={slot.kind} width={slot.branchWidth:F2} pos=({slot.position.x:F2},{slot.position.y:F2})", branch);
         }
 
 
@@ -730,7 +1111,88 @@ namespace TreeClimb
 #endif
         }
 
-        void SpawnEnemy(GameObject branch, Vector3 weights)
+        void SpawnExtrasForSlot(GameObject branch, int index, in PlannedPlatformSlot slot)
+        {
+            ProceduralPlatformsGenerated++;
+            if (branch.transform.position.y < (Profile != null ? Profile.advanced.firstEncounterHeight : 4f)) return;
+            if (slot.requestedEncounter == PatternEncounterPreference.None) return;
+
+            var stage = Profile != null ? Profile.AtScore(EnemyProgressionScore) : null;
+            bool isMovingBranch = slot.kind == PlannedPlatformKind.Moving;
+
+            if (slot.allowPowerup &&
+                (lastPowerupIndex < 0 || index - lastPowerupIndex > (Profile != null ? Profile.powerups.clearBranchesBetweenPickups : 1)))
+            {
+                bool spawnedPickup = false;
+                if (slot.requestedEncounter == PatternEncounterPreference.Spring ||
+                    slot.requestedEncounter == PatternEncounterPreference.Freeze ||
+                    slot.requestedEncounter == PatternEncounterPreference.Rocket ||
+                    slot.requestedEncounter == PatternEncounterPreference.AnyPickup)
+                {
+                    spawnedPickup = TrySpawnRequestedPowerup(branch, stage, slot.requestedEncounter, isMovingBranch);
+                }
+                else if (stage != null)
+                {
+                    Vector3 weights = slot.powerupWeightsOverride.sqrMagnitude > 0f
+                        ? slot.powerupWeightsOverride : stage.Pickups(Profile);
+                    float rate = stage.PickupRate(weights, isMovingBranch, out var eligible);
+                    if (slot.powerupChanceOverride >= 0f && stage.pickupChance > 0f)
+                        rate = Mathf.Clamp01(rate * (slot.powerupChanceOverride / stage.pickupChance));
+                    if (springPowerupSprite == null) eligible.x = 0;
+                    if (freezePowerupSprite == null) eligible.y = 0;
+                    if (rocketPowerupSprite == null) eligible.z = 0;
+                    if (GameplayStage.Total(eligible) > 0 && contentRandom.NextDouble() < rate)
+                        spawnedPickup = SpawnPowerup(branch, (ClimbPowerup)GameplayStage.Pick(eligible, contentRandom));
+                }
+
+                if (spawnedPickup)
+                {
+                    lastPowerupIndex = index;
+                    return;
+                }
+            }
+
+            if (!slot.allowEnemy || slot.enemyFreeLandingRequired) return;
+            EnemyPlatformsEvaluated++;
+            double chance = contentRandom.NextDouble();
+            int enemySpacing = slot.encounterSpacingOverride >= 0
+                ? slot.encounterSpacingOverride
+                : (Profile != null ? Profile.enemies.clearBranchesBetweenEnemies : 1);
+            if (lastEnemyIndex >= 0 && index - lastEnemyIndex <= enemySpacing) return;
+            if (stage == null || !Profile.enemies.spawn) return;
+
+            float enemyProb = slot.enemyChanceOverride >= 0f ? slot.enemyChanceOverride : Mathf.Clamp01(stage.enemyChance);
+            if (chance >= enemyProb) return;
+
+            Vector3 eWeights = slot.enemyWeightsOverride.sqrMagnitude > 0f ? slot.enemyWeightsOverride : stage.Enemies(Profile);
+            if (slot.requestedEncounter == PatternEncounterPreference.StaticEnemy)
+                eWeights = new Vector3(eWeights.x, 0f, 0f);
+            else if (slot.requestedEncounter == PatternEncounterPreference.MovingEnemy)
+                eWeights = new Vector3(0f, eWeights.y, 0f);
+            else if (slot.requestedEncounter == PatternEncounterPreference.ShootingEnemy)
+                eWeights = new Vector3(0f, 0f, eWeights.z);
+
+            EnemyChancePasses++;
+            SpawnEnemy(branch, eWeights, slot.preferredEnemyNormalizedX);
+        }
+
+        bool TrySpawnRequestedPowerup(GameObject branch, GameplayStage stage, PatternEncounterPreference pref, bool movingBranch)
+        {
+            if (Profile == null || !Profile.powerups.spawn || stage == null) return false;
+            Vector3 eligible = stage.Pickups(Profile);
+            if (movingBranch) eligible.x = 0f;
+            if (springPowerupSprite == null) eligible.x = 0f;
+            if (freezePowerupSprite == null) eligible.y = 0f;
+            if (rocketPowerupSprite == null) eligible.z = 0f;
+            if (GameplayStage.Total(eligible) <= 0f) return false;
+
+            if (pref == PatternEncounterPreference.Spring && eligible.x > 0f) return SpawnPowerup(branch, ClimbPowerup.Spring);
+            if (pref == PatternEncounterPreference.Freeze && eligible.y > 0f) return SpawnPowerup(branch, ClimbPowerup.Freeze);
+            if (pref == PatternEncounterPreference.Rocket && eligible.z > 0f) return SpawnPowerup(branch, ClimbPowerup.Rocket);
+            return SpawnPowerup(branch, (ClimbPowerup)GameplayStage.Pick(eligible, contentRandom));
+        }
+
+        void SpawnEnemy(GameObject branch, Vector3 weights, float preferredNormalizedX = -1f)
         {
             // Validate the common supporting space before choosing among eligible stage weights.
             var platform = branch.GetComponent<BoxCollider2D>();
@@ -747,7 +1209,8 @@ namespace TreeClimb
             if (type != PlatformEnemyType.Static && lastLethalPlatformIndex >= 0 &&
                 index - lastLethalPlatformIndex <= Mathf.Max(0, minimumSafePlatformsBetweenLethalEnemies))
             { EnemySafetySkips++; return; }
-            if (!TryPlaceEnemy(branch, type, lastPosition, lastHorizontalTravel, lastVerticalTravel, pendingPosition.y))
+            float nextEstimateY = hasPendingPosition ? pendingPosition.y : branch.transform.position.y + MaximumGenerationGap;
+            if (!TryPlaceEnemy(branch, type, lastPosition, lastHorizontalTravel, lastVerticalTravel, nextEstimateY, preferredNormalizedX))
             { EnemyPlacementSkips++; return; }
             lastEnemyIndex = index;
             if (type != PlatformEnemyType.Static) lastLethalPlatformIndex = index;
@@ -757,7 +1220,7 @@ namespace TreeClimb
         }
 
         bool TryPlaceEnemy(GameObject branch, PlatformEnemyType type, Vector2 arrivalPosition,
-            float arrivalTravelX, float arrivalTravelY, float nextY)
+            float arrivalTravelX, float arrivalTravelY, float nextY, float preferredNormalizedX = -1f)
         {
             var platform = branch.GetComponent<BoxCollider2D>();
             bool moving = type == PlatformEnemyType.Moving;
@@ -837,16 +1300,17 @@ namespace TreeClimb
             if (!canPlaceLeft && !canPlaceRight)
                 return false;
 
-            // Randomly select a valid side and position.
+            // Randomly select a valid side and position (or honor pattern's varied normalized X).
             float x;
+            float tX = preferredNormalizedX >= 0f ? Mathf.Clamp01(preferredNormalizedX) : (float)enemyRandom.NextDouble();
 
             if (canPlaceLeft &&
-                (!canPlaceRight || enemyRandom.NextDouble() < 0.5))
+                (!canPlaceRight || (preferredNormalizedX >= 0f ? preferredNormalizedX < 0.5f : enemyRandom.NextDouble() < 0.5)))
             {
                 x = Mathf.Lerp(
                     minX,
                     leftEnemyMax,
-                    (float)enemyRandom.NextDouble()
+                    tX
                 );
             }
             else
@@ -854,7 +1318,7 @@ namespace TreeClimb
                 x = Mathf.Lerp(
                     rightEnemyMin,
                     maxX,
-                    (float)enemyRandom.NextDouble()
+                    tX
                 );
             }
             var enemy = Instantiate(prefab);
@@ -925,7 +1389,8 @@ namespace TreeClimb
 #if UNITY_EDITOR
         void OnDrawGizmos()
         {
-            if (environment == null || !environment.showGenerationGizmos) return;
+            bool drawEnv = environment != null && environment.showGenerationGizmos;
+            if (!drawEnv && !showPatternGizmos) return;
             foreach (var branch in Platforms)
             {
                 if (branch == null) continue;
@@ -933,15 +1398,24 @@ namespace TreeClimb
                 var art = branch.GetComponentInChildren<SpriteRenderer>();
                 var mover = branch.GetComponent<PlatformerMovingPlatform>();
                 if (art == null) continue;
-                Gizmos.color = Color.yellow;
-                Gizmos.DrawSphere(MovingBranchSocket.ArtRoot(art, mover != null ? movingRoot : branchRoot), 0.06f);
-                Gizmos.color = Color.green;
+                if (drawEnv)
+                {
+                    Gizmos.color = Color.yellow;
+                    Gizmos.DrawSphere(MovingBranchSocket.ArtRoot(art, mover != null ? movingRoot : branchRoot), 0.06f);
+                }
+                Gizmos.color = branch.name.Contains("[") ? new Color(0.4f, 0.95f, 0.6f) : Color.green;
                 var bounds = surface.bounds;
                 Gizmos.DrawLine(new Vector3(bounds.min.x, bounds.max.y), new Vector3(bounds.max.x, bounds.max.y));
                 if (mover == null) continue;
                 Gizmos.color = Color.cyan;
                 Vector3 sweep = mover.axis == PlatformerMovementAxis.Horizontal ? Vector3.right : Vector3.up;
                 Gizmos.DrawWireCube(mover.PathCenter, bounds.size + sweep * mover.ActualTravelRange);
+            }
+            if (showPatternGizmos && plannedQueue.Count > 0)
+            {
+                Gizmos.color = new Color(1f, 0.8f, 0.25f, 0.85f);
+                foreach (var q in plannedQueue)
+                    Gizmos.DrawWireCube(q.sweptEnvelope.center, q.sweptEnvelope.size);
             }
         }
 #endif
