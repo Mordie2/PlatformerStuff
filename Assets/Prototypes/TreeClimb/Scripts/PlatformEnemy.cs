@@ -58,10 +58,10 @@ namespace TreeClimb
             if (frozen && TryGetComponent<PlatformEnemyShooter>(out var shooter)) shooter.CancelPendingShot();
             SetShotWarning(false);
         }
-        internal void SetShotWarning(bool warning)
+        internal void SetShotWarning(bool warning, float pulse = 0f)
         {
             if (art != null) art.color = IsFrozen ? new Color(0.45f, 0.88f, 1f) :
-                warning ? new Color(1f, 0.87f, 0.35f) : normalColor;
+                warning ? Color.Lerp(new Color(1f, .87f, .35f), new Color(1f, .98f, .88f), pulse) : normalColor;
         }
         void Start() { if (!initialized) CaptureOrigin(); }
         void OnDisable()
@@ -187,7 +187,9 @@ namespace TreeClimb
                 var shooter = GetComponent<PlatformEnemyShooter>();
                 if (shooter != null) shooter.StopAttacking();
                 player.BounceFromEnemy(stompBounceStrength);
+                int previousBonus = manager.EnemyBonusScore;
                 manager.AwardEnemyBonus(killScoreReward);
+                player.Feedback?.Stomp(transform.position, manager.EnemyBonusScore - previousBonus);
                 Destroy(gameObject);
                 return;
             }

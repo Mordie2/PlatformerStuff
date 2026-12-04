@@ -999,6 +999,7 @@ namespace TreeClimb
         {
             FreezeRemaining = Mathf.Max(0.1f, freezeDuration);
             player.ShowFreeze(sprite);
+            player.Feedback?.FreezeStart(freezeRadius);
             // Resolve existing threats in the pickup callback. Later arrivals check the
             // same aura during their own physics steps, including newly spawned threats.
             GetComponentsInChildren(false, freezeTargets);

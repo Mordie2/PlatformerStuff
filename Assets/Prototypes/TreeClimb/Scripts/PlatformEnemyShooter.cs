@@ -63,13 +63,17 @@ namespace TreeClimb
                 return;
             }
             remaining -= Time.fixedDeltaTime;
-            enemy.SetShotWarning(remaining > 0f && remaining <= anticipation);
+            var feedback = target.Feedback;
+            float pulse = feedback != null && feedback.Active && feedback.pulseShooters ?
+                Mathf.PingPong((anticipation - remaining) * 7f, 1f) : 0f;
+            enemy.SetShotWarning(remaining > 0f && remaining <= anticipation, pulse);
             if (remaining > 0f) return;
             remaining = Mathf.Max(0.1f, fireInterval);
             var direction = aim.normalized;
             float muzzleOffset = Mathf.Min(enemy.CurrentPhysicsBounds.extents.magnitude + projectileSize * 0.5f + 0.025f, aim.magnitude * 0.5f);
             var projectile = Instantiate(projectilePrefab, origin + direction * muzzleOffset, Quaternion.identity, generator.transform);
             projectile.Configure(this, enemy, generator, direction * projectileSpeed, projectileLifetime, projectileSize);
+            feedback?.Fire(projectile.transform.position);
             ShotsFired++;
         }
         static bool Visible(Camera camera, Vector3 point)

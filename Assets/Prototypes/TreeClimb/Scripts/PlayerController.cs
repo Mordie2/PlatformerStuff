@@ -26,6 +26,9 @@ namespace TreeClimb
         [Min(0f), Tooltip("Response per second; 0 disables smoothing.")]
         public float tiltSmoothing = 10f;
 
+        internal ClimbFeedback Feedback { get; set; }
+        public event System.Action<Vector2, float> BranchBounced;
+        public event System.Action<Vector2> SpringActivated;
         public Rigidbody2D Body { get; private set; }
         public int BounceCount { get; private set; }
         public bool IsAlive { get; private set; }
@@ -54,6 +57,7 @@ namespace TreeClimb
             flightGenerator = generator;
             flightRemaining = duration;
             knockbackUntil = 0f;
+            Feedback?.RocketStart();
             ShowPowerup(ref powerupVisual, generator.DebugRocketSprite, Vector3.down, "Active rocket");
         }
 
@@ -166,6 +170,7 @@ namespace TreeClimb
         {
             if (IsPaused == paused) return;
             IsPaused = paused;
+            Feedback?.SetPaused(paused);
             ResetInput();
             if (paused)
             {
@@ -188,6 +193,7 @@ namespace TreeClimb
         public void ResetRun(Vector2 position, bool playing)
         {
             IsPaused = false;
+            Feedback?.ResetFeedback();
             if (Body == null) Body = GetComponent<Rigidbody2D>();
             Body.simulated = false;
             Teleport(position);
@@ -300,14 +306,19 @@ namespace TreeClimb
             if (mover != null && feetBeforePhysics < mover.StepStartTop - Physics2D.defaultContactOffset * 2f) return;
             var breakable = collision.collider.GetComponent<PlatformerBreakablePlatform>();
             if (breakable != null && breakable.IsBreaking) return;
-            foreach (var contact in collision.contacts)
+            for (int i = 0; i < collision.contactCount; i++)
             {
+                var contact = collision.GetContact(i);
                 if (contact.normal.y < 0.5f) continue;
                 var pickup = collision.collider.GetComponentInChildren<LeafPowerup>();
-                if (pickup == null || !pickup.TryLandOnBase(this))
+                bool springLanding = pickup != null && pickup.TryLandOnBase(this);
+                if (!springLanding)
                     ApplyBounce(HasBoost ? boostedBounceSpeed : bounceSpeed, false);
                 bouncedContacts.Add(collision.collider);
                 if (mover != null) mover.ReleaseBouncingPlayer();
+                float impact = platformVelocityY - incomingVelocityY;
+                Feedback?.Land(contact.point, impact, collision.collider, springLanding);
+                BranchBounced?.Invoke(contact.point, impact);
                 if (breakable != null) breakable.OnPlayerBounce();
                 break;
             }
@@ -346,6 +357,9 @@ namespace TreeClimb
         internal void BounceFromSpring()
         {
             ApplyBounce(bounceSpeed * springSpeedMultiplier, false);
+            Vector2 point = new Vector2(Body.position.x, playerShape.bounds.min.y);
+            Feedback?.Spring(point);
+            SpringActivated?.Invoke(point);
         }
         // Check horizontal overlap at the instant descending feet cross the top.
         internal bool CrossesTop(Bounds target, Vector2 targetVelocity)
@@ -370,6 +384,7 @@ namespace TreeClimb
             knockbackUntil = 0f;
             // Start climbing on collection, including when caught on the way down.
             Body.linearVelocity = new Vector2(Body.linearVelocity.x, Mathf.Max(rocketSpeed * 0.35f, Body.linearVelocity.y));
+            Feedback?.RocketStart();
             ShowPowerup(ref powerupVisual, sprite, Vector3.down, "Active rocket");
         }
         internal void ShowFreeze(Sprite sprite) => ShowPowerup(ref freezeVisual, sprite, Vector3.up, "Freeze aura");
@@ -383,7 +398,8 @@ namespace TreeClimb
             {
                 visual = new GameObject(visualName).AddComponent<SpriteRenderer>();
                 visual.transform.SetParent(transform, false);
-                if (TryGetComponent<SpriteRenderer>(out var art))
+                var art = GetComponentInChildren<SpriteRenderer>();
+                if (art != null)
                 {
                     visual.sharedMaterial = art.sharedMaterial;
                     visual.sortingLayerID = art.sortingLayerID;
@@ -426,6 +442,7 @@ namespace TreeClimb
         public void Stop()
         {
             IsAlive = false;
+            Feedback?.ResetFeedback();
             ClearPowerups();
             ResetInput();
             Body.linearVelocity = Vector2.zero;

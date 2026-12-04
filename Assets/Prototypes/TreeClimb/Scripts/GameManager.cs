@@ -103,6 +103,7 @@ namespace TreeClimb
             startingPosition = player.transform.position;
             cameraController = viewCamera.GetComponent<CameraController>();
             cameraController.CaptureStart();
+            player.Feedback = GetComponent<ClimbFeedback>();
             platformGenerator.gameManager = this;
             platformGenerator.Initialize();
             if (interfaceView != null) platformGenerator.ShowStartLayout(true);
@@ -173,6 +174,7 @@ namespace TreeClimb
             UpdateHeightScore();
             State = PlatformerRunState.GameOver;
             player.Stop();
+            player.Feedback?.Shake(1f);
             platformGenerator.EndEncounters();
             int xp = practiceRun ? 0 : RunProfile != null ? RunProfile.XpAtScore(Score) : CalculateXp(Score);
             var result = new PlatformerRunResult(Score, MaximumHeight, xp, practiceRun ? null : collectibleRewards.FinishRun(Score));

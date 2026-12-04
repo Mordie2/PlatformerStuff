@@ -88,16 +88,16 @@ MonoBehaviour:
     xp:
     - minimumScore: 0
       xp: 5
-    - minimumScore: 500
+    - minimumScore: 5000
       xp: 10
-    - minimumScore: 1000
+    - minimumScore: 10000
       xp: 15
-    - minimumScore: 2000
+    - minimumScore: 25000
       xp: 20
-    - minimumScore: 3000
+    - minimumScore: 50000
       xp: 30
     collectibles:
-      scoreMilestones: f4010000e8030000d0070000b80b0000
+      scoreMilestones: 8813000010270000a861000050c30000
       firstMilestoneChance: 1
       repeatMilestoneChance: 0.15
       collectibles:
@@ -260,7 +260,7 @@ MonoBehaviour:
     maximumVerticalSpacing: 2.4
     enemies: 7
     enemyChance: 0.34
-    enemyWeights: {x: 50, y: 35, z: 15}
+    enemyWeights: {x: 50, y: 35, z: 6.47}
     pickups: 7
     pickupChance: 0.06
     pickupWeights: {x: 50, y: 10, z: 40}
@@ -279,7 +279,7 @@ MonoBehaviour:
     maximumVerticalSpacing: 2.65
     enemies: 7
     enemyChance: 0.38
-    enemyWeights: {x: 40, y: 35, z: 25}
+    enemyWeights: {x: 40, y: 35, z: 7.6}
     pickups: 7
     pickupChance: 0.05
     pickupWeights: {x: 45, y: 10, z: 45}
@@ -298,7 +298,7 @@ MonoBehaviour:
     maximumVerticalSpacing: 3
     enemies: 7
     enemyChance: 0.44
-    enemyWeights: {x: 30, y: 35, z: 35}
+    enemyWeights: {x: 30, y: 35, z: 7.7}
     pickups: 7
     pickupChance: 0.05
     pickupWeights: {x: 45, y: 10, z: 45}
@@ -317,7 +317,7 @@ MonoBehaviour:
     maximumVerticalSpacing: 3.55
     enemies: 7
     enemyChance: 0.5
-    enemyWeights: {x: 25, y: 30, z: 45}
+    enemyWeights: {x: 25, y: 30, z: 41.25}
     pickups: 7
     pickupChance: 0.05
     pickupWeights: {x: 45, y: 10, z: 45}
