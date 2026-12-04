@@ -1,0 +1,431 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace TreeClimb
+{
+    public enum SceneryTextureMode
+    {
+        Grayscale = 0,
+        FullColor = 1
+    }
+
+    [ExecuteAlways, DefaultExecutionOrder(100)]
+    public class ClimbEnvironment : MonoBehaviour
+    {
+        public Camera viewCamera;
+        public TrunkProfile trunk = new TrunkProfile();
+        [Header("Bark")]
+        public Shader sceneryShader;
+        public Texture2D barkTexture;
+        public Color barkShadow = new Color(0.20f, 0.13f, 0.12f);
+        public Color barkLight = new Color(0.59f, 0.42f, 0.28f);
+        [Min(2)] public float barkRepeatHeight = 16f;
+        [Range(0, 1)] public float barkDetail = 0.85f;
+
+        public SceneryTextureMode barkMode;
+
+        public Color barkTint = Color.white;
+
+        [Range(0, 1)]
+        public float barkShadeStrength = 0.5f;
+
+        [Header("Forest layers (far, middle, near)")]
+        public Texture2D farForest, middleForest, nearForest;
+        public Color farColor = new Color(0.43f, 0.59f, 0.56f);
+        public Color middleColor = new Color(0.28f, 0.46f, 0.43f);
+        public Color nearColor = new Color(0.16f, 0.33f, 0.32f);
+        public Vector3 parallax = new Vector3(0.12f, 0.33f, 0.58f);
+        public Vector3 layerRepeatHeight = new Vector3(27f, 37f, 22f);
+        [Range(0, 1)] public float vegetationDensity = 0.86f;
+
+        public SceneryTextureMode farMode;
+        public SceneryTextureMode middleMode;
+        public SceneryTextureMode nearMode;
+
+        [Range(0, 1)]
+        public float forestTintStrength = 0f;
+
+        [Header("Height progression")]
+        public Color lowerSky = new Color(0.44f, 0.61f, 0.55f);
+        public Color canopySky = new Color(0.71f, 0.86f, 0.93f);
+        public Color sunlight = new Color(0.98f, 0.89f, 0.68f);
+        public Vector2 canopyHeights = new Vector2(30, 190);
+
+
+        [Header("Layer Opacity")]
+        public Vector3 lowerLayerOpacity =
+            new Vector3(0.80f, 0.86f, 0.84f);
+
+        public Vector3 canopyLayerOpacity =
+            new Vector3(0.33f, 0.30f, 0.34f);
+
+        [Header("Canopy Palette")]
+        public bool useCanopyPalette = false;
+
+        public Color canopyFarColor =
+            new Color(0.65f, 0.76f, 0.82f);
+
+        public Color canopyMiddleColor =
+            new Color(0.42f, 0.60f, 0.66f);
+
+        public Color canopyNearColor =
+            new Color(0.30f, 0.48f, 0.49f);
+
+        [Header("Atmospheric Effects")]
+        [Range(0f, 3f)]
+        public float sunlightIntensity = 1f;
+
+        [Range(0f, 1f)]
+        public float topShading = 0.65f;
+
+        [Range(0f, 1f)]
+        public float skyGradientStrength = 0.14f;
+
+        [Range(0f, 0.5f)]
+        public float forestDistortion = 0.10f;
+
+        public Vector2 nearLayerFade =
+            new Vector2(2.4f, 5.2f);
+
+
+        [Header("Editor preview")]
+        public bool showGenerationGizmos;
+
+        [Header("Scenery Profile")]
+        public SceneryProfile sceneryProfile;
+
+        private SceneryProfile renderedProfile;
+        private float renderedBarkRepeatHeight = -1f;
+
+        public Vector2 EffectiveCanopyHeights =>
+            sceneryProfile != null
+                ? sceneryProfile.canopyHeights
+                : canopyHeights;
+
+        public float EffectiveBarkRepeatHeight =>
+            sceneryProfile != null
+                ? sceneryProfile.barkRepeatHeight
+                : barkRepeatHeight;
+
+        class Strip
+        {
+            public Mesh mesh;
+            public int index = int.MinValue;
+        }
+        readonly List<Strip> strips = new List<Strip>();
+        Material bark, forest;
+        Transform sky;
+        Mesh quad;
+        GameObject generated;
+        bool dirty = true;
+        int renderedSeed;
+        readonly Vector3[] vertices = new Vector3[(TrunkProfile.Subdivisions + 1) * 2];
+        readonly Vector2[] uvs = new Vector2[(TrunkProfile.Subdivisions + 1) * 2];
+        public int ActiveSegmentCount => strips.Count;
+
+        static readonly int PreviewHeightOffsetId = Shader.PropertyToID("_PreviewHeightOffset");
+        static readonly int EyeYId = Shader.PropertyToID("_EyeY");
+        static readonly int HalfViewId = Shader.PropertyToID("_HalfView");
+        static readonly int SceneryQualityId = Shader.PropertyToID("_SceneryQuality");
+        static readonly int MainTexId = Shader.PropertyToID("_MainTex");
+        static readonly int BarkDarkId = Shader.PropertyToID("_BarkDark");
+        static readonly int BarkLightId = Shader.PropertyToID("_BarkLight");
+        static readonly int BarkTintId = Shader.PropertyToID("_BarkTint");
+        static readonly int DetailId = Shader.PropertyToID("_Detail");
+        static readonly int BarkShadeStrengthId = Shader.PropertyToID("_BarkShadeStrength");
+        static readonly int BarkModeId = Shader.PropertyToID("_BarkMode");
+        static readonly int FarId = Shader.PropertyToID("_Far");
+        static readonly int MiddleId = Shader.PropertyToID("_Middle");
+        static readonly int NearId = Shader.PropertyToID("_Near");
+        static readonly int FarModeId = Shader.PropertyToID("_FarMode");
+        static readonly int MiddleModeId = Shader.PropertyToID("_MiddleMode");
+        static readonly int NearModeId = Shader.PropertyToID("_NearMode");
+        static readonly int FarColorId = Shader.PropertyToID("_FarColor");
+        static readonly int MidColorId = Shader.PropertyToID("_MidColor");
+        static readonly int NearColorId = Shader.PropertyToID("_NearColor");
+        static readonly int LowSkyId = Shader.PropertyToID("_LowSky");
+        static readonly int HighSkyId = Shader.PropertyToID("_HighSky");
+        static readonly int SunId = Shader.PropertyToID("_Sun");
+        static readonly int ParallaxId = Shader.PropertyToID("_Parallax");
+        static readonly int RepeatsId = Shader.PropertyToID("_Repeats");
+        static readonly int DensityId = Shader.PropertyToID("_Density");
+        static readonly int ForestTintStrengthId = Shader.PropertyToID("_ForestTintStrength");
+        static readonly int UVBendId = Shader.PropertyToID("_UVBend");
+        static readonly int CanopyId = Shader.PropertyToID("_Canopy");
+        static readonly int LowerLayerOpacityId = Shader.PropertyToID("_LowerLayerOpacity");
+        static readonly int CanopyLayerOpacityId = Shader.PropertyToID("_CanopyLayerOpacity");
+        static readonly int CanopyPaletteEnabledId = Shader.PropertyToID("_CanopyPaletteEnabled");
+        static readonly int CanopyFarColorId = Shader.PropertyToID("_CanopyFarColor");
+        static readonly int CanopyMiddleColorId = Shader.PropertyToID("_CanopyMiddleColor");
+        static readonly int CanopyNearColorId = Shader.PropertyToID("_CanopyNearColor");
+        static readonly int SunStrengthId = Shader.PropertyToID("_SunStrength");
+        static readonly int TopShadeId = Shader.PropertyToID("_TopShade");
+        static readonly int SkyGradientStrengthId = Shader.PropertyToID("_SkyGradientStrength");
+        static readonly int NearFadeId = Shader.PropertyToID("_NearFade");
+        static readonly int SeedId = Shader.PropertyToID("_Seed");
+
+        [System.NonSerialized] public bool sceneryRenderingEnabled = true;
+
+        void OnValidate() => dirty = true;
+        void OnEnable()
+        {
+            dirty = true;
+            ClimbQualitySettings.QualityChanged += OnQualityChanged;
+        }
+        void OnQualityChanged(ClimbQualityLevel _) => dirty = true;
+        void LateUpdate() => Refresh();
+        public void Refresh()
+        {
+            if (viewCamera == null || sceneryShader == null) return;
+            using (ClimbProfilerMarkers.SceneryRefresh.Auto())
+            {
+                if (generated == null)
+                {
+                    generated = new GameObject("Generated forest");
+                    generated.hideFlags = HideFlags.HideAndDontSave;
+                    generated.transform.SetParent(transform, false);
+                    bark = new Material(sceneryShader) { hideFlags = HideFlags.HideAndDontSave };
+                    forest = new Material(sceneryShader) { hideFlags = HideFlags.HideAndDontSave };
+                    quad = new Mesh { name = "Forest viewport", hideFlags = HideFlags.HideAndDontSave };
+                    quad.vertices = new[] { new Vector3(-1,-1), new Vector3(1,-1), new Vector3(-1,1), new Vector3(1,1) };
+                    quad.triangles = new[] { 0,2,1,1,2,3 };
+                    sky = CreateRenderer("Forest layers", quad, forest, -30);
+                    dirty = true;
+                }
+                if (generated.activeSelf != sceneryRenderingEnabled)
+                    generated.SetActive(sceneryRenderingEnabled);
+                if (!sceneryRenderingEnabled) return;
+
+                dirty |= renderedSeed != trunk.seed;
+                dirty |= renderedProfile != sceneryProfile;
+                dirty |= !Mathf.Approximately(renderedBarkRepeatHeight, EffectiveBarkRepeatHeight);
+
+                if (dirty || !Application.isPlaying)
+                {
+                    renderedSeed = trunk.seed;
+                    renderedProfile = sceneryProfile;
+                    renderedBarkRepeatHeight = EffectiveBarkRepeatHeight;
+                    ApplyVisualSettings();
+                }
+                Vector3 eye = viewCamera.transform.position;
+                float half = viewCamera.orthographicSize;
+                sky.position = new Vector3(eye.x, eye.y, 2);
+                sky.localScale = new Vector3(half * viewCamera.aspect + 0.02f, half + 0.02f, 1);
+                float previewOffset = 0f;
+
+#if UNITY_EDITOR
+                if (!Application.isPlaying && previewHeightEnabled)
+                    previewOffset = previewHeight - eye.y;
+#endif
+
+                forest.SetFloat(PreviewHeightOffsetId, previewOffset);
+                forest.SetFloat(EyeYId, eye.y + previewOffset);
+                forest.SetFloat(HalfViewId, half);
+                SceneryAtmosphere.ApplyAltitude(forest, sceneryProfile ? sceneryProfile.atmosphere : null,
+                    eye.y + previewOffset - EffectiveCanopyHeights.x);
+                float height = trunk.RowHeight * TrunkProfile.Subdivisions;
+                int first = Mathf.FloorToInt((eye.y - half) / height) - 1;
+                int count = Mathf.CeilToInt(2f * half / height) + 4;
+                while (strips.Count < count)
+                {
+                    var mesh = new Mesh { name = "Bark strip", hideFlags = HideFlags.HideAndDontSave };
+                    mesh.MarkDynamic();
+                    CreateRenderer("Bark strip", mesh, bark, -10).localPosition = Vector3.forward;
+                    strips.Add(new Strip { mesh = mesh });
+                }
+                // Keep the high-water camera capacity and reuse its slots in either direction.
+                for (int i = first; i < first + strips.Count; i++)
+                {
+                    int slot = (i % strips.Count + strips.Count) % strips.Count;
+                    var strip = strips[slot];
+                    if (!dirty && strip.index == i) continue;
+                    strip.index = i;
+                    BuildStrip(strip.mesh, i);
+                }
+                dirty = false;
+            }
+        }
+
+
+        private void ApplyVisualSettings()
+        {
+            SceneryProfile p = sceneryProfile;
+            if (p != null) p.atmosphere?.ApplyStyle(forest);
+            float quality = Application.isPlaying ? ClimbQualitySettings.CurrentConfig.sceneryQuality : 2f;
+            forest.SetFloat(SceneryQualityId, quality);
+            bark.SetFloat(SceneryQualityId, quality);
+
+            // Bark
+            bark.SetTexture(MainTexId, p != null ? p.barkTexture : barkTexture);
+            bark.SetColor(BarkDarkId, p != null ? p.barkShadow : barkShadow);
+            bark.SetColor(BarkLightId, p != null ? p.barkLight : barkLight);
+            bark.SetColor(BarkTintId, p != null ? p.barkTint : barkTint);
+            bark.SetFloat(DetailId, p != null ? p.barkDetail : barkDetail);
+            bark.SetFloat(BarkShadeStrengthId, p != null ? p.barkShadeStrength : barkShadeStrength);
+            bark.SetFloat(BarkModeId, (float)(p != null ? p.barkMode : barkMode));
+
+            // Forest textures
+            forest.EnableKeyword("CLIMB_FOREST");
+            forest.SetTexture(FarId, p != null ? p.farForest : farForest);
+            forest.SetTexture(MiddleId, p != null ? p.middleForest : middleForest);
+            forest.SetTexture(NearId, p != null ? p.nearForest : nearForest);
+
+            // Texture modes
+            forest.SetFloat(FarModeId, (float)(p != null ? p.farMode : farMode));
+            forest.SetFloat(MiddleModeId, (float)(p != null ? p.middleMode : middleMode));
+            forest.SetFloat(NearModeId, (float)(p != null ? p.nearMode : nearMode));
+
+            // Forest palette
+            SetForestColor(FarColorId, p != null ? p.farColor : farColor);
+            SetForestColor(MidColorId, p != null ? p.middleColor : middleColor);
+            SetForestColor(NearColorId, p != null ? p.nearColor : nearColor);
+
+            // Sky and sunlight
+            SetForestColor(LowSkyId, p != null ? p.lowerSky : lowerSky);
+            SetForestColor(HighSkyId, p != null ? p.canopySky : canopySky);
+            SetForestColor(SunId, p != null ? p.sunlight : sunlight);
+
+            // Layer transformations
+            forest.SetVector(ParallaxId, p != null ? p.parallax : parallax);
+            forest.SetVector(RepeatsId, p != null ? p.layerRepeatHeight : layerRepeatHeight);
+            forest.SetFloat(DensityId, p != null ? p.vegetationDensity : vegetationDensity);
+            forest.SetFloat(ForestTintStrengthId, p != null ? p.forestTintStrength : forestTintStrength);
+            forest.SetFloat(UVBendId, p != null ? p.forestDistortion : forestDistortion);
+
+            // Height progression
+            Vector2 heights = EffectiveCanopyHeights;
+            forest.SetVector(CanopyId, new Vector4(heights.x, Mathf.Max(heights.x + 1f, heights.y), 0f, 0f));
+            forest.SetVector(LowerLayerOpacityId, p != null ? p.lowerLayerOpacity : lowerLayerOpacity);
+            forest.SetVector(CanopyLayerOpacityId, p != null ? p.canopyLayerOpacity : canopyLayerOpacity);
+
+            bool usePalette = p != null ? p.useCanopyPalette : useCanopyPalette;
+            forest.SetFloat(CanopyPaletteEnabledId, usePalette ? 1f : 0f);
+            SetForestColor(CanopyFarColorId, p != null ? p.canopyFarColor : canopyFarColor);
+            SetForestColor(CanopyMiddleColorId, p != null ? p.canopyMiddleColor : canopyMiddleColor);
+            SetForestColor(CanopyNearColorId, p != null ? p.canopyNearColor : canopyNearColor);
+
+            // Lighting
+            forest.SetFloat(SunStrengthId, p != null ? p.sunlightIntensity : sunlightIntensity);
+            forest.SetFloat(TopShadeId, p != null ? p.topShading : topShading);
+            forest.SetFloat(SkyGradientStrengthId, p != null ? p.skyGradientStrength : skyGradientStrength);
+
+            // Near vegetation exclusion zone
+            Vector2 fade = p != null ? p.nearLayerFade : nearLayerFade;
+            float fadeStart = Mathf.Max(0f, fade.x);
+            forest.SetVector(NearFadeId, new Vector4(fadeStart, Mathf.Max(fadeStart + 0.01f, fade.y), 0f, 0f));
+
+            // Procedural sampling seed
+            float seedOffset = (uint)trunk.seed % 1021 * 0.371f;
+            forest.SetFloat(SeedId, seedOffset);
+            bark.SetFloat(SeedId, seedOffset);
+        }
+
+        void SetForestColor(int propertyId, Color color)
+        {
+            forest.SetVector(propertyId, QualitySettings.activeColorSpace == ColorSpace.Linear ? color.linear : color);
+        }
+
+        static readonly int[] stripTriangles = BuildIndices();
+        static int[] BuildIndices()
+        {
+            var indices = new int[6 * TrunkProfile.Subdivisions];
+            for (int i = 0; i < TrunkProfile.Subdivisions; i++)
+            {
+                int v = 2 * i, t = 6 * i;
+                indices[t] = v; indices[t+1] = v+2; indices[t+2] = v+1;
+                indices[t+3] = v+1; indices[t+4] = v+2; indices[t+5] = v+3;
+            }
+            return indices;
+        }
+        void BuildStrip(Mesh mesh, int index)
+        {
+            for (int i = 0; i <= TrunkProfile.Subdivisions; i++)
+            {
+                int row = index * TrunkProfile.Subdivisions + i;
+                var edges = trunk.Row(row);
+                float y = row * trunk.RowHeight;
+                vertices[2*i] = new Vector3(edges.x, y, 0);
+                vertices[2*i+1] = new Vector3(edges.y, y, 0);
+                float v = y / Mathf.Max(
+                    2f,
+                    EffectiveBarkRepeatHeight
+                );
+                uvs[i*2] = new Vector2(0, v);
+                uvs[i*2+1] = new Vector2(1, v);
+            }
+            bool fresh = mesh.vertexCount == 0;
+            mesh.vertices = vertices;
+            mesh.uv = uvs;
+            if (fresh) mesh.triangles = stripTriangles;
+            mesh.RecalculateBounds();
+        }
+        Transform CreateRenderer(string label, Mesh mesh, Material material, int order)
+        {
+            var node = new GameObject(label, typeof(MeshFilter), typeof(MeshRenderer));
+            node.hideFlags = HideFlags.HideAndDontSave;
+            node.transform.SetParent(generated.transform, false);
+            node.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = node.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.sortingOrder = order;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            return node.transform;
+        }
+        void OnDisable()
+        {
+            ClimbQualitySettings.QualityChanged -= OnQualityChanged;
+            foreach (var strip in strips) Release(strip.mesh);
+            strips.Clear();
+            Release(quad); Release(bark); Release(forest); Release(generated);
+            generated = null;
+        }
+        static void Release(Object item)
+        {
+            if (item == null) return;
+            if (Application.isPlaying) Destroy(item); else DestroyImmediate(item);
+        }
+#if UNITY_EDITOR
+        [ContextMenu("Preview Next Forest Seed")]
+        void NextSeed()
+        {
+            UnityEditor.Undo.RecordObject(this, "Preview forest seed");
+            trunk.seed++;
+            dirty = true;
+            UnityEditor.EditorUtility.SetDirty(this);
+            UnityEditor.EditorApplication.QueuePlayerLoopUpdate();
+            UnityEditor.SceneView.RepaintAll();
+        }
+        void OnDrawGizmos()
+        {
+            if (!showGenerationGizmos || viewCamera == null) return;
+            float half = viewCamera.orthographicSize + 2;
+            int start = Mathf.FloorToInt((viewCamera.transform.position.y-half)/trunk.RowHeight);
+            int end = Mathf.CeilToInt((viewCamera.transform.position.y+half)/trunk.RowHeight);
+            for (int i=start; i<end; i++)
+            {
+                var a = trunk.Row(i); var b = trunk.Row(i+1);
+                float y=i*trunk.RowHeight, next=y+trunk.RowHeight;
+                Gizmos.color=Color.green;
+                Gizmos.DrawLine(new Vector3(a.x,y),new Vector3(b.x,next));
+                Gizmos.DrawLine(new Vector3(a.y,y),new Vector3(b.y,next));
+                Gizmos.color=Color.cyan;
+                Gizmos.DrawLine(new Vector3((a.x+a.y)/2,y),new Vector3((b.x+b.y)/2,next));
+                if (i % TrunkProfile.Subdivisions == 0) Gizmos.DrawLine(new Vector3(a.x,y),new Vector3(a.y,y));
+            }
+        }
+
+        [System.NonSerialized]
+        public bool previewHeightEnabled;
+
+        [System.NonSerialized]
+        public float previewHeight;
+#endif
+
+        public void InvalidateScenery()
+        {
+            dirty = true;
+        }
+    }
+}

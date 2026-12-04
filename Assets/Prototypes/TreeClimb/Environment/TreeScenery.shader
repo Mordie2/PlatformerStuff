@@ -96,6 +96,9 @@ Properties
     [HideInInspector]
     _PreviewHeightOffset ("Preview Height Offset", Float) = 0
 
+    [HideInInspector]
+    _SceneryQuality ("Scenery Quality", Float) = 2
+
 
 }
 
@@ -122,6 +125,7 @@ Properties
             float _BarkShadeStrength;
             float _ForestTintStrength;
             float _PreviewHeightOffset;
+            float _SceneryQuality;
 
             float4 _LowerLayerOpacity;
             float4 _CanopyLayerOpacity;
@@ -173,8 +177,9 @@ Properties
                     + _EyeY * parallax
                 ) / repeat;
 
-                float distortion =
-                    _UVBend * sin(y * 2.7 + phase);
+                float distortion = _SceneryQuality >= 0.5
+                    ? _UVBend * sin(y * 2.7 + phase)
+                    : 0.0;
 
                 float x =
                     world.x / (repeat * .75)
@@ -355,25 +360,32 @@ Properties
                         // A uniform branch skips all three forest texture reads there.
                         bool drawForest = _EyeY - _HalfView - .03 < _Canopy.y
                             || any(_CanopyLayerOpacity.xyz > 0);
-                        UNITY_BRANCH if (drawForest)
+                        UNITY_BRANCH if (drawForest && opacity.x > 0.001)
                         {
                             half4 far = tex2D(_Far, layerUV(world, _Parallax.x, _Repeats.x, _Seed));
                             sky = BlendForestLayer(sky, far, farTint, _FarMode, opacity.x);
                         }
 
-                        UNITY_BRANCH if (_AirWeights.x > 0) sky = Haze(sky, local);
+                        UNITY_BRANCH if (_AirWeights.x > 0 && _SceneryQuality >= 0.5) sky = Haze(sky, local);
 
                         UNITY_BRANCH if (drawForest)
                         {
-                            half4 mid = tex2D(_Middle, layerUV(world, _Parallax.y, _Repeats.y, _Seed * .73 + .19));
-                            sky = BlendForestLayer(sky, mid, middleTint, _MiddleMode, opacity.y * _Density);
+                            if (opacity.y * _Density > 0.001)
+                            {
+                                half4 mid = tex2D(_Middle, layerUV(world, _Parallax.y, _Repeats.y, _Seed * .73 + .19));
+                                sky = BlendForestLayer(sky, mid, middleTint, _MiddleMode, opacity.y * _Density);
+                            }
 
                             float margin = smoothstep(_NearFade.x, max(_NearFade.x + .01, _NearFade.y), abs(world.x));
-                            half4 nearLayer = tex2D(_Near, layerUV(world, _Parallax.z, _Repeats.z, _Seed * .27 + .38));
-                            sky = BlendForestLayer(sky, nearLayer, nearTint, _NearMode, opacity.z * margin * _Density);
+                            float nearAlpha = opacity.z * margin * _Density;
+                            if (nearAlpha > 0.001)
+                            {
+                                half4 nearLayer = tex2D(_Near, layerUV(world, _Parallax.z, _Repeats.z, _Seed * .27 + .38));
+                                sky = BlendForestLayer(sky, nearLayer, nearTint, _NearMode, nearAlpha);
+                            }
                         }
 
-                        UNITY_BRANCH if (_AirWeights.w > 0) sky = Motes(sky, local);
+                        UNITY_BRANCH if (_AirWeights.w > 0 && _SceneryQuality >= 0.5) sky = Motes(sky, local);
 
                         // Optional upper-screen darkening.
                         sky *= 1.0 - _TopShade * (1.0 - _SkyWeights.x)

@@ -1,0 +1,37 @@
+# TreeClimb Project Map
+
+Root folder: `Assets/Prototypes/TreeClimb/` (scene entrypoint: `TreeClimb.unity`).
+
+## 1. Code Organization
+
+### `Scripts/` (`Assembly-CSharp`)
+- `Scripts/Core/`: `GameManager.cs`, `GameplayProfile.cs`, `MobileFrameRate.cs`, `PlatformerEventSystemScope.cs`, `ClimbQualitySettings.cs`, `ClimbAudioEvents.cs`
+- `Scripts/Player/`: `PlayerController.cs`, `CameraController.cs`
+- `Scripts/Platforms/`: `PlatformGenerator.cs`, `PlatformerMovingPlatform.cs`, `PlatformerBreakablePlatform.cs`, `MovingBranchSocket.cs`
+- `Scripts/Patterns/`: `EncounterDirector.cs`, `PatternPlanner.cs`, `PatternReachability.cs`, `PatternData.cs`, `PlannedSlot.cs`, `PlannerContext.cs`, `PatternDebugOverlay.cs`
+- `Scripts/Enemies/`: `PlatformEnemy.cs`, `PlatformEnemyShooter.cs`, `EnemyDifficultyStage.cs`, `EnemyProjectile.cs`, `EnemyProjectilePool.cs`
+- `Scripts/Powerups/`: `LeafPowerup.cs`
+- `Scripts/Progression/`: `ClimbScores.cs`, `PlatformerCollectibleRewards.cs`, `PlatformerRunResult.cs`
+- `Scripts/Environment/`: `ClimbEnvironment.cs`, `SceneryAtmosphere.cs`, `SceneryProfile.cs`, `TrunkProfile.cs`
+- `Scripts/Presentation/`: `ClimbFeedback.cs`
+- `Scripts/UI/`: `TreeClimbUI.cs`, `PlatformerSafeArea.cs`, `PlatformerTouchButton.cs`
+- `Scripts/Diagnostics/`: `ClimbProfilerMarkers.cs`, `PerformanceMonitor.cs`, `FPSCounter.cs`
+
+### `Editor/` (`Assembly-CSharp-Editor`)
+- `Editor/GameplayDesigner/`: `GameplayDesignerWindow.cs`, `PatternDesignerTab.cs`, `PatternPreviewRenderer.cs`
+- `Editor/SceneryDesigner/`: `SceneryViewWindow.cs`, `ClimbEnvironmentSaveHandler.cs`, `TreeSceneryShaderGUI.cs`
+- `Editor/Inspectors/`: `PlatformGeneratorEditor.cs`, `PlatformEnemyShooterEditor.cs`, `ClimbEnvironmentEditor.cs`, `EnemyDifficultyStageDrawer.cs`
+- `Editor/Setup/`: `PrototypeSetup.cs`, `PlatformerMobileSetup.cs`, `StaticEnemySetup.cs`, `EnemyDifficultySetup.cs`
+- `Editor/Verification/`:
+  - Patterns & optimization: `PlatformerPatternVerification.cs`, `TreeClimbOptimizationVerification.cs`
+  - Feature suites: `PrototypeVerification.cs`, `PlatformerPlatformVerification.cs`, `PlatformerVerticalVerification.cs`, `PlatformerEnemyVerification.cs`, `PlatformerMovingEnemyVerification.cs`, `PlatformerShootingEnemyVerification.cs`, `PlatformerEnemyDifficultyVerification.cs`, `EnemyDifficultyBuildVerification.cs`, `EnemyVerificationSettings.cs`, `PlatformerProgressionVerification.cs`, `ForestVerification.cs`
+
+## 2. Content & Prefabs
+
+- **Scene & Root Prefabs**: `TreeClimb.unity`, `Branch.prefab`, `StaticEnemy.prefab`, `MovingEnemy.prefab`, `ShootingEnemy.prefab`, `EnemyProjectile.prefab`, `Square.png`, `FlatSprite.mat`
+- **`Gameplay/`**: `DefaultGameplay.asset` (active production Balanced profile), `SandboxGameplay.asset`, `Test.asset`
+- **`Environment/`**: `TreeScenery.shader`, `SkyAtmosphere.cginc`, `TreeScenery_Test.mat`, textures (`Bark.png`, `CanopyFronds.png`, `DistantWoods.png`, `ForestTrunks.png`), and `Profiles/` (`Test.asset` referenced by `TreeClimb.unity`, `Init.asset`)
+- **`Assets/`**: Gameplay & sky sprites (`Branch platform *.png`, `moving platform sketch.png`, `*Enemy.png`, `* powerup.png`, `cloud day.png`, `testcanopy*.png`, `Layered Misty Forest Canopy.png`)
+- **`Feedback/`**: Particle & fleck feedback (`Fleck.png`, `Flecks.mat`, `Frost.prefab`, `Landing.prefab`, `Muzzle.prefab`, `Rocket.prefab`, `Slipstream.prefab`, `Splinters.prefab`, `Spring.prefab`, `Stomp.prefab`)
+- **`UI/`**: `TreeClimb Interface.prefab`, `Primary Button.prefab`, `Secondary Button.prefab`, `LeafButton.png`, `Outlined.png`, `Surface.png`, `Numans-*.ttf`, `Nunito-*.ttf`
+- **`Documentation/`**: Architecture, design rules, project map, current state, performance report, plus historical system specs (`ProceduralPatterns.md`, `Platforms.md`, `ForestArt.md`, `Integration.md`, etc.)

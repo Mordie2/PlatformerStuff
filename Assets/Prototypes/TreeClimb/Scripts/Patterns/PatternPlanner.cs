@@ -79,12 +79,6 @@ namespace TreeClimb
 
             for (int attempt = 0; attempt < totalPasses; attempt++)
             {
-                if (budgetMs > 0f && attempt > 0 && timer.Elapsed.TotalMilliseconds >= budgetMs)
-                {
-                    lastFailure = "Exceeded per-frame planning budget";
-                    break;
-                }
-
                 bool relax = attempt >= retryBudget;
                 bool strongRelax = attempt >= retryBudget + 1;
                 System.Random rng = attempt == 0 ? geometryRng : (retryRng ?? geometryRng);

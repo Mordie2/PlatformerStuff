@@ -113,6 +113,50 @@ namespace TreeClimb
             generator.showPatternGizmos = GUILayout.Toggle(generator.showPatternGizmos, "Gizmos");
             GUILayout.EndHorizontal();
 
+            GUILayout.Space(4);
+            GUILayout.Label("<b>Quality & Profiling Controls</b>");
+            GUILayout.BeginHorizontal();
+            var q = ClimbQualitySettings.CurrentLevel;
+            if (GUILayout.Toggle(q == ClimbQualityLevel.Low, "Low", "Button") && q != ClimbQualityLevel.Low)
+                ClimbQualitySettings.SetLevel(ClimbQualityLevel.Low);
+            if (GUILayout.Toggle(q == ClimbQualityLevel.Medium, "Medium", "Button") && q != ClimbQualityLevel.Medium)
+                ClimbQualitySettings.SetLevel(ClimbQualityLevel.Medium);
+            if (GUILayout.Toggle(q == ClimbQualityLevel.High, "High", "Button") && q != ClimbQualityLevel.High)
+                ClimbQualitySettings.SetLevel(ClimbQualityLevel.High);
+            GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal();
+            if (generator.environment != null)
+            {
+                bool nextScenery = GUILayout.Toggle(generator.environment.sceneryRenderingEnabled, "Scenery", "Button");
+                if (nextScenery != generator.environment.sceneryRenderingEnabled)
+                {
+                    generator.environment.sceneryRenderingEnabled = nextScenery;
+                    generator.gameManager.MarkPractice();
+                }
+            }
+            var fb = generator.gameManager.GetComponent<ClimbFeedback>();
+            if (fb != null)
+            {
+                bool nextFb = GUILayout.Toggle(fb.feedbackEnabled, "Feedback VFX", "Button");
+                if (nextFb != fb.feedbackEnabled)
+                {
+                    fb.feedbackEnabled = nextFb;
+                    generator.gameManager.MarkPractice();
+                }
+            }
+            GUILayout.EndHorizontal();
+
+            var mon = generator.gameManager.GetComponent<PerformanceMonitor>();
+            if (mon != null)
+            {
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Reset Perf")) mon.ResetMetrics();
+                if (GUILayout.Button("Export Perf"))
+                    mon.ExportReport("Logs/TreeClimbPerfSnapshot.txt");
+                GUILayout.EndHorizontal();
+            }
+
             GUI.DragWindow(new Rect(0f, 0f, 10000f, 22f));
         }
 
@@ -138,6 +182,8 @@ namespace TreeClimb
             sb.AppendLine($"Coverage: {stats.PatternCoveragePercent:F1}% ({stats.patternPlatformsGenerated}/{stats.TotalPlatforms})");
             sb.AppendLine($"Started: {stats.patternsStarted} | Done: {stats.patternsCompleted} | Aborted: {stats.patternsAborted}");
             sb.AppendLine($"Retries: {stats.placementRetries} | Fallbacks: {stats.ordinaryFallbacks} | Relaxed: {stats.patternsRelaxed}");
+            var pool = generator.ProjectilePool;
+            sb.AppendLine($"ProjPool: {pool.ActiveCount}/{pool.Capacity} (Peak {pool.PeakActiveCount}, Reused {pool.ReusedCount}, Created {pool.CreatedCount})");
 
             if (stats.recentPatternIds.Count > 0)
             {
