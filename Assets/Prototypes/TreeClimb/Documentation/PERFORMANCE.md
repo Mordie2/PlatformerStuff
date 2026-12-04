@@ -38,6 +38,11 @@
    - `Low` / `Medium` / `High` control `particleMultiplier` (`0.45` / `0.80` / `1.0`), `allowBranchBend` (`false` on Low), shader `_SceneryQuality` (`0` / `1` / `2`), and mobile URP `renderScale` (`0.75` / `0.85` / `1.0`). Default initializes to `Medium` on mobile (`Application.isMobilePlatform`) and `High` on desktop, persisted via `PlayerPrefs`.
    - `TreeScenery.shader` early-skips `_Near` samples behind the opaque trunk center, skips `_Far`/`_Middle` when layer opacity `<= 0.001`, and disables `_UVBend`, `Haze`, and `Motes` when `_SceneryQuality < 0.5`.
 
+5. **Playtesting Overhead & Batch Throughput (`PlaytestDemoReport.txt` / `Demo_ExpA_AgentCapability/runs.csv`)**:
+   - **Disabled state (`ExternalInputSource == null`)**: `0` agent ticks, `0` snapshot allocations, `0` event subscriptions; baseline regression (`TreeClimbOptimizationVerification.RunAfterVerification` post-integration) measured `Avg: 0.362 ms`, `Median: 0.273 ms` per Physics/Step tick and `0.0 KB` Mono growth across 5 restart cycles.
+   - **Active agent CPU cost (headless `6000.3.25f1`)**: Mean decision time per physics step ranged from **`0.013 ms`** (`Beginner`/`Intermediate`), **`0.017 ms`** (`Advanced`, 2-step lookahead), **`0.020 ms`** (`Expert`), to **`0.031 ms`** (`Oracle`, 28 m range + queue scan), allowing 30 s simulated runs (1,500 ticks) to execute in **`~0.14–0.18 s`** real CPU time at `4x` (~`180x` real-time batch step throughput).
+   - **Endurance**: `10` consecutive `Expert` batch runs completed with `+1988.0 KB` Mono heap delta (`0` errors, clean state/pool cleanup).
+
 ## 3. Project-Wide Recommendations (Out-of-Prototype Scope)
 
 These settings live outside `Assets/Prototypes/TreeClimb/` (and were left untouched so sibling prototypes remain unaffected), but are recommended before shipping a standalone TreeClimb Android build:

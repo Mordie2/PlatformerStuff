@@ -17,16 +17,19 @@ Primary working root for the endless vertical climbing prototype (`Unity 6000.3.
 ## Quick Verification Commands
 
 - **Fast C# 9.0 compile check** (when Unity Editor holds `Temp/UnityLockfile`):
-  Run `csc.dll` against `TreeClimb` runtime (`40` `.cs` files) and editor (`28` `.cs` files) scripts.
+  Run `csc.dll` against `TreeClimb` runtime (`62` `.cs` files) and editor (`38` `.cs` files) scripts.
 - **Unity batchmode verification** (run against a temporary clone if Unity Editor is open on the main repo; Play Mode invocations must omit `-quit` and rely on `EditorApplication.Exit`):
   1. Pattern unit & 7,680-slot determinism suite: `TreeClimb.Editor.PlatformerPatternVerification.RunBatchVerification`
   2. Play Mode generation, skip, & practice suite: `TreeClimb.Editor.PlatformerPatternVerification.RunBatchPlayModeVerification`
   3. Optimization, pooling, quality, asset integrity & memory suite: `TreeClimb.Editor.TreeClimbOptimizationVerification.RunAfterVerification`
+  4. Automated playtesting, physics calibration & replay suite: `TreeClimb.Editor.ClimbPlaytestVerification.RunPlaytestVerification`
+  5. Demo capability, 12-pattern, speed & endurance experiments: `TreeClimb.Editor.ClimbPlaytestVerification.RunDemoExperiments`
 
 ## Deep-Dive References
 
 - Architecture, call flow, pooling & quality boundaries: [ARCHITECTURE.md](Documentation/ARCHITECTURE.md)
 - Non-negotiable gameplay & code invariants: [DESIGN_RULES.md](Documentation/DESIGN_RULES.md)
+- Automated playtesting, agents & Balance Lab: [PLAYTESTING.md](Documentation/PLAYTESTING.md)
 - Directory & asset ownership map: [PROJECT_MAP.md](Documentation/PROJECT_MAP.md)
 - Current state & unused asset candidates: [CURRENT_STATE.md](Documentation/CURRENT_STATE.md)
 - Benchmarks, Android ASTC texture setup & profiling guide: [PERFORMANCE.md](Documentation/PERFORMANCE.md)

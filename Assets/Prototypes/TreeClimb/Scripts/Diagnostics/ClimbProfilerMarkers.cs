@@ -22,5 +22,12 @@ namespace TreeClimb
         public static readonly ProfilerMarker FeedbackUpdate = new ProfilerMarker("TreeClimb.FeedbackUpdate");
         public static readonly ProfilerMarker FeedbackEmit = new ProfilerMarker("TreeClimb.FeedbackEmit");
         public static readonly ProfilerMarker UIRefresh = new ProfilerMarker("TreeClimb.UIRefresh");
+        public static readonly ProfilerMarker PlaytestPerception = new ProfilerMarker("TreeClimb.PlaytestPerception");
+        public static readonly ProfilerMarker PlaytestTrajectory = new ProfilerMarker("TreeClimb.PlaytestTrajectory");
+        public static readonly ProfilerMarker PlaytestEvaluation = new ProfilerMarker("TreeClimb.PlaytestEvaluation");
+        public static readonly ProfilerMarker PlaytestDecision = new ProfilerMarker("TreeClimb.PlaytestDecision");
+        public static readonly ProfilerMarker PlaytestAnalytics = new ProfilerMarker("TreeClimb.PlaytestAnalytics");
+        public static readonly ProfilerMarker PlaytestReplay = new ProfilerMarker("TreeClimb.PlaytestReplay");
+        public static readonly ProfilerMarker PlaytestOrchestration = new ProfilerMarker("TreeClimb.PlaytestOrchestration");
     }
 }

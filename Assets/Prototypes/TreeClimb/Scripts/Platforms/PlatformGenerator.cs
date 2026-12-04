@@ -222,21 +222,58 @@ namespace TreeClimb
         [Min(0.05f), Tooltip("Minimum empty vertical space between platform travel envelopes.")]
         public float minimumPlatformClearance = 0.2f;
 
+        public struct LiveBranchInfo
+        {
+            public Transform transform;
+            public BoxCollider2D shape;
+            public PlatformerMovingPlatform mover;
+            public PlatformerBreakablePlatform breakable;
+            public PlatformEnemy enemy;
+            public LeafPowerup pickup;
+            public Bounds sweptBounds;
+            public float upperY;
+            public float worldWidth;
+            public int spawnIndex;
+            public string patternId;
+            public PatternArchetype patternArchetype;
+            public int patternInstanceId;
+            public int indexInPattern;
+            public int patternLength;
+            public bool isOptionalBranch;
+        }
+
         struct LiveBranchEntry
         {
             public Transform transform;
             public BoxCollider2D shape;
             public PlatformerMovingPlatform mover;
+            public PlatformerBreakablePlatform breakable;
+            public PlatformEnemy enemy;
+            public LeafPowerup pickup;
             public Bounds sweptBounds;
             public float upperY;
             public float worldWidth;
+            public int spawnIndex;
+            public string patternId;
+            public PatternArchetype patternArchetype;
+            public int patternInstanceId;
+            public int indexInPattern;
+            public int patternLength;
+            public bool isOptionalBranch;
         }
 
         public readonly List<Transform> Platforms = new List<Transform>();
         readonly List<LiveBranchEntry> liveBranches = new List<LiveBranchEntry>(48);
+        readonly Dictionary<Collider2D, int> branchIndexByCollider = new Dictionary<Collider2D, int>(48);
         readonly EnemyProjectilePool projectilePool = new EnemyProjectilePool(EnemyProjectilePool.DefaultMaxCapacity);
         readonly List<LeafPowerup> cleanupPickups = new List<LeafPowerup>(8);
         public EnemyProjectilePool ProjectilePool => projectilePool;
+        public int CurrentLayoutSeed => layoutSeed;
+        public int LiveBranchCount => liveBranches.Count;
+        public event System.Action<PlatformEnemy> EnemySpawned;
+        public event System.Action<LeafPowerup> PowerupSpawned;
+        public event System.Action<ClimbPowerup, Vector2> FreezeActivated;
+        public bool SuspendProceduralGeneration { get; set; }
         public int TotalSpawned { get; private set; }
         public int TotalRemoved { get; private set; }
         enum PlatformKind { Static, Moving, Breakable }
@@ -415,6 +452,7 @@ namespace TreeClimb
             }
             Platforms.Clear();
             liveBranches.Clear();
+            branchIndexByCollider.Clear();
             OverlapRejections = PlacementAdjustments = MovingFallbacks = 0;
             TotalSpawned = TotalRemoved = 0;
             highestEnemyProgressionScore = 0; lastLethalPlatformIndex = -1;
@@ -435,7 +473,17 @@ namespace TreeClimb
         internal EnemyProjectile AcquireProjectile(EnemyProjectile prefab, Vector3 worldPos) =>
             projectilePool.Acquire(prefab, worldPos, transform);
 
-        void RegisterLiveBranch(Transform branch, PlatformerMovingPlatform mover)
+        void RegisterLiveBranch(
+            Transform branch,
+            PlatformerMovingPlatform mover,
+            PlatformerBreakablePlatform breakable = null,
+            int spawnIndex = -1,
+            string patternId = "",
+            PatternArchetype patternArchetype = PatternArchetype.Recovery,
+            int patternInstanceId = 0,
+            int indexInPattern = 0,
+            int patternLength = 0,
+            bool isOptionalBranch = false)
         {
             Platforms.Add(branch);
             var shape = branch.GetComponent<BoxCollider2D>();
@@ -457,16 +505,104 @@ namespace TreeClimb
                 }
                 center.z = 0f;
                 swept = new Bounds(center, size);
+                branchIndexByCollider[shape] = liveBranches.Count;
             }
             liveBranches.Add(new LiveBranchEntry
             {
                 transform = branch,
                 shape = shape,
                 mover = mover,
+                breakable = breakable,
                 sweptBounds = swept,
                 upperY = upperY,
-                worldWidth = width
+                worldWidth = width,
+                spawnIndex = spawnIndex,
+                patternId = patternId ?? string.Empty,
+                patternArchetype = patternArchetype,
+                patternInstanceId = patternInstanceId,
+                indexInPattern = indexInPattern,
+                patternLength = patternLength,
+                isOptionalBranch = isOptionalBranch
             });
+        }
+
+        public bool TryGetLiveBranch(int index, out LiveBranchInfo info)
+        {
+            if (index < 0 || index >= liveBranches.Count)
+            {
+                info = default;
+                return false;
+            }
+            info = ToLiveInfo(liveBranches[index]);
+            return info.transform != null;
+        }
+
+        public bool TryFindLiveBranchByCollider(Collider2D col, out LiveBranchInfo info)
+        {
+            if (col != null && branchIndexByCollider.TryGetValue(col, out int idx) && idx >= 0 && idx < liveBranches.Count)
+            {
+                var entry = liveBranches[idx];
+                if (entry.shape == col && entry.transform != null)
+                {
+                    info = ToLiveInfo(entry);
+                    return true;
+                }
+            }
+            for (int i = 0; i < liveBranches.Count; i++)
+            {
+                var entry = liveBranches[i];
+                if (entry.shape == col && entry.transform != null)
+                {
+                    info = ToLiveInfo(entry);
+                    return true;
+                }
+            }
+            info = default;
+            return false;
+        }
+
+        public void CopyPlannedQueueForOracle(List<PlannedPlatformSlot> destination)
+        {
+            if (destination == null) return;
+            destination.Clear();
+            foreach (var slot in plannedQueue)
+                destination.Add(slot);
+        }
+
+        static LiveBranchInfo ToLiveInfo(in LiveBranchEntry e)
+        {
+            return new LiveBranchInfo
+            {
+                transform = e.transform,
+                shape = e.shape,
+                mover = e.mover,
+                breakable = e.breakable,
+                enemy = e.enemy,
+                pickup = e.pickup,
+                sweptBounds = e.sweptBounds,
+                upperY = e.upperY,
+                worldWidth = e.worldWidth,
+                spawnIndex = e.spawnIndex,
+                patternId = e.patternId,
+                patternArchetype = e.patternArchetype,
+                patternInstanceId = e.patternInstanceId,
+                indexInPattern = e.indexInPattern,
+                patternLength = e.patternLength,
+                isOptionalBranch = e.isOptionalBranch
+            };
+        }
+
+        void AttachBranchExtra(Transform branch, PlatformEnemy enemy, LeafPowerup pickup)
+        {
+            for (int i = liveBranches.Count - 1; i >= 0; i--)
+            {
+                if (liveBranches[i].transform != branch) continue;
+                var entry = liveBranches[i];
+                if (enemy != null) entry.enemy = enemy;
+                if (pickup != null) entry.pickup = pickup;
+                liveBranches[i] = entry;
+                return;
+            }
         }
 
         void Update()
@@ -491,8 +627,18 @@ namespace TreeClimb
                         Destroy(branch.gameObject);
                     }
                     Platforms.RemoveAt(i);
-                    if (i < liveBranches.Count) liveBranches.RemoveAt(i);
+                    if (i < liveBranches.Count)
+                    {
+                        var removedShape = liveBranches[i].shape;
+                        if (removedShape != null) branchIndexByCollider.Remove(removedShape);
+                        liveBranches.RemoveAt(i);
+                    }
                     TotalRemoved++;
+                }
+                for (int i = 0; i < liveBranches.Count; i++)
+                {
+                    var s = liveBranches[i].shape;
+                    if (s != null) branchIndexByCollider[s] = i;
                 }
                 for (int i = activeSlotRecords.Count - 1; i >= 0; i--)
                     if (activeSlotRecords[i].maxY < cutoff) activeSlotRecords.RemoveAt(i);
@@ -510,6 +656,7 @@ namespace TreeClimb
 
         void GenerateAhead(float minimumHeight = float.NegativeInfinity)
         {
+            if (SuspendProceduralGeneration) return;
             if (Profile != null && (!Profile.platforms.generate || Profile.platforms.enabledTypes == PlatformTypes.None)) return;
             using (ClimbProfilerMarkers.GenerateAhead.Auto())
             {
@@ -634,6 +781,7 @@ namespace TreeClimb
             int index = TotalSpawned++;
             branch.name = kind + " Branch " + index;
             PlatformerMovingPlatform registeredMover = null;
+            PlatformerBreakablePlatform registeredBreakable = null;
             if (kind == PlatformKind.Moving)
             {
                 float distance = axis == PlatformerMovementAxis.Horizontal ? horizontalTravel : verticalTravel;
@@ -653,11 +801,12 @@ namespace TreeClimb
             {
                 var visual = ApplyPlatformSprite(branch, weakPlatformSprite);
                 var breakable = branch.AddComponent<PlatformerBreakablePlatform>();
+                registeredBreakable = breakable;
                 breakable.breakDelay = platformBreakDelay;
                 breakable.SetBrokenVisual(visual, brokenPlatformSprite);
             }
             else ApplyPlatformSprite(branch, normalPlatformSprite);
-            RegisterLiveBranch(branch.transform, registeredMover);
+            RegisterLiveBranch(branch.transform, registeredMover, registeredBreakable, index);
             SpawnExtras(branch);
             if (showGenerationDebug)
                 Debug.Log($"[TreeClimb Generation] index={index} rejected={OverlapRejections} adjusted={PlacementAdjustments} fallback={MovingFallbacks} type={kind} spawn=({position.x:F3}, {position.y:F3}) deltaY={position.y - lastPosition.y:F3}", branch);
@@ -864,6 +1013,7 @@ namespace TreeClimb
                 branch.name = $"{slot.kind} Branch {index} [{slot.patternId}:{slot.indexInPattern + 1}/{slot.patternLength}]";
 
                 PlatformerMovingPlatform registeredMover = null;
+                PlatformerBreakablePlatform registeredBreakable = null;
                 if (slot.kind == PlannedPlatformKind.Moving)
                 {
                     var mover = branch.AddComponent<PlatformerMovingPlatform>();
@@ -883,6 +1033,7 @@ namespace TreeClimb
                 {
                     var visual = ApplyPlatformSprite(branch, weakPlatformSprite);
                     var breakable = branch.AddComponent<PlatformerBreakablePlatform>();
+                    registeredBreakable = breakable;
                     breakable.breakDelay = platformBreakDelay;
                     breakable.SetBrokenVisual(visual, brokenPlatformSprite);
                 }
@@ -891,7 +1042,17 @@ namespace TreeClimb
                     ApplyPlatformSprite(branch, normalPlatformSprite);
                 }
 
-                RegisterLiveBranch(branch.transform, registeredMover);
+                RegisterLiveBranch(
+                    branch.transform,
+                    registeredMover,
+                    registeredBreakable,
+                    index,
+                    slot.patternId,
+                    slot.patternArchetype,
+                    slot.patternInstanceId,
+                    slot.indexInPattern,
+                    slot.patternLength,
+                    slot.isOptionalBranch);
             SpawnExtrasForSlot(branch, index, slot);
 
             if (slot.isOptionalBranch) patternTelemetry.optionalBranchPlatformsGenerated++;
@@ -1408,6 +1569,8 @@ namespace TreeClimb
                 enemy.killScoreReward = staticEnemyKillScore;
                 enemy.stompBounceStrength = enemyStompBounceStrength;
             }
+            AttachBranchExtra(branch.transform, enemy, null);
+            EnemySpawned?.Invoke(enemy);
             return true;
         }
 
@@ -1520,7 +1683,10 @@ namespace TreeClimb
             art.sortingOrder = branchArt.sortingOrder + 3;
             art.sprite = sprite;
             pickup.AddComponent<BoxCollider2D>().size = new Vector2(0.94f, 0.98f);
-            pickup.AddComponent<LeafPowerup>().Configure(kind, this, sprite);
+            var leafPickup = pickup.AddComponent<LeafPowerup>();
+            leafPickup.Configure(kind, this, sprite);
+            AttachBranchExtra(branch.transform, null, leafPickup);
+            PowerupSpawned?.Invoke(leafPickup);
             return true;
         }
 
@@ -1529,6 +1695,8 @@ namespace TreeClimb
             FreezeRemaining = Mathf.Max(0.1f, freezeDuration);
             player.ShowFreeze(sprite);
             player.Feedback?.FreezeStart(freezeRadius);
+            player.NotifyFreezeActivated(player.Body.position);
+            FreezeActivated?.Invoke(ClimbPowerup.Freeze, player.Body.position);
             // Resolve existing threats in the pickup callback. Later arrivals check the
             // same aura during their own physics steps, including newly spawned threats.
             GetComponentsInChildren(false, freezeTargets);
@@ -1636,6 +1804,91 @@ namespace TreeClimb
                 Destroy(pickup.gameObject);
             }
             cleanupPickups.Clear();
+        }
+
+        internal GameObject SpawnDiagnosticBranch(
+            Vector2 position,
+            float width,
+            PlannedPlatformKind kind,
+            PlatformerMovementAxis axis = PlatformerMovementAxis.Horizontal,
+            float moveSpeed = 0f,
+            float halfTravel = 0f,
+            MovingReachability mode = MovingReachability.TimingBased)
+        {
+            var branch = Instantiate(platformPrefab, position, Quaternion.identity, transform);
+            var surface = branch.GetComponent<BoxCollider2D>();
+            if (surface != null)
+                surface.size = new Vector2(width / Mathf.Abs(branch.transform.lossyScale.x), surface.size.y);
+            int index = TotalSpawned++;
+            branch.name = $"Diagnostic {kind} Branch {index}";
+            PlatformerMovingPlatform mover = null;
+            PlatformerBreakablePlatform breakable = null;
+            if (kind == PlannedPlatformKind.Moving)
+            {
+                mover = branch.AddComponent<PlatformerMovingPlatform>();
+                mover.Configure(axis, moveSpeed, halfTravel, player.horizontalLimit, mode,
+                    2f * player.bounceSpeed / player.Gravity, halfTravel * 2f, moveSpeed);
+                ApplyPlatformSprite(branch, movingPlatformSprite, true);
+            }
+            else if (kind == PlannedPlatformKind.Breakable)
+            {
+                var visual = ApplyPlatformSprite(branch, weakPlatformSprite);
+                breakable = branch.AddComponent<PlatformerBreakablePlatform>();
+                breakable.breakDelay = platformBreakDelay;
+                breakable.SetBrokenVisual(visual, brokenPlatformSprite);
+            }
+            else
+            {
+                ApplyPlatformSprite(branch, normalPlatformSprite);
+            }
+            RegisterLiveBranch(branch.transform, mover, breakable, index);
+            lastPosition = position;
+            return branch;
+        }
+
+        internal PlatformEnemy SpawnDiagnosticEnemy(GameObject branch, PlatformEnemyType type, float normalizedX = 0.5f, PlatformerMovementAxis axis = PlatformerMovementAxis.Horizontal, float range = 0.6f, float speed = 0.6f, float fireInterval = 2f)
+        {
+            if (branch == null) return null;
+            var prefab = type == PlatformEnemyType.Moving ? movingEnemyPrefab : type == PlatformEnemyType.Shooting ? shootingEnemyPrefab : staticEnemyPrefab;
+            if (prefab == null) return null;
+            var platform = branch.GetComponent<BoxCollider2D>();
+            var enemyShape = prefab.GetComponent<BoxCollider2D>();
+            float halfW = enemyShape.size.x * Mathf.Abs(prefab.transform.lossyScale.x) * 0.5f;
+            float halfH = enemyShape.size.y * Mathf.Abs(prefab.transform.lossyScale.y) * 0.5f;
+            float platHalfW = platform.size.x * Mathf.Abs(branch.transform.lossyScale.x) * 0.5f;
+            float platHalfH = platform.size.y * Mathf.Abs(branch.transform.lossyScale.y) * 0.5f;
+            Vector2 center = branch.transform.TransformPoint(platform.offset);
+            float x = Mathf.Lerp(center.x - platHalfW + halfW + 0.05f, center.x + platHalfW - halfW - 0.05f, Mathf.Clamp01(normalizedX));
+            var enemy = Instantiate(prefab);
+            enemy.transform.position = new Vector3(x, center.y + platHalfH + halfH, 0f);
+            enemy.transform.SetParent(branch.transform, true);
+            if (type == PlatformEnemyType.Moving)
+                enemy.ConfigureMoving(axis, speed, axis == PlatformerMovementAxis.Horizontal ? range : 0f, axis == PlatformerMovementAxis.Vertical ? range : 0f, enemyStompBounceStrength, movingEnemyKillScore);
+            else if (type == PlatformEnemyType.Shooting)
+            {
+                enemy.ConfigureShooting(shootingEnemyStompBounce, shootingEnemyKillScore);
+                var shooter = enemy.GetComponent<PlatformEnemyShooter>();
+                if (shooter != null)
+                {
+                    shooter.anticipation = 0.45f;
+                    shooter.Configure(enemyProjectilePrefab, fireInterval, enemyProjectileSpeed, enemyProjectileLifetime, enemyProjectileSize, enemyShootingRange);
+                }
+            }
+            else
+            {
+                enemy.Configure(horizontalKnockback, verticalKnockback, enemyKnockbackCooldown, enemySteeringSuppression);
+                enemy.killScoreReward = staticEnemyKillScore;
+                enemy.stompBounceStrength = enemyStompBounceStrength;
+            }
+            AttachBranchExtra(branch.transform, enemy, null);
+            EnemySpawned?.Invoke(enemy);
+            return enemy;
+        }
+
+        internal bool SpawnDiagnosticPowerup(GameObject branch, ClimbPowerup kind)
+        {
+            if (branch == null) return false;
+            return SpawnPowerup(branch, kind);
         }
 
         float RandomRange(float min, float max) => Mathf.Lerp(min, max, (float)random.NextDouble());

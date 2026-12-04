@@ -26,5 +26,6 @@ Follow these hard constraints when modifying code or assets in `Assets/Prototype
 
 ## 4. Practice Protection & Serialization Rules
 
-- **Practice runs**: Enabling debug overrides (`PatternDebugOverlay` toggles, pattern forcing, `+10k` debug rocket skip) sets the run to Practice mode (`0 XP`, zero collectible/highscore persistence). Do not weaken this guard.
+- **Practice runs**: Enabling debug overrides (`PatternDebugOverlay` toggles, pattern forcing, `+10k` debug rocket skip) or attaching an automated/replay/scenario source (`GameManager.SetForcedPractice(true)` / `SetExternalRunProfile`) locks the run to Practice mode (`0 XP`, zero collectible/highscore persistence). `ResolveTuning()` preserves `forcedPracticeRun |= ...` cleanly — never weaken this guard.
+- **Playtesting & Real Physics**: Agents must interact strictly through `PlayerController.ExternalInputSource` using actual Physics2D, enemies, powerups, and `PlatformGenerator`. Do not add `UnityEditor` dependencies to `Scripts/Playtesting/`, and do not mix `Oracle`, `isDiagnosticScenario`, `isInitializedDifficultyScenario`, or `isMixedControl` results into natural human-proxy comparisons.
 - **Serialization preservation**: Do not rename `[SerializeField]` or public serializable fields on `GameplayProfile`, `GameplayStage`, `PatternSettings`, `SceneryProfile`, or scene `MonoBehaviour` components without writing migration support (`[FormerlySerializedAs]`) and re-saving assets.

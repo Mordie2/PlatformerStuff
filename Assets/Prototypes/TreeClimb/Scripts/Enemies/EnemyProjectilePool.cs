@@ -7,6 +7,7 @@ namespace TreeClimb
     {
         public const int DefaultMaxCapacity = 24;
         readonly Stack<EnemyProjectile> inactive;
+        readonly List<EnemyProjectile> activeList;
         readonly int maxCapacity;
         Transform poolRoot;
 
@@ -17,11 +18,13 @@ namespace TreeClimb
         public int ActiveCount { get; private set; }
         public int PeakActiveCount { get; private set; }
         public int InactiveCount => inactive.Count;
+        public IReadOnlyList<EnemyProjectile> ActiveProjectiles => activeList;
 
         public EnemyProjectilePool(int capacity = DefaultMaxCapacity)
         {
             maxCapacity = Mathf.Max(4, capacity);
             inactive = new Stack<EnemyProjectile>(maxCapacity);
+            activeList = new List<EnemyProjectile>(maxCapacity);
         }
 
         public EnemyProjectile Acquire(EnemyProjectile prefab, Vector3 position, Transform parent)
@@ -49,6 +52,7 @@ namespace TreeClimb
                 instance.AssignPool(this);
             }
 
+            activeList.Add(instance);
             ActiveCount++;
             if (ActiveCount > PeakActiveCount) PeakActiveCount = ActiveCount;
             return instance;
@@ -57,6 +61,7 @@ namespace TreeClimb
         internal void Release(EnemyProjectile projectile)
         {
             if (projectile == null) return;
+            activeList.Remove(projectile);
             ActiveCount = Mathf.Max(0, ActiveCount - 1);
             projectile.gameObject.SetActive(false);
 
@@ -74,6 +79,7 @@ namespace TreeClimb
 
         public void ClearAll()
         {
+            activeList.Clear();
             while (inactive.Count > 0)
             {
                 var item = inactive.Pop();

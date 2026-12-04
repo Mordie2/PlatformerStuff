@@ -28,6 +28,7 @@ namespace TreeClimb
         public bool IsLethal => enemyType != PlatformEnemyType.Static;
         public bool CanBeStomped => IsAlive;
         public bool IsFrozen { get; private set; }
+        public bool IsShowingShotWarning { get; private set; }
         public bool IsAlive => alive && isActiveAndEnabled;
         public int Generation { get; private set; }
         public Vector2 StepVelocity { get; private set; }
@@ -62,8 +63,28 @@ namespace TreeClimb
         }
         internal void SetShotWarning(bool warning, float pulse = 0f)
         {
+            IsShowingShotWarning = !IsFrozen && warning;
             if (art != null) art.color = IsFrozen ? new Color(0.45f, 0.88f, 1f) :
                 warning ? Color.Lerp(new Color(1f, .87f, .35f), new Color(1f, .98f, .88f), pulse) : normalColor;
+        }
+        public Vector2 PredictPositionAfter(float seconds)
+        {
+            Vector2 cur = CurrentPhysicsBounds.center;
+            if (!IsAlive || IsFrozen || seconds <= 0f) return cur;
+            Vector2 deltaPlat = platformMover != null ? (platformMover.PredictPositionAfter(seconds) - platformMover.Body.position) : Vector2.zero;
+            if (Type != PlatformEnemyType.Moving || transform.parent == null) return cur + deltaPlat;
+            float range = ActualTravelRange;
+            if (range <= 0f) return cur + deltaPlat;
+            float speed = Mathf.Min(movementSpeed, Mathf.Min(StepStartBounds.size.x, StepStartBounds.size.y) * 0.5f / Time.fixedDeltaTime);
+            float futurePhase = Mathf.Repeat(phase + speed * seconds, range * 2f);
+            float offset = movementAxis == PlatformerMovementAxis.Horizontal
+                ? Mathf.PingPong(futurePhase + range * 0.5f, range) - range * 0.5f
+                : Mathf.PingPong(futurePhase, range);
+            Vector3 worldOffset = (movementAxis == PlatformerMovementAxis.Horizontal ? Vector3.right : Vector3.up) * offset;
+            Vector2 predictedCenter = transform.parent.TransformPoint(originLocal + transform.parent.InverseTransformVector(worldOffset));
+            if (shape != null) predictedCenter += (Vector2)transform.TransformVector(shape.offset);
+            if (platformMover != null) predictedCenter += platformMover.PredictPositionAfter(seconds) - (Vector2)platformMover.transform.position;
+            return predictedCenter;
         }
         void Start() { if (!initialized) CaptureOrigin(); }
         void OnDisable()
@@ -198,6 +219,7 @@ namespace TreeClimb
                 manager.AwardEnemyBonus(killScoreReward);
                 int deltaBonus = manager.EnemyBonusScore - previousBonus;
                 player.Feedback?.Stomp(transform.position, deltaBonus);
+                player.NotifyEnemyStomped(this, transform.position, deltaBonus);
                 ClimbAudioEvents.RaiseEnemyStomp(transform.position, enemyType, deltaBonus);
                 Destroy(gameObject);
                 return;
@@ -207,9 +229,16 @@ namespace TreeClimb
             if (!IsLethal && touchingPlayers.Contains(player)) return;
             player.CollectOverlappingDefences();
             if (IsFrozen || player.ProtectedFromEnemies) return;
-            if (IsLethal) manager.GameOver();
+            if (IsLethal)
+            {
+                var origin = Type == PlatformEnemyType.Shooting ? ClimbDeathOrigin.ShootingEnemy : ClimbDeathOrigin.MovingEnemy;
+                manager.GameOver(origin, transform.position);
+            }
             else if (touchingPlayers.Add(player))
-                player.TryApplyEnemyKnockback(transform.position.x, horizontalKnockback, verticalKnockback, knockbackCooldown, steeringSuppression);
+            {
+                if (player.TryApplyEnemyKnockback(transform.position.x, horizontalKnockback, verticalKnockback, knockbackCooldown, steeringSuppression))
+                    player.NotifyEnemyKnockback(this, transform.position);
+            }
         }
         static PlayerController GetPlayer(Collider2D other) => other.attachedRigidbody != null ?
             other.attachedRigidbody.GetComponent<PlayerController>() : other.GetComponent<PlayerController>();

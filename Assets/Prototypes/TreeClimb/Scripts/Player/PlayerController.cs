@@ -28,8 +28,18 @@ namespace TreeClimb
 
         internal ClimbFeedback Feedback { get; set; }
         public event System.Action<Vector2, float> BranchBounced;
+        public event System.Action<Collider2D, Vector2, float, bool> PlatformBounced;
         public event System.Action<Vector2> SpringActivated;
+        public event System.Action<ClimbPowerup, Vector2> PowerupActivated;
+        public event System.Action<PlatformEnemy, Vector2, int> EnemyStomped;
+        public event System.Action<PlatformEnemy, Vector2> EnemyKnockedBack;
+        public IClimbInputSource ExternalInputSource { get; private set; }
         public Rigidbody2D Body { get; private set; }
+        public BoxCollider2D PlayerShape => playerShape != null ? playerShape : (playerShape = GetComponent<BoxCollider2D>());
+        public float CurrentHorizontalInput => horizontalInput;
+        public float FlightRemaining => flightRemaining;
+        public float ProtectionRemaining => protectionRemaining;
+        public float KnockbackRemaining => Mathf.Max(0f, knockbackUntil - Time.time);
         public int BounceCount { get; private set; }
         public bool IsAlive { get; private set; }
         public bool HasBoost { get; private set; }
@@ -112,25 +122,35 @@ namespace TreeClimb
         {
             if (!IsAlive || IsPaused) return;
             HighestY = Mathf.Max(HighestY, Body.position.y);
+            if (ExternalInputSource == null)
+                horizontalInput = SampleHumanInput(Time.deltaTime);
+        }
+
+        public void SetExternalInputSource(IClimbInputSource source)
+        {
+            ExternalInputSource = source;
+            ResetInput();
+            source?.Reset();
+        }
+
+        public float SampleHumanInput(float deltaTime)
+        {
             switch (controlMode)
             {
                 case PlatformerControlMode.Keyboard:
                     var keyboard = Keyboard.current;
-                    horizontalInput = keyboard == null ? 0f :
+                    return keyboard == null ? 0f :
                         ((keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed) ? 1f : 0f) -
                         ((keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) ? 1f : 0f);
-                    break;
                 case PlatformerControlMode.TouchButtons:
-                    horizontalInput = (touchRight ? 1f : 0f) - (touchLeft ? 1f : 0f);
-                    break;
+                    return (touchRight ? 1f : 0f) - (touchLeft ? 1f : 0f);
                 default:
                     float tilt = TiltAvailable ? ReadTilt() - neutralTilt : 0f;
                     float amount = Mathf.Max(0f, Mathf.Abs(tilt) - tiltDeadZone) / (1f - tiltDeadZone);
                     float target = Mathf.Clamp(amount * tiltSensitivity, 0f, 1f) * Mathf.Sign(tilt) * (invertTilt ? -1f : 1f);
                     smoothedTilt = Mathf.Lerp(smoothedTilt, target,
-                        tiltSmoothing <= 0f ? 1f : 1f - Mathf.Exp(-tiltSmoothing * Time.deltaTime));
-                    horizontalInput = smoothedTilt;
-                    break;
+                        tiltSmoothing <= 0f ? 1f : 1f - Mathf.Exp(-tiltSmoothing * deltaTime));
+                    return smoothedTilt;
             }
         }
 
@@ -265,6 +285,8 @@ namespace TreeClimb
                 protectionRemaining = Mathf.Max(0f, protectionRemaining - delta);
             }
             if (powerupVisual != null) powerupVisual.enabled = IsFlying;
+            if (ExternalInputSource != null)
+                horizontalInput = Mathf.Clamp(ExternalInputSource.SampleHorizontalInput(this, delta), -1f, 1f);
             float steering = IsFlying ? rocketSteeringMultiplier : 1f;
             if (Time.time >= knockbackUntil)
                 velocity.x = Mathf.MoveTowards(velocity.x, horizontalInput * moveSpeed * steering + windStrength,
@@ -327,6 +349,7 @@ namespace TreeClimb
                 float impact = platformVelocityY - incomingVelocityY;
                 Feedback?.Land(contact.point, impact, collision.collider, springLanding);
                 BranchBounced?.Invoke(contact.point, impact);
+                PlatformBounced?.Invoke(collision.collider, contact.point, impact, springLanding);
                 if (breakable != null) breakable.OnPlayerBounce();
                 break;
             }
@@ -368,7 +391,11 @@ namespace TreeClimb
             Vector2 point = new Vector2(Body.position.x, playerShape.bounds.min.y);
             Feedback?.Spring(point);
             SpringActivated?.Invoke(point);
+            PowerupActivated?.Invoke(ClimbPowerup.Spring, point);
         }
+        internal void NotifyFreezeActivated(Vector2 point) => PowerupActivated?.Invoke(ClimbPowerup.Freeze, point);
+        internal void NotifyEnemyStomped(PlatformEnemy enemy, Vector2 pos, int reward) => EnemyStomped?.Invoke(enemy, pos, reward);
+        internal void NotifyEnemyKnockback(PlatformEnemy enemy, Vector2 pos) => EnemyKnockedBack?.Invoke(enemy, pos);
         // Check horizontal overlap at the instant descending feet cross the top.
         internal bool CrossesTop(Bounds target, Vector2 targetVelocity)
         {
@@ -394,6 +421,7 @@ namespace TreeClimb
             Body.linearVelocity = new Vector2(Body.linearVelocity.x, Mathf.Max(rocketSpeed * 0.35f, Body.linearVelocity.y));
             Feedback?.RocketStart();
             ShowPowerup(ref powerupVisual, sprite, Vector3.down, "Active rocket");
+            PowerupActivated?.Invoke(ClimbPowerup.Rocket, Body.position);
         }
         internal void ShowFreeze(Sprite sprite) => ShowPowerup(ref freezeVisual, sprite, Vector3.up, "Freeze aura");
         internal void HideFreeze()

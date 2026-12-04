@@ -65,6 +65,35 @@ namespace TreeClimb
         PhysicsMaterial2D movementMaterial;
         float phase;
         float generationTravelLimit = float.PositiveInfinity;
+        public float CurrentPhase => phase;
+
+        public Vector2 PredictPositionAfter(float seconds)
+        {
+            float distance = TravelDistance;
+            Vector2 current = Body != null ? Body.position : (Vector2)transform.position;
+            if (distance <= 0f || movementSpeed <= 0f || seconds <= 0f) return current;
+            float speed = ActualSpeed;
+            Vector2 center = PathCenter;
+            float offset;
+            if (axis == PlatformerMovementAxis.Horizontal)
+            {
+                float ramp = TurnDistance;
+                float leg = 2f * (distance + ramp);
+                float futurePhase = Mathf.Repeat(phase + speed * seconds, 2f * leg);
+                float t = Mathf.PingPong(futurePhase, leg);
+                float remaining = leg - t;
+                offset = t < 2f * ramp ? t * t / (4f * ramp) - distance :
+                    remaining < 2f * ramp ? distance - remaining * remaining / (4f * ramp) :
+                    t - ramp - distance;
+            }
+            else
+            {
+                float dwell = landingWindow * speed;
+                float futurePhase = Mathf.Repeat(phase + speed * seconds, distance * 4f + dwell);
+                offset = Mathf.PingPong(Mathf.Max(0f, futurePhase - dwell) + distance, distance * 2f) - distance;
+            }
+            return center + (axis == PlatformerMovementAxis.Horizontal ? Vector2.right : Vector2.up) * offset;
+        }
 
         void Awake()
         {

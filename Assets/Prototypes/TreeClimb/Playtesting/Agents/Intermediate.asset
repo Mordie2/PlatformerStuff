@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3ec7181edcbaf3741bf671427d7c67fd, type: 3}
+  m_Name: Intermediate
+  m_EditorClassIdentifier: Assembly-CSharp::TreeClimb.ClimbAgentProfile
+  displayName: Intermediate
+  presetKind: 1
+  perceptionMode: 0
+  reactionDelay: 0.15
+  reactionDelayVariance: 0.04
+  perceptionDistance: 11
+  decisionInterval: 0.11
+  planningHorizon: 1
+  steeringAccuracy: 0.85
+  steeringNoise: 0.12
+  predictionError: 0.16
+  wrapAwareness: 0.5
+  movingPredictionAccuracy: 0.62
+  targetCommitment: 0.65
+  targetSwitchThreshold: 0.35
+  minCommitmentSeconds: 0.12
+  verticalProgressionWeight: 1
+  widthSafetyWeight: 1.15
+  recoveryWeight: 0.8
+  hazardAvoidanceWeight: 0.85
+  enemyStompPreference: 0.3
+  powerupPreference: 0.75
+  riskTolerance: 0.4
+  breakableCaution: 0.45
+  recoveryAggressiveness: 0.85

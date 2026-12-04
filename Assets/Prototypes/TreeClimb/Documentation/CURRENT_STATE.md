@@ -15,10 +15,15 @@
   - `ClimbQualitySettings` (`Low`/`Medium`/`High`) scales particles, branch bend, scenery shader quality (`_SceneryQuality`), and mobile URP `renderScale` cleanly while leaving physics untouched.
   - `ClimbAudioEvents` provides 14 static zero-alloc gameplay events.
 - **Android texture import settings**: `19` TreeClimb `.png` assets configured with explicit Android `ASTC_6x6` + capped `maxTextureSize` (`1024`/`512`/`256` by role), verified to preserve exact `bounds.size` and pivot on all `14` sprites.
+- **Playtesting, Intelligent Agents & Balance Lab (`PLAYTESTING.md`)**:
+  - `IClimbInputSource` abstraction (`Human`, `Agent`, `Replay`, live manual takeover) wired into `PlayerController` with strict Practice protection (`GameManager.SetForcedPractice` / `SetExternalRunProfile(..., seed)`).
+  - Heuristic climbing agents (`Beginner..Expert`, `Oracle`, and 6 behavior presets saved under `Playtesting/Agents/*.asset`), perception modes (`HumanLike` / `Analytical` / `Oracle`), ballistic/acceleration/screen-wrap trajectory prediction, enemy corridor & projectile hazard evaluation, `ClimbSimulationRunner`, analytics, failure classification, v1 recording/replay, and `Tree Climb > Balance Lab` editor tooling.
 - **Verification**:
+  - `ClimbPlaytestVerification.RunPlaytestVerification`: Exit `0` (all 13 real-physics calibrations, manual takeover, Practice protection, v1 replay sync + divergence detection, 0 Play Mode errors).
+  - `ClimbPlaytestVerification.RunDemoExperiments`: Exit `0` (Experiments A–F: `Expert` Med `18315` vs `Beginner` Med `12652`, 12 patterns `50%–96.2%` non-bypassed completion, repeatability `10197` 3/3 identical at `1x`).
   - `PlatformerPatternVerification.RunBatchVerification`: Exit `0` (exact `Seed 424242` layout signature parity `D753F7EE905D4838`, `7,680` slots, `0` violations).
   - `PlatformerPatternVerification.RunBatchPlayModeVerification`: Exit `0` (all 8 Play Mode pattern checks passed, zero console errors).
-  - `TreeClimbOptimizationVerification.RunAfterVerification`: Exit `0` (missing scripts `0` across scene & all `16` prefabs, pooling & stale-owner check `PASS`, quality switch check `PASS`).
+  - `TreeClimbOptimizationVerification.RunAfterVerification`: Exit `0` (missing scripts `0` across scene & all `16` prefabs, `DefaultProfile: OK`, pooling & stale-owner check `PASS`, quality switch check `PASS`).
 
 ## 2. Asset & Profile Status (Production vs. Unused Candidates)
 

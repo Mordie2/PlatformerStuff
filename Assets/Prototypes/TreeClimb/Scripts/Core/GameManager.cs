@@ -7,6 +7,8 @@ namespace TreeClimb
 {
     public enum PlatformerRunState { NotStarted, Playing, GameOver }
 
+    public enum ClimbDeathOrigin { Unknown, Fall, StaticEnemy, MovingEnemy, ShootingEnemy, Projectile }
+
     [DefaultExecutionOrder(-100)]
     public class GameManager : MonoBehaviour
     {
@@ -17,9 +19,15 @@ namespace TreeClimb
         public GameplayProfile gameplayProfile;
         public GameplayProfile RunProfile { get; private set; }
         GameplayProfile initialTuning;
+        GameplayProfile externalRunProfile;
         readonly PlatformerGameplaySettings hostOverrides = new PlatformerGameplaySettings();
         bool practiceRun;
+        bool forcedPracticeRun;
+        int? externalSeedOverride;
         public bool IsPractice => practiceRun;
+        public ClimbDeathOrigin LastDeathOrigin { get; private set; }
+        public Vector2 LastDeathHazardPosition { get; private set; }
+        public Vector2 StartingPosition => startingPosition;
         internal ClimbScores Scores { get; private set; }
         internal bool PersonalBest { get; private set; }
         [SerializeField] TreeClimbUI interfaceView;
@@ -50,6 +58,25 @@ namespace TreeClimb
         }
 #endif
         internal void MarkPractice() => practiceRun = true;
+        public void SetForcedPractice(bool forced)
+        {
+            forcedPracticeRun = forced;
+            if (forced) practiceRun = true;
+            else externalSeedOverride = null;
+        }
+        public void SetExternalRunProfile(GameplayProfile profile, int? seedOverride = null)
+        {
+            if (externalRunProfile != null) Destroy(externalRunProfile);
+            externalRunProfile = null;
+            externalSeedOverride = seedOverride;
+            if (profile != null)
+            {
+                externalRunProfile = Instantiate(profile);
+                externalRunProfile.hideFlags = HideFlags.HideAndDontSave;
+                if (seedOverride.HasValue) externalRunProfile.advanced.seed = seedOverride.Value;
+                SetForcedPractice(true);
+            }
+        }
         public Text heightLabel;
         public Text finalHeightLabel;
         public GameObject gameOverPanel;
@@ -88,6 +115,8 @@ namespace TreeClimb
         public bool IsGameOver => State == PlatformerRunState.GameOver;
         public PlatformerRunResult? LastResult { get; private set; }
         public event Action<PlatformerRunResult> RunFinished;
+        public event Action RunStarted;
+        public event Action<ClimbDeathOrigin, Vector2> DeathOccurred;
         public event Action ExitRequested;
         Vector2 startingPosition;
         CameraController cameraController;
@@ -148,7 +177,7 @@ namespace TreeClimb
             else heightLabel.text = "Score: " + Score;
             // Preserve the original maximum-fall death condition, independent of camera position.
             if (player.HighestY - player.Body.position.y <= deathFallDistance) return;
-            GameOver();
+            GameOver(ClimbDeathOrigin.Fall, player.Body.position);
         }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         public void ActivateDebugSkip()
@@ -170,11 +199,15 @@ namespace TreeClimb
                 HeightScore = Mathf.Max(HeightScore, Mathf.FloorToInt(currentHeight * scoreScale));
         }
         // Fall death and lethal enemy contact share this single guarded transition.
-        public void GameOver()
+        public void GameOver() => GameOver(ClimbDeathOrigin.Unknown, player != null && player.Body != null ? player.Body.position : Vector2.zero);
+
+        internal void GameOver(ClimbDeathOrigin origin, Vector2 hazardPosition)
         {
             if (State != PlatformerRunState.Playing || IsPaused) return;
             UpdateHeightScore();
             State = PlatformerRunState.GameOver;
+            LastDeathOrigin = origin;
+            LastDeathHazardPosition = hazardPosition;
             player.Stop();
             player.Feedback?.Shake(1f);
             platformGenerator.EndEncounters();
@@ -183,6 +216,7 @@ namespace TreeClimb
             PersonalBest = !practiceRun && Scores.Record(Score);
             LastResult = result;
             ClimbAudioEvents.RaisePlayerDeath(Score, MaximumHeight);
+            DeathOccurred?.Invoke(origin, hazardPosition);
             RefreshUI();
             if (!practiceRun) RunFinished?.Invoke(result);
         }
@@ -207,6 +241,8 @@ namespace TreeClimb
             State = PlatformerRunState.Playing;
             MaximumHeight = 0f;
             HeightScore = EnemyBonusScore = 0;
+            LastDeathOrigin = ClimbDeathOrigin.Unknown;
+            LastDeathHazardPosition = Vector2.zero;
             LastResult = null;
             player.ResetRun(startingPosition, true);
             cameraController.ResetRun();
@@ -214,13 +250,14 @@ namespace TreeClimb
             platformGenerator.ResetRun();
             Physics2D.SyncTransforms();
             RefreshUI();
+            RunStarted?.Invoke();
         }
         void ResolveTuning()
         {
-            var source = gameplayProfile;
-            practiceRun = false;
+            var source = externalRunProfile != null ? externalRunProfile : gameplayProfile;
+            practiceRun = forcedPracticeRun || externalRunProfile != null;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            practiceRun = platformGenerator.overrideEnemyDifficultyScore || platformGenerator.HasPatternDebugOverrides;
+            practiceRun |= platformGenerator.overrideEnemyDifficultyScore || platformGenerator.HasPatternDebugOverrides;
 #endif
 #if UNITY_EDITOR
             if (previewTuning != null) { source = previewTuning; practiceRun = true; }
@@ -243,12 +280,15 @@ namespace TreeClimb
                 if (!RunProfile.player.keepCurrentControls) player.SetControlMode(RunProfile.player.controlMode);
             }
             ApplyOverrides(hostOverrides);
+            if (externalSeedOverride.HasValue)
+                platformGenerator.seed = externalSeedOverride.Value;
         }
         void OnDestroy()
         {
             ClimbQualitySettings.RestorePipelineSettings();
             if (RunProfile != null) Destroy(RunProfile);
             if (initialTuning != null) Destroy(initialTuning);
+            if (externalRunProfile != null) Destroy(externalRunProfile);
 #if UNITY_EDITOR
             if (previewTuning != null) Destroy(previewTuning);
 #endif
