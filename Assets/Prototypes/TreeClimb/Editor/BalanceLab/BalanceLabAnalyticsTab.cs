@@ -100,6 +100,10 @@ namespace TreeClimb.Editor
                 EditorGUILayout.LabelField(
                     $"Stage {s.stageMinimumScore,6}+ ({s.stageName}): Reaching N={s.runsReaching} | Survived={s.runsSurviving} ({s.ConditionalSurvivalRate * 100f:F1}%) | Deaths={s.deathsInStage} | Landing={s.LandingSuccessRate * 100f:F1}% ({s.landingsSucceeded}/{s.landingsAttempted}) | Deaths/min={s.DeathsPerMinute:F2}",
                     EditorStyles.miniLabel);
+                if (s.breakableLandings > 0 || s.postBreakFailures > 0)
+                    EditorGUILayout.LabelField(
+                        $"    Breakables: Landed={s.breakableLandings}, PostBreakOk={s.postBreakSuccesses}, PostBreakFail={s.postBreakFailures}, BrkDeaths={s.breakableAssociatedDeaths} | Biomes Enemy LF/UF/Can/Sky={s.lowerForestEnemies}/{s.upperForestEnemies}/{s.canopyEnemies}/{s.skyEnemies}",
+                        EditorStyles.miniLabel);
                 EditorGUILayout.EndVertical();
             }
             BalanceLabCharts.DrawSurvivalCurve("Conditional Survival by Stage Score", xCurve, yCurve);
@@ -157,6 +161,20 @@ namespace TreeClimb.Editor
             EditorGUILayout.LabelField($"Recorded Enemy Interactions: {session.enemies.Count}", EditorStyles.boldLabel);
             foreach (var kv in counts)
                 EditorGUILayout.LabelField($"{kv.Key,-10} | Encounters={kv.Value.total,4} | Stomps={kv.Value.stomps,4} | Hits/Deaths={kv.Value.hits,4}", EditorStyles.miniLabel);
+
+            int lf = 0, uf = 0, can = 0, sky = 0, shViol = 0, brkGen = 0, brkLand = 0, postOk = 0, postFail = 0, brkCorr = 0;
+            for (int i = 0; i < session.runs.Count; i++)
+            {
+                var r = session.runs[i];
+                lf += r.lowerForestEnemies; uf += r.upperForestEnemies; can += r.canopyEnemies; sky += r.skyEnemies;
+                shViol += r.earlyShooterViolations;
+                brkGen += r.breakablesGenerated; brkLand += r.breakablesLanded;
+                postOk += r.postBreakContinuationsSucceeded; postFail += r.postBreakContinuationsFailed;
+                brkCorr += r.breakableFairnessCorrections;
+            }
+            EditorGUILayout.Space(4);
+            EditorGUILayout.LabelField($"Biome Enemy Totals: LowerForest={lf} | UpperForest={uf} | Canopy={can} | Sky={sky} | EarlyShooterViolations={shViol}", EditorStyles.miniLabel);
+            EditorGUILayout.LabelField($"Breakable Fairness: Gen={brkGen} | Landed={brkLand} | PostBreakOk={postOk} | PostBreakFail={postFail} | Corrections={brkCorr}", EditorStyles.miniLabel);
             EditorGUILayout.EndVertical();
         }
 

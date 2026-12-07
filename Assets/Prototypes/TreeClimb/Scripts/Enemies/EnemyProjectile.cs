@@ -9,6 +9,7 @@ namespace TreeClimb
         public float RemainingLifetime => remaining;
         public Rigidbody2D Body { get; private set; }
         public PlatformEnemy Owner => owner;
+        public bool HasValidOwner => owner != null && owner.IsAlive && owner.Generation == ownerGeneration;
         PlatformEnemyShooter shooter;
         PlatformEnemy owner;
         PlatformGenerator generator;

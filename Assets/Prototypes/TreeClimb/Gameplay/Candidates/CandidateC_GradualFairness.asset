@@ -1,0 +1,1239 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c099985f9874b518f67e6614d5b790e, type: 3}
+  m_Name: CandidateC_GradualFairness
+  m_EditorClassIdentifier: 
+  player:
+    keepCurrentControls: 1
+    controlMode: 0
+    moveSpeed: 7.2
+    acceleration: 57.6
+    deceleration: 69.12
+    bounceSpeed: 18.6
+    boostedBounceSpeed: 27.9
+    gravityScale: 4.32
+    horizontalLimit: 4.7
+    screenWrapping: 1
+    windStrength: 0
+    tiltSensitivity: 3
+    tiltDeadZone: 0.08
+    invertTilt: 0
+    tiltSmoothing: 10
+  platforms:
+    generate: 1
+    useStartingLayout: 1
+    preventPlatformOverlap: 1
+    minimumMovementClearance: 0.1
+    maximumPlacementAttempts: 12
+    movementMode: 1
+    enabledTypes: 7
+    branchLength: {x: 2.4, y: 2.85}
+    branchThickness: 0.83
+    attachmentOverlap: {x: 0.16, y: 0.85}
+    rightBranchChance: 0.5
+    minimumVerticalSpacing: 3
+    maximumVerticalSpacing: 3.55
+    horizontalSpawnRange: 3.65
+    minimumHorizontalOffset: 2
+    maximumHorizontalStep: 3.1
+    horizontalDirectionPersistence: 0.55
+    horizontalMovementChance: 0.5
+    platformMovementSpeed: 2
+    horizontalTravelRange: 9.32
+    verticalTravelRange: 6.2
+    platformBreakDelay: 0.12
+    breakableFairness:
+      initialized: 1
+      enabled: 1
+      strictStageEndScore: 20000
+      developmentStageEndScore: 35000
+      challengeStageEndScore: 50000
+      earlyMinSafeLandingMargin: 0.48
+      earlyHorizontalReachReserve: 0.22
+      earlyVerticalReachReserve: 0.12
+      earlyMaxConsecutiveBreakables: 1
+      developmentMaxConsecutiveBreakables: 2
+      challengeMaxConsecutiveBreakables: 2
+      advancedMaxConsecutiveBreakables: 3
+      requireEarlyStableContinuation: 1
+      requireEarlyBypassOrRecovery: 1
+      allowEarlyBreakableEnemies: 0
+      allowEarlyBreakableToMoving: 0
+      allowNaturalStableAlternative: 1
+      maxFairnessRetries: 6
+  enemies:
+    spawn: 1
+    enabledTypes: 7
+    clearBranchesBetweenEnemies: 1
+    anticipation: 0.1
+    minimumSafePlatformsBetweenLethalEnemies: 1
+    horizontalKnockback: 6
+    verticalKnockback: 4
+    enemyKnockbackCooldown: 0.8
+    enemySteeringSuppression: 0.2
+    enemyHorizontalMovementChance: 0.5
+    enemyMovementSpeed: 0.6
+    enemyHorizontalTravelRange: 0.6
+    enemyVerticalTravelRange: 0.6
+    enemyStompBounceStrength: 18.6
+    enemyFireInterval: 3
+    enemyShootingRange: 20
+    enemyProjectileSpeed: 2
+    enemyProjectileLifetime: 6
+    enemyProjectileSize: 0.144
+    shootingEnemyStompBounce: 18.6
+    biomeProgression:
+      initialized: 1
+      requireSkyBiomeForShooters: 1
+      skyEntryThresholdFraction: 1
+      shooterGraceAltitude: 25
+      shooterRampAltitude: 110
+      initialSkyShooterScale: 0.35
+      enforceShootingCorridorSkyOnly: 1
+      preserveLowerBiomeEnemyDensity: 1
+      fallbackCanopyHeights: {x: 500, y: 600}
+  powerups:
+    spawn: 1
+    enabledTypes: 7
+    clearBranchesBetweenPickups: 1
+    springSpeedMultiplier: 1.35
+    rocketSpeed: 14.4
+    rocketDuration: 1.375
+    rocketSteeringMultiplier: 1
+    rocketExitProtection: 0.4
+    freezeRadius: 5
+    freezeDuration: 5
+  rewards:
+    practice: 0
+    xp:
+    - minimumScore: 0
+      xp: 5
+    - minimumScore: 5000
+      xp: 10
+    - minimumScore: 10000
+      xp: 15
+    - minimumScore: 25000
+      xp: 20
+    - minimumScore: 50000
+      xp: 30
+    collectibles:
+      scoreMilestones: 8813000010270000a861000050c30000
+      firstMilestoneChance: 1
+      repeatMilestoneChance: 0.15
+      collectibles:
+      - Leaf
+      - Seed
+      - Fruit
+      - Bark Pattern
+      - Butterfly
+      - Beetle
+      - Bird Nest
+      - Mushroom
+    scoreScale: 100
+    staticEnemyKillScore: 25
+    movingEnemyKillScore: 50
+    shootingEnemyKillScore: 100
+  advanced:
+    firstEncounterHeight: 1.5
+    seed: 0
+    platformsAhead: 4
+    generationDistanceAhead: 12
+    platformCleanupDistance: 18
+    jumpHeightSafety: 0.9
+    minimumJumpHeightFraction: 0.74
+    horizontalReachSafety: 0.85
+    minimumPlatformClearance: 0.2
+    deathFallDistance: 10
+    lookAhead: 2
+    smoothTime: 0.17
+    downwardSmoothTime: 0.23
+    verticalDeadZone: 0.6
+    minimumHalfHeight: 7
+    minimumHalfWidth: 5.5
+  patterns:
+    enabled: 1
+    initialized: 1
+    frequencyMultiplier: 1
+    minimumOrdinaryInterval: 2
+    repetitionHistorySize: 4
+    maxConsecutiveChallengingPatterns: 2
+    challengingIntensityThreshold: 0.6
+    recoveryFrequencyMultiplier: 1
+    defaultRetryBudget: 6
+    planningBudgetMs: 2.5
+    highScoreLengthBonusStart: 50000
+    highScoreMaxExtraLength: 2
+    stageTransitionPolicy: 0
+    enableExperimentalBranching: 0
+    enableExperimentalSkillAssist: 0
+    definitions:
+    - id: recovery
+      displayName: Recovery Section
+      description: Forgiving breather with denser vertical spacing, wider static
+        branches, low enemy pressure, and a modest pickup boost.
+      archetype: 0
+      category: 1
+      enabled: 1
+      minimumScore: 0
+      maximumScore: 0
+      weight: 18
+      minLength: 3
+      maxLength: 6
+      challengeIntensity: 0.1
+      cooldownPatterns: 1
+      requiresRecoveryAfter: 0
+      experimental: 0
+      verticalSpacingMultiplier: {x: 0.8, y: 0.9}
+      useVerticalSpacingOverride: 0
+      verticalSpacingOverride: {x: 1.8, y: 2.2}
+      horizontalOffsetMultiplier: {x: 0.65, y: 0.9}
+      useHorizontalOffsetOverride: 0
+      horizontalOffsetOverride: {x: 1.4, y: 2.4}
+      branchWidthMultiplier: {x: 1.1, y: 1.2}
+      useBranchWidthOverride: 0
+      branchWidthOverride: {x: 2.4, y: 2.85}
+      directionPreference: 0
+      directionPersistence: 0.55
+      alternateDirection: 0
+      geometricJitter: 0.25
+      minBranchWidth: 1.25
+      maxBranchWidth: 4.2
+      allowedPlatforms: 1
+      platformWeightBias: {x: 1, y: 0, z: 0}
+      safeEntrance: 1
+      safeExit: 1
+      movementAxisPreference: 0
+      movementSpeedMultiplier: 1
+      movementTravelMultiplier: 1
+      minMovingPlatforms: 0
+      maxConsecutiveBreakables: 3
+      enemyChanceMultiplier: 0.25
+      enemyTypeBias: {x: 1, y: 1, z: 1}
+      powerupChanceMultiplier: 1.15
+      powerupTypeBias: {x: 1.25, y: 0.9, z: 0.7}
+      encounterSpacingOverride: -1
+      enemyFreeEntrance: 1
+      enemyFreeExit: 1
+      guaranteeEncounter: 0
+      guaranteedEncounter: 0
+      maxConsecutiveHazardous: 0
+      allowMirroring: 1
+      randomizeOrientation: 1
+      difficultyScaling: 0.35
+      allowedPredecessorIds: []
+      allowedSuccessorIds: []
+      retryBudget: 6
+      fallbackMode: 0
+      customSteps: []
+      branchingOptionalSlots: 2
+      branchingRewardPreference: 6
+    - id: staircase
+      displayName: Staircase
+      description: Sustained lateral progression in one direction with randomized
+        step amplitude and clean wrap/edge reversals.
+      archetype: 1
+      category: 2
+      enabled: 1
+      minimumScore: 1000
+      maximumScore: 0
+      weight: 20
+      minLength: 3
+      maxLength: 6
+      challengeIntensity: 0.35
+      cooldownPatterns: 2
+      requiresRecoveryAfter: 0
+      experimental: 0
+      verticalSpacingMultiplier: {x: 0.92, y: 1.04}
+      useVerticalSpacingOverride: 0
+      verticalSpacingOverride: {x: 1.8, y: 2.2}
+      horizontalOffsetMultiplier: {x: 0.95, y: 1.2}
+      useHorizontalOffsetOverride: 0
+      horizontalOffsetOverride: {x: 1.4, y: 2.4}
+      branchWidthMultiplier: {x: 0.95, y: 1.05}
+      useBranchWidthOverride: 0
+      branchWidthOverride: {x: 2.4, y: 2.85}
+      directionPreference: 0
+      directionPersistence: 0.95
+      alternateDirection: 0
+      geometricJitter: 0.3
+      minBranchWidth: 1.25
+      maxBranchWidth: 4.2
+      allowedPlatforms: 5
+      platformWeightBias: {x: 1.2, y: 0, z: 0.6}
+      safeEntrance: 1
+      safeExit: 1
+      movementAxisPreference: 0
+      movementSpeedMultiplier: 1
+      movementTravelMultiplier: 1
+      minMovingPlatforms: 0
+      maxConsecutiveBreakables: 3
+      enemyChanceMultiplier: 0.75
+      enemyTypeBias: {x: 1, y: 1, z: 1}
+      powerupChanceMultiplier: 0.9
+      powerupTypeBias: {x: 1, y: 1, z: 1}
+      encounterSpacingOverride: -1
+      enemyFreeEntrance: 1
+      enemyFreeExit: 0
+      guaranteeEncounter: 0
+      guaranteedEncounter: 0
+      maxConsecutiveHazardous: 1
+      allowMirroring: 1
+      randomizeOrientation: 1
+      difficultyScaling: 0.3
+      allowedPredecessorIds: []
+      allowedSuccessorIds: []
+      retryBudget: 6
+      fallbackMode: 0
+      customSteps: []
+      branchingOptionalSlots: 2
+      branchingRewardPreference: 6
+    - id: vertical_ladder
+      displayName: Vertical Ladder
+      description: Compact trunk-attached column focusing on crisp vertical rhythm
+        with subtle alternating horizontal offsets.
+      archetype: 3
+      category: 2
+      enabled: 1
+      minimumScore: 1000
+      maximumScore: 0
+      weight: 15
+      minLength: 3
+      maxLength: 6
+      challengeIntensity: 0.3
+      cooldownPatterns: 2
+      requiresRecoveryAfter: 0
+      experimental: 0
+      verticalSpacingMultiplier: {x: 0.9, y: 1.05}
+      useVerticalSpacingOverride: 0
+      verticalSpacingOverride: {x: 1.8, y: 2.2}
+      horizontalOffsetMultiplier: {x: 0.3, y: 0.55}
+      useHorizontalOffsetOverride: 0
+      horizontalOffsetOverride: {x: 1.4, y: 2.4}
+      branchWidthMultiplier: {x: 0.95, y: 1.05}
+      useBranchWidthOverride: 0
+      branchWidthOverride: {x: 2.4, y: 2.85}
+      directionPreference: 3
+      directionPersistence: 0.15
+      alternateDirection: 1
+      geometricJitter: 0.25
+      minBranchWidth: 1.25
+      maxBranchWidth: 4.2
+      allowedPlatforms: 5
+      platformWeightBias: {x: 1.3, y: 0, z: 0.5}
+      safeEntrance: 1
+      safeExit: 1
+      movementAxisPreference: 0
+      movementSpeedMultiplier: 1
+      movementTravelMultiplier: 1
+      minMovingPlatforms: 0
+      maxConsecutiveBreakables: 3
+      enemyChanceMultiplier: 0.55
+      enemyTypeBias: {x: 1, y: 1, z: 1}
+      powerupChanceMultiplier: 0.85
+      powerupTypeBias: {x: 1, y: 1, z: 1}
+      encounterSpacingOverride: -1
+      enemyFreeEntrance: 1
+      enemyFreeExit: 0
+      guaranteeEncounter: 0
+      guaranteedEncounter: 0
+      maxConsecutiveHazardous: 1
+      allowMirroring: 1
+      randomizeOrientation: 1
+      difficultyScaling: 0.4
+      allowedPredecessorIds: []
+      allowedSuccessorIds: []
+      retryBudget: 6
+      fallbackMode: 0
+      customSteps: []
+      branchingOptionalSlots: 2
+      branchingRewardPreference: 6
+    - id: zigzag
+      displayName: Zigzag
+      description: Deliberate alternating horizontal steering reversals scaled to
+        airtime and acceleration reachability.
+      archetype: 2
+      category: 2
+      enabled: 1
+      minimumScore: 2500
+      maximumScore: 0
+      weight: 22
+      minLength: 4
+      maxLength: 7
+      challengeIntensity: 0.45
+      cooldownPatterns: 2
+      requiresRecoveryAfter: 0
+      experimental: 0
+      verticalSpacingMultiplier: {x: 0.9, y: 1.02}
+      useVerticalSpacingOverride: 0
+      verticalSpacingOverride: {x: 1.8, y: 2.2}
+      horizontalOffsetMultiplier: {x: 1.05, y: 1.35}
+      useHorizontalOffsetOverride: 0
+      horizontalOffsetOverride: {x: 1.4, y: 2.4}
+      branchWidthMultiplier: {x: 0.95, y: 1.05}
+      useBranchWidthOverride: 0
+      branchWidthOverride: {x: 2.4, y: 2.85}
+      directionPreference: 3
+      directionPersistence: 0.05
+      alternateDirection: 1
+      geometricJitter: 0.25
+      minBranchWidth: 1.25
+      maxBranchWidth: 4.2
+      allowedPlatforms: 5
+      platformWeightBias: {x: 1.2, y: 0, z: 0.7}
+      safeEntrance: 1
+      safeExit: 1
+      movementAxisPreference: 0
+      movementSpeedMultiplier: 1
+      movementTravelMultiplier: 1
+      minMovingPlatforms: 0
+      maxConsecutiveBreakables: 3
+      enemyChanceMultiplier: 0.65
+      enemyTypeBias: {x: 1, y: 1, z: 1}
+      powerupChanceMultiplier: 0.9
+      powerupTypeBias: {x: 1, y: 1, z: 1}
+      encounterSpacingOverride: -1
+      enemyFreeEntrance: 1
+      enemyFreeExit: 0
+      guaranteeEncounter: 0
+      guaranteedEncounter: 0
+      maxConsecutiveHazardous: 1
+      allowMirroring: 1
+      randomizeOrientation: 1
+      difficultyScaling: 0.45
+      allowedPredecessorIds: []
+      allowedSuccessorIds: []
+      retryBudget: 6
+      fallbackMode: 0
+      customSteps: []
+      branchingOptionalSlots: 2
+      branchingRewardPreference: 6
+    - id: breakable_rush
+      displayName: Breakable Rush
+      description: High-momentum chain of breakable branches anchored by safe static
+        entry, midpoint recovery, and exit.
+      archetype: 5
+      category: 8
+      enabled: 1
+      minimumScore: 5000
+      maximumScore: 0
+      weight: 15
+      minLength: 4
+      maxLength: 7
+      challengeIntensity: 0.55
+      cooldownPatterns: 2
+      requiresRecoveryAfter: 0
+      experimental: 0
+      verticalSpacingMultiplier: {x: 0.88, y: 1}
+      useVerticalSpacingOverride: 0
+      verticalSpacingOverride: {x: 1.8, y: 2.2}
+      horizontalOffsetMultiplier: {x: 0.85, y: 1.12}
+      useHorizontalOffsetOverride: 0
+      horizontalOffsetOverride: {x: 1.4, y: 2.4}
+      branchWidthMultiplier: {x: 0.95, y: 1.05}
+      useBranchWidthOverride: 0
+      branchWidthOverride: {x: 2.4, y: 2.85}
+      directionPreference: 0
+      directionPersistence: 0.65
+      alternateDirection: 0
+      geometricJitter: 0.28
+      minBranchWidth: 1.25
+      maxBranchWidth: 4.2
+      allowedPlatforms: 5
+      platformWeightBias: {x: 0.35, y: 0, z: 2.5}
+      safeEntrance: 1
+      safeExit: 1
+      movementAxisPreference: 0
+      movementSpeedMultiplier: 1
+      movementTravelMultiplier: 1
+      minMovingPlatforms: 0
+      maxConsecutiveBreakables: 3
+      enemyChanceMultiplier: 0.5
+      enemyTypeBias: {x: 1, y: 1, z: 1}
+      powerupChanceMultiplier: 1.05
+      powerupTypeBias: {x: 1, y: 1, z: 1}
+      encounterSpacingOverride: -1
+      enemyFreeEntrance: 1
+      enemyFreeExit: 1
+      guaranteeEncounter: 0
+      guaranteedEncounter: 0
+      maxConsecutiveHazardous: 1
+      allowMirroring: 1
+      randomizeOrientation: 1
+      difficultyScaling: 0.35
+      allowedPredecessorIds: []
+      allowedSuccessorIds: []
+      retryBudget: 6
+      fallbackMode: 0
+      customSteps: []
+      branchingOptionalSlots: 2
+      branchingRewardPreference: 6
+    - id: precision_climb
+      displayName: Precision Climb
+      description: Narrower branches demanding accurate landings while preserving
+        full normal-jump reachability and light hazard pressure.
+      archetype: 4
+      category: 4
+      enabled: 1
+      minimumScore: 10000
+      maximumScore: 0
+      weight: 12
+      minLength: 3
+      maxLength: 5
+      challengeIntensity: 0.65
+      cooldownPatterns: 3
+      requiresRecoveryAfter: 1
+      experimental: 0
+      verticalSpacingMultiplier: {x: 0.95, y: 1.05}
+      useVerticalSpacingOverride: 0
+      verticalSpacingOverride: {x: 1.8, y: 2.2}
+      horizontalOffsetMultiplier: {x: 1, y: 1.25}
+      useHorizontalOffsetOverride: 0
+      horizontalOffsetOverride: {x: 1.4, y: 2.4}
+      branchWidthMultiplier: {x: 0.65, y: 0.85}
+      useBranchWidthOverride: 0
+      branchWidthOverride: {x: 2.4, y: 2.85}
+      directionPreference: 0
+      directionPersistence: 0.5
+      alternateDirection: 0
+      geometricJitter: 0.22
+      minBranchWidth: 1.35
+      maxBranchWidth: 4.2
+      allowedPlatforms: 5
+      platformWeightBias: {x: 1.5, y: 0, z: 0.4}
+      safeEntrance: 1
+      safeExit: 1
+      movementAxisPreference: 0
+      movementSpeedMultiplier: 1
+      movementTravelMultiplier: 1
+      minMovingPlatforms: 0
+      maxConsecutiveBreakables: 3
+      enemyChanceMultiplier: 0.35
+      enemyTypeBias: {x: 1, y: 1, z: 1}
+      powerupChanceMultiplier: 0.85
+      powerupTypeBias: {x: 1, y: 1, z: 1}
+      encounterSpacingOverride: -1
+      enemyFreeEntrance: 1
+      enemyFreeExit: 1
+      guaranteeEncounter: 0
+      guaranteedEncounter: 0
+      maxConsecutiveHazardous: 1
+      allowMirroring: 1
+      randomizeOrientation: 1
+      difficultyScaling: 0.3
+      allowedPredecessorIds: []
+      allowedSuccessorIds: []
+      retryBudget: 6
+      fallbackMode: 0
+      customSteps: []
+      branchingOptionalSlots: 2
+      branchingRewardPreference: 6
+    - id: horizontal_moving
+      displayName: Horizontal Moving Challenge
+      description: Coordinated horizontally moving platforms framed by safe entrance
+        and exit anchors with preserved travel ranges.
+      archetype: 6
+      category: 16
+      enabled: 1
+      minimumScore: 10000
+      maximumScore: 0
+      weight: 10
+      minLength: 3
+      maxLength: 6
+      challengeIntensity: 0.65
+      cooldownPatterns: 3
+      requiresRecoveryAfter: 0
+      experimental: 0
+      verticalSpacingMultiplier: {x: 0.92, y: 1.02}
+      useVerticalSpacingOverride: 0
+      verticalSpacingOverride: {x: 1.8, y: 2.2}
+      horizontalOffsetMultiplier: {x: 0.65, y: 0.95}
+      useHorizontalOffsetOverride: 0
+      horizontalOffsetOverride: {x: 1.4, y: 2.4}
+      branchWidthMultiplier: {x: 0.95, y: 1.08}
+      useBranchWidthOverride: 0
+      branchWidthOverride: {x: 2.4, y: 2.85}
+      directionPreference: 0
+      directionPersistence: 0.5
+      alternateDirection: 0
+      geometricJitter: 0.2
+      minBranchWidth: 1.25
+      maxBranchWidth: 4.2
+      allowedPlatforms: 3
+      platformWeightBias: {x: 0.3, y: 2.5, z: 0}
+      safeEntrance: 1
+      safeExit: 1
+      movementAxisPreference: 1
+      movementSpeedMultiplier: 1
+      movementTravelMultiplier: 1.15
+      minMovingPlatforms: 2
+      maxConsecutiveBreakables: 3
+      enemyChanceMultiplier: 0.4
+      enemyTypeBias: {x: 1, y: 1, z: 1}
+      powerupChanceMultiplier: 0.85
+      powerupTypeBias: {x: 1, y: 1, z: 1}
+      encounterSpacingOverride: -1
+      enemyFreeEntrance: 1
+      enemyFreeExit: 1
+      guaranteeEncounter: 0
+      guaranteedEncounter: 0
+      maxConsecutiveHazardous: 1
+      allowMirroring: 1
+      randomizeOrientation: 1
+      difficultyScaling: 0.35
+      allowedPredecessorIds: []
+      allowedSuccessorIds: []
+      retryBudget: 8
+      fallbackMode: 0
+      customSteps: []
+      branchingOptionalSlots: 2
+      branchingRewardPreference: 6
+    - id: vertical_moving
+      displayName: Vertical Moving Challenge
+      description: Coordinated vertically moving branches with generous vertical
+        headroom so travel sweeps stay meaningful and separated.
+      archetype: 7
+      category: 16
+      enabled: 1
+      minimumScore: 15000
+      maximumScore: 0
+      weight: 10
+      minLength: 3
+      maxLength: 6
+      challengeIntensity: 0.7
+      cooldownPatterns: 3
+      requiresRecoveryAfter: 0
+      experimental: 0
+      verticalSpacingMultiplier: {x: 0.92, y: 1.02}
+      useVerticalSpacingOverride: 0
+      verticalSpacingOverride: {x: 1.8, y: 2.2}
+      horizontalOffsetMultiplier: {x: 0.75, y: 1.05}
+      useHorizontalOffsetOverride: 0
+      horizontalOffsetOverride: {x: 1.4, y: 2.4}
+      branchWidthMultiplier: {x: 0.95, y: 1.08}
+      useBranchWidthOverride: 0
+      branchWidthOverride: {x: 2.4, y: 2.85}
+      directionPreference: 0
+      directionPersistence: 0.55
+      alternateDirection: 0
+      geometricJitter: 0.2
+      minBranchWidth: 1.25
+      maxBranchWidth: 4.2
+      allowedPlatforms: 3
+      platformWeightBias: {x: 0.3, y: 2.5, z: 0}
+      safeEntrance: 1
+      safeExit: 1
+      movementAxisPreference: 2
+      movementSpeedMultiplier: 1
+      movementTravelMultiplier: 1.15
+      minMovingPlatforms: 2
+      maxConsecutiveBreakables: 3
+      enemyChanceMultiplier: 0.35
+      enemyTypeBias: {x: 1, y: 1, z: 1}
+      powerupChanceMultiplier: 0.85
+      powerupTypeBias: {x: 1, y: 1, z: 1}
+      encounterSpacingOverride: -1
+      enemyFreeEntrance: 1
+      enemyFreeExit: 1
+      guaranteeEncounter: 0
+      guaranteedEncounter: 0
+      maxConsecutiveHazardous: 1
+      allowMirroring: 1
+      randomizeOrientation: 1
+      difficultyScaling: 0.35
+      allowedPredecessorIds: []
+      allowedSuccessorIds: []
+      retryBudget: 8
+      fallbackMode: 0
+      customSteps: []
+      branchingOptionalSlots: 2
+      branchingRewardPreference: 6
+    - id: enemy_gauntlet
+      displayName: Enemy Gauntlet
+      description: Wider combat branches with heightened enemy frequency, varied
+        surface positions, and safe landing intervals.
+      archetype: 8
+      category: 32
+      enabled: 1
+      minimumScore: 20000
+      maximumScore: 0
+      weight: 12
+      minLength: 4
+      maxLength: 8
+      challengeIntensity: 0.78
+      cooldownPatterns: 3
+      requiresRecoveryAfter: 1
+      experimental: 0
+      verticalSpacingMultiplier: {x: 0.92, y: 1}
+      useVerticalSpacingOverride: 0
+      verticalSpacingOverride: {x: 1.8, y: 2.2}
+      horizontalOffsetMultiplier: {x: 0.85, y: 1.1}
+      useHorizontalOffsetOverride: 0
+      horizontalOffsetOverride: {x: 1.4, y: 2.4}
+      branchWidthMultiplier: {x: 1.08, y: 1.18}
+      useBranchWidthOverride: 0
+      branchWidthOverride: {x: 2.4, y: 2.85}
+      directionPreference: 0
+      directionPersistence: 0.6
+      alternateDirection: 0
+      geometricJitter: 0.25
+      minBranchWidth: 1.25
+      maxBranchWidth: 4.2
+      allowedPlatforms: 3
+      platformWeightBias: {x: 1.6, y: 0.35, z: 0}
+      safeEntrance: 1
+      safeExit: 1
+      movementAxisPreference: 0
+      movementSpeedMultiplier: 1
+      movementTravelMultiplier: 1
+      minMovingPlatforms: 0
+      maxConsecutiveBreakables: 3
+      enemyChanceMultiplier: 1.65
+      enemyTypeBias: {x: 0.9, y: 1.25, z: 0.85}
+      powerupChanceMultiplier: 1
+      powerupTypeBias: {x: 1, y: 1, z: 1}
+      encounterSpacingOverride: -1
+      enemyFreeEntrance: 1
+      enemyFreeExit: 1
+      guaranteeEncounter: 0
+      guaranteedEncounter: 0
+      maxConsecutiveHazardous: 2
+      allowMirroring: 1
+      randomizeOrientation: 1
+      difficultyScaling: 0.45
+      allowedPredecessorIds: []
+      allowedSuccessorIds: []
+      retryBudget: 6
+      fallbackMode: 0
+      customSteps: []
+      branchingOptionalSlots: 2
+      branchingRewardPreference: 6
+    - id: shooting_corridor
+      displayName: Shooting Corridor
+      description: Spaced shooting enemies interleaved with safe breather landings
+        for readable projectile anticipation and dodging.
+      archetype: 9
+      category: 32
+      enabled: 1
+      minimumScore: 25000
+      maximumScore: 0
+      weight: 8
+      minLength: 4
+      maxLength: 7
+      challengeIntensity: 0.82
+      cooldownPatterns: 3
+      requiresRecoveryAfter: 1
+      experimental: 0
+      verticalSpacingMultiplier: {x: 0.94, y: 1.04}
+      useVerticalSpacingOverride: 0
+      verticalSpacingOverride: {x: 1.8, y: 2.2}
+      horizontalOffsetMultiplier: {x: 0.9, y: 1.18}
+      useHorizontalOffsetOverride: 0
+      horizontalOffsetOverride: {x: 1.4, y: 2.4}
+      branchWidthMultiplier: {x: 1.05, y: 1.15}
+      useBranchWidthOverride: 0
+      branchWidthOverride: {x: 2.4, y: 2.85}
+      directionPreference: 0
+      directionPersistence: 0.45
+      alternateDirection: 0
+      geometricJitter: 0.25
+      minBranchWidth: 1.25
+      maxBranchWidth: 4.2
+      allowedPlatforms: 1
+      platformWeightBias: {x: 1, y: 0, z: 0}
+      safeEntrance: 1
+      safeExit: 1
+      movementAxisPreference: 0
+      movementSpeedMultiplier: 1
+      movementTravelMultiplier: 1
+      minMovingPlatforms: 0
+      maxConsecutiveBreakables: 3
+      enemyChanceMultiplier: 1.5
+      enemyTypeBias: {x: 0.4, y: 0.5, z: 2.4}
+      powerupChanceMultiplier: 0.9
+      powerupTypeBias: {x: 1, y: 1, z: 1}
+      encounterSpacingOverride: -1
+      enemyFreeEntrance: 1
+      enemyFreeExit: 1
+      guaranteeEncounter: 0
+      guaranteedEncounter: 0
+      maxConsecutiveHazardous: 1
+      allowMirroring: 1
+      randomizeOrientation: 1
+      difficultyScaling: 0.35
+      allowedPredecessorIds: []
+      allowedSuccessorIds: []
+      retryBudget: 6
+      fallbackMode: 0
+      customSteps: []
+      branchingOptionalSlots: 2
+      branchingRewardPreference: 6
+    - id: powerup_assisted
+      displayName: Powerup-Assisted Section
+      description: Places an eligible stage powerup ahead of a rewarding sequence
+        while keeping the ordinary jump route 100% viable.
+      archetype: 10
+      category: 64
+      enabled: 1
+      minimumScore: 0
+      maximumScore: 0
+      weight: 10
+      minLength: 3
+      maxLength: 6
+      challengeIntensity: 0.4
+      cooldownPatterns: 3
+      requiresRecoveryAfter: 0
+      experimental: 0
+      verticalSpacingMultiplier: {x: 0.92, y: 1.02}
+      useVerticalSpacingOverride: 0
+      verticalSpacingOverride: {x: 1.8, y: 2.2}
+      horizontalOffsetMultiplier: {x: 0.85, y: 1.1}
+      useHorizontalOffsetOverride: 0
+      horizontalOffsetOverride: {x: 1.4, y: 2.4}
+      branchWidthMultiplier: {x: 1, y: 1.12}
+      useBranchWidthOverride: 0
+      branchWidthOverride: {x: 2.4, y: 2.85}
+      directionPreference: 0
+      directionPersistence: 0.6
+      alternateDirection: 0
+      geometricJitter: 0.25
+      minBranchWidth: 1.25
+      maxBranchWidth: 4.2
+      allowedPlatforms: 5
+      platformWeightBias: {x: 1.4, y: 0, z: 0.5}
+      safeEntrance: 1
+      safeExit: 1
+      movementAxisPreference: 0
+      movementSpeedMultiplier: 1
+      movementTravelMultiplier: 1
+      minMovingPlatforms: 0
+      maxConsecutiveBreakables: 3
+      enemyChanceMultiplier: 1.1
+      enemyTypeBias: {x: 1, y: 1, z: 1}
+      powerupChanceMultiplier: 1.6
+      powerupTypeBias: {x: 1, y: 1, z: 1}
+      encounterSpacingOverride: -1
+      enemyFreeEntrance: 1
+      enemyFreeExit: 0
+      guaranteeEncounter: 1
+      guaranteedEncounter: 6
+      maxConsecutiveHazardous: 2
+      allowMirroring: 1
+      randomizeOrientation: 1
+      difficultyScaling: 0.25
+      allowedPredecessorIds: []
+      allowedSuccessorIds: []
+      retryBudget: 6
+      fallbackMode: 0
+      customSteps: []
+      branchingOptionalSlots: 2
+      branchingRewardPreference: 6
+    - id: mixed_challenge
+      displayName: Mixed Challenge
+      description: High-altitude medley combining precision, breakables, movers,
+        and combat across distinct slots without hazard stacking.
+      archetype: 11
+      category: 128
+      enabled: 1
+      minimumScore: 35000
+      maximumScore: 0
+      weight: 10
+      minLength: 5
+      maxLength: 9
+      challengeIntensity: 0.88
+      cooldownPatterns: 3
+      requiresRecoveryAfter: 1
+      experimental: 0
+      verticalSpacingMultiplier: {x: 0.92, y: 1.02}
+      useVerticalSpacingOverride: 0
+      verticalSpacingOverride: {x: 1.8, y: 2.2}
+      horizontalOffsetMultiplier: {x: 0.9, y: 1.18}
+      useHorizontalOffsetOverride: 0
+      horizontalOffsetOverride: {x: 1.4, y: 2.4}
+      branchWidthMultiplier: {x: 0.9, y: 1.05}
+      useBranchWidthOverride: 0
+      branchWidthOverride: {x: 2.4, y: 2.85}
+      directionPreference: 0
+      directionPersistence: 0.55
+      alternateDirection: 0
+      geometricJitter: 0.3
+      minBranchWidth: 1.25
+      maxBranchWidth: 4.2
+      allowedPlatforms: 7
+      platformWeightBias: {x: 1, y: 1, z: 1}
+      safeEntrance: 1
+      safeExit: 1
+      movementAxisPreference: 0
+      movementSpeedMultiplier: 1
+      movementTravelMultiplier: 1.05
+      minMovingPlatforms: 0
+      maxConsecutiveBreakables: 2
+      enemyChanceMultiplier: 1.25
+      enemyTypeBias: {x: 1, y: 1, z: 1}
+      powerupChanceMultiplier: 1.1
+      powerupTypeBias: {x: 1, y: 1, z: 1}
+      encounterSpacingOverride: -1
+      enemyFreeEntrance: 1
+      enemyFreeExit: 1
+      guaranteeEncounter: 0
+      guaranteedEncounter: 0
+      maxConsecutiveHazardous: 2
+      allowMirroring: 1
+      randomizeOrientation: 1
+      difficultyScaling: 0.45
+      allowedPredecessorIds: []
+      allowedSuccessorIds: []
+      retryBudget: 8
+      fallbackMode: 0
+      customSteps: []
+      branchingOptionalSlots: 2
+      branchingRewardPreference: 6
+    - id: branching_risk_reward
+      displayName: Branching Risk & Reward (Experimental)
+      description: Creates a safe primary climb alongside a narrower optional risk
+        route holding a pickup or bonus enemy.
+      archetype: 12
+      category: 256
+      enabled: 0
+      minimumScore: 10000
+      maximumScore: 0
+      weight: 0
+      minLength: 4
+      maxLength: 8
+      challengeIntensity: 0.68
+      cooldownPatterns: 4
+      requiresRecoveryAfter: 0
+      experimental: 1
+      verticalSpacingMultiplier: {x: 0.9, y: 1}
+      useVerticalSpacingOverride: 0
+      verticalSpacingOverride: {x: 1.8, y: 2.2}
+      horizontalOffsetMultiplier: {x: 0.85, y: 1.05}
+      useHorizontalOffsetOverride: 0
+      horizontalOffsetOverride: {x: 1.4, y: 2.4}
+      branchWidthMultiplier: {x: 0.95, y: 1.05}
+      useBranchWidthOverride: 0
+      branchWidthOverride: {x: 2.4, y: 2.85}
+      directionPreference: 0
+      directionPersistence: 0.7
+      alternateDirection: 0
+      geometricJitter: 0.2
+      minBranchWidth: 1.25
+      maxBranchWidth: 4.2
+      allowedPlatforms: 5
+      platformWeightBias: {x: 1.5, y: 0, z: 0.4}
+      safeEntrance: 1
+      safeExit: 1
+      movementAxisPreference: 0
+      movementSpeedMultiplier: 1
+      movementTravelMultiplier: 1
+      minMovingPlatforms: 0
+      maxConsecutiveBreakables: 3
+      enemyChanceMultiplier: 0.7
+      enemyTypeBias: {x: 1, y: 1, z: 1}
+      powerupChanceMultiplier: 1.2
+      powerupTypeBias: {x: 1, y: 1, z: 1}
+      encounterSpacingOverride: -1
+      enemyFreeEntrance: 1
+      enemyFreeExit: 1
+      guaranteeEncounter: 0
+      guaranteedEncounter: 0
+      maxConsecutiveHazardous: 2
+      allowMirroring: 1
+      randomizeOrientation: 1
+      difficultyScaling: 0.35
+      allowedPredecessorIds: []
+      allowedSuccessorIds: []
+      retryBudget: 8
+      fallbackMode: 0
+      customSteps: []
+      branchingOptionalSlots: 2
+      branchingRewardPreference: 6
+  stages:
+  - displayName: First branches
+    minimumScore: 0
+    platforms: 1
+    platformWeights: {x: 100, y: 0, z: 0}
+    overrideVerticalSpacing: 1
+    overrideMovementMode: 0
+    movementMode: 0
+    overrideMovementTuning: 0
+    movementSpeed: 2
+    horizontalTravel: 6
+    verticalTravel: 4
+    minimumVerticalSpacing: 1
+    maximumVerticalSpacing: 1.35
+    enemies: 0
+    enemyChance: 0
+    enemyWeights: {x: 0, y: 0, z: 0}
+    pickups: 0
+    pickupChance: 0.65
+    pickupWeights: {x: 100, y: 0, z: 0}
+    patternSettings:
+      overridePatternSettings: 1
+      patternStartChance: 0.05
+      recoveryPreference: 0.9
+      allowedCategories: 579
+      maxChallengeIntensity: 0.35
+      lengthScale: 0.85
+      geometryScale: 0.9
+      patternWeightOverrides: []
+  - displayName: Breakable branches
+    minimumScore: 1000
+    platforms: 5
+    platformWeights: {x: 80, y: 0, z: 20}
+    overrideVerticalSpacing: 1
+    overrideMovementMode: 0
+    movementMode: 0
+    overrideMovementTuning: 0
+    movementSpeed: 2
+    horizontalTravel: 6
+    verticalTravel: 4
+    minimumVerticalSpacing: 1.1
+    maximumVerticalSpacing: 1.35
+    enemies: 0
+    enemyChance: 0
+    enemyWeights: {x: 0, y: 0, z: 0}
+    pickups: 4
+    pickupChance: 0.4
+    pickupWeights: {x: 95, y: 0, z: 5}
+    patternSettings:
+      overridePatternSettings: 1
+      patternStartChance: 0.1
+      recoveryPreference: 0.75
+      allowedCategories: 579
+      maxChallengeIntensity: 0.45
+      lengthScale: 0.9
+      geometryScale: 0.95
+      patternWeightOverrides: []
+  - displayName: First enemies
+    minimumScore: 2500
+    platforms: 5
+    platformWeights: {x: 75, y: 0, z: 25}
+    overrideVerticalSpacing: 1
+    overrideMovementMode: 0
+    movementMode: 0
+    overrideMovementTuning: 0
+    movementSpeed: 2
+    horizontalTravel: 6
+    verticalTravel: 4
+    minimumVerticalSpacing: 1.2
+    maximumVerticalSpacing: 1.6
+    enemies: 1
+    enemyChance: 0.14
+    enemyWeights: {x: 100, y: 0, z: 0}
+    pickups: 5
+    pickupChance: 0.2
+    pickupWeights: {x: 80, y: 5, z: 15}
+    patternSettings:
+      overridePatternSettings: 1
+      patternStartChance: 0.15
+      recoveryPreference: 0.7
+      allowedCategories: 579
+      maxChallengeIntensity: 0.55
+      lengthScale: 0.95
+      geometryScale: 1
+      patternWeightOverrides: []
+  - displayName: Moving branches
+    minimumScore: 5000
+    platforms: 7
+    platformWeights: {x: 68, y: 8, z: 24}
+    overrideVerticalSpacing: 1
+    overrideMovementMode: 0
+    movementMode: 0
+    overrideMovementTuning: 0
+    movementSpeed: 2
+    horizontalTravel: 6
+    verticalTravel: 4
+    minimumVerticalSpacing: 1.35
+    maximumVerticalSpacing: 1.75
+    enemies: 1
+    enemyChance: 0.2
+    enemyWeights: {x: 100, y: 0, z: 0}
+    pickups: 7
+    pickupChance: 0.12
+    pickupWeights: {x: 70, y: 5, z: 25}
+    patternSettings:
+      overridePatternSettings: 1
+      patternStartChance: 0.2
+      recoveryPreference: 0.55
+      allowedCategories: -1
+      maxChallengeIntensity: 0.65
+      lengthScale: 1
+      geometryScale: 1
+      patternWeightOverrides: []
+  - displayName: Moving enemies
+    minimumScore: 10000
+    platforms: 7
+    platformWeights: {x: 62, y: 10, z: 28}
+    overrideVerticalSpacing: 1
+    overrideMovementMode: 0
+    movementMode: 0
+    overrideMovementTuning: 0
+    movementSpeed: 2
+    horizontalTravel: 6
+    verticalTravel: 4
+    minimumVerticalSpacing: 1.5
+    maximumVerticalSpacing: 2
+    enemies: 3
+    enemyChance: 0.26
+    enemyWeights: {x: 65, y: 35, z: 0}
+    pickups: 7
+    pickupChance: 0.08
+    pickupWeights: {x: 60, y: 5, z: 35}
+    patternSettings:
+      overridePatternSettings: 1
+      patternStartChance: 0.25
+      recoveryPreference: 0.5
+      allowedCategories: -1
+      maxChallengeIntensity: 0.72
+      lengthScale: 1
+      geometryScale: 1
+      patternWeightOverrides: []
+  - displayName: Advanced encounters
+    minimumScore: 15000
+    platforms: 7
+    platformWeights: {x: 60, y: 10, z: 30}
+    overrideVerticalSpacing: 1
+    overrideMovementMode: 0
+    movementMode: 0
+    overrideMovementTuning: 0
+    movementSpeed: 2
+    horizontalTravel: 6
+    verticalTravel: 4
+    minimumVerticalSpacing: 1.7
+    maximumVerticalSpacing: 2.2
+    enemies: 3
+    enemyChance: 0.32
+    enemyWeights: {x: 60, y: 40, z: 0}
+    pickups: 7
+    pickupChance: 0.06
+    pickupWeights: {x: 50, y: 10, z: 40}
+    patternSettings:
+      overridePatternSettings: 1
+      patternStartChance: 0.3
+      recoveryPreference: 0.45
+      allowedCategories: -1
+      maxChallengeIntensity: 0.78
+      lengthScale: 1.05
+      geometryScale: 1
+      patternWeightOverrides: []
+  - displayName: Lower canopy
+    minimumScore: 20000
+    platforms: 7
+    platformWeights: {x: 60, y: 10, z: 30}
+    overrideVerticalSpacing: 1
+    overrideMovementMode: 0
+    movementMode: 0
+    overrideMovementTuning: 0
+    movementSpeed: 2
+    horizontalTravel: 6
+    verticalTravel: 4
+    minimumVerticalSpacing: 1.9
+    maximumVerticalSpacing: 2.4
+    enemies: 3
+    enemyChance: 0.316
+    enemyWeights: {x: 50, y: 35, z: 0}
+    pickups: 7
+    pickupChance: 0.06
+    pickupWeights: {x: 50, y: 10, z: 40}
+    patternSettings:
+      overridePatternSettings: 1
+      patternStartChance: 0.35
+      recoveryPreference: 0.38
+      allowedCategories: -1
+      maxChallengeIntensity: 0.85
+      lengthScale: 1.05
+      geometryScale: 1.05
+      patternWeightOverrides: []
+  - displayName: High canopy
+    minimumScore: 25000
+    platforms: 7
+    platformWeights: {x: 55, y: 12, z: 33}
+    overrideVerticalSpacing: 1
+    overrideMovementMode: 0
+    movementMode: 0
+    overrideMovementTuning: 0
+    movementSpeed: 2
+    horizontalTravel: 6
+    verticalTravel: 4
+    minimumVerticalSpacing: 2.1
+    maximumVerticalSpacing: 2.65
+    enemies: 7
+    enemyChance: 0.345
+    enemyWeights: {x: 40, y: 35, z: 7.6}
+    pickups: 7
+    pickupChance: 0.05
+    pickupWeights: {x: 45, y: 10, z: 45}
+    patternSettings:
+      overridePatternSettings: 1
+      patternStartChance: 0.4
+      recoveryPreference: 0.34
+      allowedCategories: -1
+      maxChallengeIntensity: 0.9
+      lengthScale: 1.1
+      geometryScale: 1.05
+      patternWeightOverrides: []
+  - displayName: Expert climb
+    minimumScore: 35000
+    platforms: 7
+    platformWeights: {x: 52, y: 12, z: 36}
+    overrideVerticalSpacing: 1
+    overrideMovementMode: 0
+    movementMode: 0
+    overrideMovementTuning: 0
+    movementSpeed: 2
+    horizontalTravel: 6
+    verticalTravel: 4
+    minimumVerticalSpacing: 2.5
+    maximumVerticalSpacing: 3
+    enemies: 7
+    enemyChance: 0.394
+    enemyWeights: {x: 30, y: 35, z: 7.7}
+    pickups: 7
+    pickupChance: 0.05
+    pickupWeights: {x: 45, y: 10, z: 45}
+    patternSettings:
+      overridePatternSettings: 1
+      patternStartChance: 0.45
+      recoveryPreference: 0.26
+      allowedCategories: -1
+      maxChallengeIntensity: 1
+      lengthScale: 1.15
+      geometryScale: 1.08
+      patternWeightOverrides: []
+  - displayName: Sky Endless
+    minimumScore: 50000
+    platforms: 7
+    platformWeights: {x: 50, y: 12, z: 38}
+    overrideVerticalSpacing: 1
+    overrideMovementMode: 0
+    movementMode: 0
+    overrideMovementTuning: 0
+    movementSpeed: 2
+    horizontalTravel: 6
+    verticalTravel: 4
+    minimumVerticalSpacing: 3.1
+    maximumVerticalSpacing: 3.55
+    enemies: 7
+    enemyChance: 0.46
+    enemyWeights: {x: 28, y: 32, z: 26}
+    pickups: 7
+    pickupChance: 0.05
+    pickupWeights: {x: 45, y: 10, z: 45}
+    patternSettings:
+      overridePatternSettings: 1
+      patternStartChance: 0.5
+      recoveryPreference: 0.22
+      allowedCategories: -1
+      maxChallengeIntensity: 1
+      lengthScale: 1.25
+      geometryScale: 1.1
+      patternWeightOverrides: []

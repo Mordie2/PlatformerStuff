@@ -66,7 +66,9 @@ The enemy collision, movement, shooting, projectile and player scripts are uncha
 
 ## Verification and balancing limits
 
-The focused stage suite passed **39 Play Mode checks**. It covers actual-score boundaries, falling/restart, final-stage capping, unordered/tied/custom milestones, serialization, debug score isolation, unchanged platform unlocks, safe-gap values 0/1/2, identical platform positions/counts, oversized/powerup rejection, zero weights, large seeded distributions and final cleanup. Results are under `Logs/EnemyDifficultyReview`.
+- **Verification and balancing limits**:
+- Latest Biome-Aware Progression (`ClimbBiomeProgression` + `DefaultGameplay.asset`): Shooting enemies (`PlatformEnemyType.Shooting`), `ShootingCorridor` patterns, and custom steps requesting shooters are gated naturally to the **Sky** biome (`worldY >= ShooterUnlockY`, where `Test.asset` `CanopyHeights = 500..600m`, `SkyEntryY = 600m`, `ShooterUnlockY = 625m` with smooth ramp). Lookahead shooters stay silent while the player's body Y is below `SkyEntryY`, bonus score from stomps in the forest never unlocks shooters prematurely, and lower-biome Bee encounter rate (`16.10%`) is preserved verbatim. Verified across `12` controlled biome scenarios (`ShooterBiomeVerification.txt`), `26,057` stress slots (`0` early shooter violations), and `170` unseen-seed validation runs (`0` early shooter violations).
+- Original focused stage suite history: passed **39 Play Mode checks** (under `Logs/EnemyDifficultyReview`). Automated checks cannot replace physical Android gameplay testing with touch and tilt on target phones.
 
 The gap means no lethal enemy is stationed on the intervening row; it does not prevent an existing projectile from crossing it, and a static obstacle can still disrupt movement. The existing five-eligible-second firing interval, visibility/range rules and moderate projectile speeds remain unchanged. Some requested enemy placements are intentionally rejected. Custom high travel, narrow platforms, denser stages or different powerup chances can change actual frequencies substantially.
 

@@ -83,6 +83,34 @@ namespace TreeClimb
         public int EnemyPlacementSkips { get; private set; }
         public int EnemySafetySkips { get; private set; }
         public int EnemyWeightSkips { get; private set; }
+        public int BreakablesGenerated { get; private set; }
+        public int BreakableFairnessCorrections { get; private set; }
+        public int BreakableDowngradedToStatic { get; private set; }
+        public int BreakableStableAlternativesAdded { get; private set; }
+        public int NaturalShootersGenerated { get; private set; }
+        public int ShootersBlockedByBiome { get; private set; }
+        public int FirstNaturalShooterScore { get; private set; } = -1;
+        public float FirstNaturalShooterAltitude { get; private set; } = -1f;
+        public ClimbBiome FirstNaturalShooterBiome { get; private set; }
+        public int EarlyShooterViolations { get; private set; }
+        public int EarlyBreakableFairnessViolations { get; private set; }
+
+        public bool AllowDiagnosticShooterOverride
+        {
+            get
+            {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                return overrideEnemyDifficultyScore;
+#else
+                return false;
+#endif
+            }
+        }
+
+        public ClimbBiomeSnapshot CurrentBiomeSnapshot =>
+            ClimbBiomeSnapshot.FromEnvironment(environment, Profile != null ? Profile.enemies.biomeProgression : null);
+
+        public ClimbBiome GetBiomeAtY(float worldY) => CurrentBiomeSnapshot.GetBiome(worldY);
         public int EnemyProgressionScore
         {
             get
@@ -283,6 +311,11 @@ namespace TreeClimb
         float lastHorizontalTravel;
         float lastVerticalTravel;
         int horizontalDirection = 1;
+        bool lastSpawnedWasBreakable;
+        bool prevAnchorIsStable = true;
+        Vector2 prevAnchorPosition;
+        float prevAnchorWidth = 2.4f;
+        int consecutiveOrdinaryBreakables;
         public int CurrentRunScore => gameManager != null ? gameManager.Score : 0;
         System.Random random, contentRandom, enemyRandom;
         System.Random patternSelectRandom, patternGeometryRandom, patternRetryRandom;
@@ -428,6 +461,11 @@ namespace TreeClimb
             if (Platforms.Count == 0) lastPosition = new Vector2(0f, player.transform.position.y - 0.8f);
             hasPendingPosition = false;
             lastHorizontalTravel = lastVerticalTravel = 0f;
+            lastSpawnedWasBreakable = false;
+            prevAnchorIsStable = true;
+            prevAnchorPosition = lastPosition;
+            prevAnchorWidth = Platforms.Count > 0 ? GetLastBranchWidth() : plannerContext.MinimumBranchWidth;
+            consecutiveOrdinaryBreakables = 0;
             horizontalDirection = random.NextDouble() < 0.5 ? -1 : 1;
             TotalSpawned = Platforms.Count;
             IsRunning = true;
@@ -459,6 +497,16 @@ namespace TreeClimb
             lastEnemyIndex = lastPowerupIndex = -2;
             ProceduralPlatformsGenerated = EnemyPlatformsEvaluated = EnemyChancePasses = StaticEnemiesGenerated = MovingEnemiesGenerated = ShootingEnemiesGenerated = 0;
             EnemyPlacementSkips = EnemySafetySkips = EnemyWeightSkips = 0;
+            BreakablesGenerated = BreakableFairnessCorrections = BreakableDowngradedToStatic = BreakableStableAlternativesAdded = 0;
+            NaturalShootersGenerated = ShootersBlockedByBiome = EarlyShooterViolations = EarlyBreakableFairnessViolations = 0;
+            FirstNaturalShooterScore = -1;
+            FirstNaturalShooterAltitude = -1f;
+            FirstNaturalShooterBiome = ClimbBiome.LowerForest;
+            lastSpawnedWasBreakable = false;
+            prevAnchorIsStable = true;
+            prevAnchorPosition = Vector2.zero;
+            prevAnchorWidth = 2.4f;
+            consecutiveOrdinaryBreakables = 0;
             encounterDirector.Reset();
             patternTelemetry.Reset();
             plannedSequence.Clear();
@@ -696,6 +744,31 @@ namespace TreeClimb
             hasPendingPosition = true;
             pendingPosition = nextPosition;
             var kind = forceStaticBridge ? PlatformKind.Static : ChoosePlatformKind();
+            var fairness = Profile != null ? Profile.platforms.breakableFairness : plannerContext.breakableFairness;
+            fairness.EnsureDefaults();
+            bool fairnessOn = fairness.enabled && !SuspendProceduralGeneration;
+            var fairnessTier = fairnessOn ? fairness.GetTierForScore(EnemyProgressionScore) : BreakableFairnessTier.Advanced;
+            if (fairnessOn && lastSpawnedWasBreakable)
+            {
+                if ((fairnessTier == BreakableFairnessTier.StrictEarly && fairness.requireEarlyStableContinuation) ||
+                    consecutiveOrdinaryBreakables >= fairness.GetMaxConsecutiveForTier(fairnessTier))
+                {
+                    if (kind == PlatformKind.Breakable)
+                    {
+                        BreakableDowngradedToStatic++;
+                        BreakableFairnessCorrections++;
+                    }
+                    if (kind != PlatformKind.Static && (fairnessTier == BreakableFairnessTier.StrictEarly && (!fairness.allowEarlyBreakableToMoving || fairness.requireEarlyStableContinuation)))
+                    {
+                        kind = PlatformKind.Static;
+                        BreakableFairnessCorrections++;
+                    }
+                    else if (kind == PlatformKind.Breakable)
+                    {
+                        kind = PlatformKind.Static;
+                    }
+                }
+            }
             var axis = contentRandom.NextDouble() < horizontalMovementChance ?
                 PlatformerMovementAxis.Horizontal : PlatformerMovementAxis.Vertical;
             float horizontalTravel = 0f, verticalTravel = 0f;
@@ -712,6 +785,8 @@ namespace TreeClimb
             float nextY = nextPosition.y;
             var tuning = Profile?.platforms;
             int attempts = Mathf.Clamp(tuning?.maximumPlacementAttempts ?? 12, 1, 64);
+            int maxBrkRetries = fairnessOn ? Mathf.Max(1, fairness.maxFairnessRetries) : 0;
+            bool needNaturalAlternative = false;
             for (int attempt = 0; ; attempt++)
             {
                 bool fallback = attempt >= attempts;
@@ -723,7 +798,30 @@ namespace TreeClimb
                 if (attempt > 0)
                 {
                     position = fallback ? firstPosition : PositionAtGap(lastPosition, range, firstPosition.y - lastPosition.y);
-                    nextPosition = PositionAtGap(position, range, nextY - position.y);
+                    float tryNextGap = nextY - position.y;
+                    if (kind == PlatformKind.Breakable && fairnessOn)
+                    {
+                        float vRes = fairnessTier == BreakableFairnessTier.StrictEarly ? fairness.earlyVerticalReachReserve
+                            : fairnessTier == BreakableFairnessTier.Development ? fairness.earlyVerticalReachReserve * 0.55f : 0f;
+                        tryNextGap = Mathf.Clamp(tryNextGap, MinimumGenerationGap, MaximumGenerationGap * (1f - vRes));
+                    }
+                    nextPosition = PositionAtGap(position, range, tryNextGap);
+                    if (kind == PlatformKind.Breakable && fairnessOn && attempt <= maxBrkRetries)
+                    {
+                        // Nudge breakable continuation within practical horizontal reserve & bypass corridor.
+                        float maxDirDx = HorizontalReach(tryNextGap) * (1f - (fairnessTier == BreakableFairnessTier.StrictEarly ? fairness.earlyHorizontalReachReserve : 0.12f));
+                        if (Mathf.Abs(nextPosition.x - position.x) > maxDirDx)
+                        {
+                            float minB = -screenRange, maxB = screenRange;
+                            if (environment != null)
+                            {
+                                var bnds = plannerContext.GetValidHorizontalBounds(nextPosition.y, WidthAt(nextPosition.y), true);
+                                minB = bnds.x; maxB = bnds.y;
+                            }
+                            float nudgedX = Mathf.Clamp(position.x + Mathf.Sign(nextPosition.x - position.x) * maxDirDx * 0.72f, minB, maxB);
+                            nextPosition.x = nudgedX;
+                        }
+                    }
                     if (!fallback && attempt >= Mathf.Max(1, attempts / 2))
                         axis = firstAxis == PlatformerMovementAxis.Vertical ? PlatformerMovementAxis.Horizontal : PlatformerMovementAxis.Vertical;
                 }
@@ -760,10 +858,58 @@ namespace TreeClimb
                 var next = CandidateEnvelope(nextPosition, axis, mode, 0f);
                 float clearance = tuning?.minimumMovementClearance ?? 0.1f;
                 swept.Expand(2f * clearance);
-                if (!Blocked(swept) && !swept.Intersects(next))
+                bool overlapFree = !Blocked(swept) && !swept.Intersects(next);
+                if (overlapFree)
                 {
                     next.Expand(2f * clearance);
-                    if (!Blocked(next))
+                    overlapFree = !Blocked(next);
+                }
+                if (overlapFree)
+                {
+                    bool fairnessOk = true;
+                    needNaturalAlternative = false;
+                    if (fairnessOn && kind == PlatformKind.Breakable)
+                    {
+                        float dFall = gameManager != null ? gameManager.deathFallDistance : 10f;
+                        var brkRes = BreakableFairnessValidator.ValidateBreakableTransition(
+                            plannerContext, fairness, fairnessTier, dFall, platformCleanupDistance,
+                            !lastSpawnedWasBreakable, lastPosition, GetLastBranchWidth(),
+                            position, width, consecutiveOrdinaryBreakables + 1,
+                            PlannedPlatformKind.Static, nextPosition, WidthAt(nextPosition.y), 0f, 0f, default);
+                        fairnessOk = brkRes.isFair;
+                        if (!fairnessOk && brkRes.hasSafeContinuation && brkRes.requiresAlternative &&
+                            fairness.allowNaturalStableAlternative && attempt >= maxBrkRetries)
+                        {
+                            fairnessOk = true;
+                            needNaturalAlternative = true;
+                        }
+                        if (!fairnessOk && (attempt >= maxBrkRetries || fallback))
+                        {
+                            kind = PlatformKind.Static;
+                            BreakableDowngradedToStatic++;
+                            BreakableFairnessCorrections++;
+                            fairnessOk = true;
+                        }
+                        else if (fairnessOk && attempt > 0)
+                        {
+                            BreakableFairnessCorrections++;
+                        }
+                    }
+                    if (fairnessOn && lastSpawnedWasBreakable)
+                    {
+                        float dFall = gameManager != null ? gameManager.deathFallDistance : 10f;
+                        var prevRes = BreakableFairnessValidator.ValidateBreakableTransition(
+                            plannerContext, fairness, fairnessTier, dFall, platformCleanupDistance,
+                            prevAnchorIsStable, prevAnchorPosition, prevAnchorWidth,
+                            lastPosition, GetLastBranchWidth(), consecutiveOrdinaryBreakables,
+                            (PlannedPlatformKind)(int)kind, position, width,
+                            axis == PlatformerMovementAxis.Horizontal ? horizontalTravel : 0f,
+                            axis == PlatformerMovementAxis.Vertical ? verticalTravel : 0f,
+                            mode);
+                        if (!prevRes.isFair && attempt < attempts)
+                            fairnessOk = false;
+                    }
+                    if (fairnessOk)
                     {
                         if (attempt > 0 && !fallback) PlacementAdjustments++;
                         break;
@@ -772,6 +918,13 @@ namespace TreeClimb
                 OverlapRejections++;
                 if (fallback)
                 {
+                    if (kind == PlatformKind.Breakable && fairnessOn)
+                    {
+                        kind = PlatformKind.Static;
+                        BreakableDowngradedToStatic++;
+                        BreakableFairnessCorrections++;
+                        break;
+                    }
                     // Retry this uncommitted row on the next generation tick.
                     pendingPosition = firstPosition;
                     return false;
@@ -806,20 +959,36 @@ namespace TreeClimb
             }
             else if (kind == PlatformKind.Breakable)
             {
-                var visual = ApplyPlatformSprite(branch, weakPlatformSprite);
+                var visual = ApplyPlatformSprite(branch, weakPlatformSprite, false, true);
                 var breakable = branch.AddComponent<PlatformerBreakablePlatform>();
                 registeredBreakable = breakable;
                 breakable.breakDelay = platformBreakDelay;
                 breakable.SetBrokenVisual(visual, brokenPlatformSprite);
+                BreakablesGenerated++;
             }
             else ApplyPlatformSprite(branch, normalPlatformSprite);
             RegisterLiveBranch(branch.transform, registeredMover, registeredBreakable, index);
             SpawnExtras(branch);
+            if (needNaturalAlternative && kind == PlatformKind.Breakable)
+                TrySpawnNaturalStableAlternative(lastPosition, position, nextPosition, width, range, tuning?.minimumMovementClearance ?? 0.1f);
             if (showGenerationDebug)
                 Debug.Log($"[TreeClimb Generation] index={index} rejected={OverlapRejections} adjusted={PlacementAdjustments} fallback={MovingFallbacks} type={kind} spawn=({position.x:F3}, {position.y:F3}) deltaY={position.y - lastPosition.y:F3}", branch);
+            prevAnchorIsStable = !lastSpawnedWasBreakable;
+            prevAnchorPosition = lastPosition;
+            prevAnchorWidth = GetLastBranchWidth();
             lastPosition = position;
             lastHorizontalTravel = horizontalTravel;
             lastVerticalTravel = verticalTravel;
+            if (kind == PlatformKind.Breakable)
+            {
+                lastSpawnedWasBreakable = true;
+                consecutiveOrdinaryBreakables++;
+            }
+            else
+            {
+                lastSpawnedWasBreakable = false;
+                consecutiveOrdinaryBreakables = 0;
+            }
             if (trackPatternStats)
             {
                 patternTelemetry.ordinaryPlatformsGenerated++;
@@ -853,8 +1022,12 @@ namespace TreeClimb
         {
             if (plannerContext.profile != Profile || plannerContext.layoutSeed != layoutSeed)
                 plannerContext.SyncFromGenerator(this, Profile, layoutSeed);
-            double frameBudgetStart = Time.realtimeSinceStartupAsDouble;
-            float maxBudgetMs = Profile != null && Profile.patterns != null ? Profile.patterns.planningBudgetMs : 2.5f;
+            bool deterministicNoBudget = Application.isBatchMode ||
+                (gameManager != null && gameManager.SimulationRunner != null && gameManager.SimulationRunner.Mode != SimulationRunMode.Idle);
+            double frameBudgetStart = deterministicNoBudget ? 0.0 : Time.realtimeSinceStartupAsDouble;
+            float maxBudgetMs = deterministicNoBudget
+                ? float.PositiveInfinity
+                : (Profile != null && Profile.patterns != null ? Profile.patterns.planningBudgetMs : 2.5f);
 
             for (int batch = 0; lastPosition.y < targetHeight && batch < 128; batch++)
             {
@@ -921,7 +1094,7 @@ namespace TreeClimb
 
                 int score = EnemyProgressionScore;
                 var stage = Profile.AtScore(score);
-                double elapsedMs = (Time.realtimeSinceStartupAsDouble - frameBudgetStart) * 1000.0;
+                double elapsedMs = deterministicNoBudget ? 0.0 : (Time.realtimeSinceStartupAsDouble - frameBudgetStart) * 1000.0;
                 float remainingBudget = Mathf.Max(0f, maxBudgetMs - (float)elapsedMs);
                 bool skillAssistActive = Profile.patterns.enableExperimentalSkillAssist && player != null && gameManager != null &&
                     (player.HighestY - player.Body.position.y) > gameManager.deathFallDistance * 0.45f;
@@ -939,9 +1112,13 @@ namespace TreeClimb
                     BuildExistingEnvelopeCache();
                     float entranceWidth = lastPosition.y > float.NegativeInfinity && Platforms.Count > 0
                         ? GetLastBranchWidth() : plannerContext.MinimumBranchWidth;
+                    plannerContext.biome = CurrentBiomeSnapshot;
+                    plannerContext.allowDiagnosticShooterOverride = AllowDiagnosticShooterOverride;
 
                     if (patternPlanner.PlanSequence(
-                        plannerContext, selectedDef, stage, lastPosition, entranceWidth,
+                        plannerContext, selectedDef, stage, score,
+                        lastSpawnedWasBreakable, prevAnchorIsStable, prevAnchorPosition, prevAnchorWidth,
+                        lastPosition, entranceWidth,
                         lastHorizontalTravel, lastVerticalTravel, TotalSpawned, horizontalDirection,
                         targetLen, existingEnvelopeCache, patternGeometryRandom, patternRetryRandom,
                         remainingBudget, plannedSequence))
@@ -1038,15 +1215,33 @@ namespace TreeClimb
                 }
                 else if (slot.kind == PlannedPlatformKind.Breakable)
                 {
-                    var visual = ApplyPlatformSprite(branch, weakPlatformSprite);
+                    var visual = ApplyPlatformSprite(branch, weakPlatformSprite, false, true);
                     var breakable = branch.AddComponent<PlatformerBreakablePlatform>();
                     registeredBreakable = breakable;
                     breakable.breakDelay = platformBreakDelay;
                     breakable.SetBrokenVisual(visual, brokenPlatformSprite);
+                    BreakablesGenerated++;
                 }
                 else
                 {
                     ApplyPlatformSprite(branch, normalPlatformSprite);
+                }
+
+                if (!slot.isOptionalBranch)
+                {
+                    prevAnchorIsStable = !lastSpawnedWasBreakable;
+                    prevAnchorPosition = lastPosition;
+                    prevAnchorWidth = GetLastBranchWidth();
+                    if (slot.kind == PlannedPlatformKind.Breakable)
+                    {
+                        lastSpawnedWasBreakable = true;
+                        consecutiveOrdinaryBreakables++;
+                    }
+                    else
+                    {
+                        lastSpawnedWasBreakable = false;
+                        consecutiveOrdinaryBreakables = 0;
+                    }
                 }
 
                 RegisterLiveBranch(
@@ -1314,18 +1509,24 @@ namespace TreeClimb
             double chance = contentRandom.NextDouble();
             if (lastEnemyIndex >= 0 && index - lastEnemyIndex <= (Profile != null ? Profile.enemies.clearBranchesBetweenEnemies : 1)) return;
             Vector3 weights;
+            float enemyProb;
             if (Profile != null)
             {
                 var stage = Profile.AtScore(EnemyProgressionScore);
-                if (stage == null || !Profile.enemies.spawn || chance >= Mathf.Clamp01(stage.enemyChance)) return;
+                if (stage == null || !Profile.enemies.spawn) return;
                 weights = stage.Enemies(Profile);
+                enemyProb = Mathf.Clamp01(stage.enemyChance);
             }
             else
             {
                 var stage = CurrentEnemyStage;
-                if (stage == null || chance >= Mathf.Clamp01(stage.enemyChance)) return;
+                if (stage == null) return;
                 weights = new Vector3(stage.staticWeight, stage.movingWeight, stage.shootingWeight);
+                enemyProb = Mathf.Clamp01(stage.enemyChance);
             }
+            if (!AllowDiagnosticShooterOverride)
+                CurrentBiomeSnapshot.ApplyNaturalShooterFilter(branch.transform.position.y, weights, enemyProb, out weights, out enemyProb);
+            if (chance >= enemyProb) return;
             EnemyChancePasses++;
             SpawnEnemy(branch, weights);
 #if UNITY_EDITOR
@@ -1385,8 +1586,6 @@ namespace TreeClimb
             if (stage == null || !Profile.enemies.spawn) return;
 
             float enemyProb = slot.enemyChanceOverride >= 0f ? slot.enemyChanceOverride : Mathf.Clamp01(stage.enemyChance);
-            if (chance >= enemyProb) return;
-
             Vector3 eWeights = slot.enemyWeightsOverride.sqrMagnitude > 0f ? slot.enemyWeightsOverride : stage.Enemies(Profile);
             if (slot.requestedEncounter == PatternEncounterPreference.StaticEnemy)
                 eWeights = new Vector3(eWeights.x, 0f, 0f);
@@ -1394,6 +1593,11 @@ namespace TreeClimb
                 eWeights = new Vector3(0f, eWeights.y, 0f);
             else if (slot.requestedEncounter == PatternEncounterPreference.ShootingEnemy)
                 eWeights = new Vector3(0f, 0f, eWeights.z);
+
+            if (!AllowDiagnosticShooterOverride)
+                CurrentBiomeSnapshot.ApplyNaturalShooterFilter(branch.transform.position.y, eWeights, enemyProb, out eWeights, out enemyProb);
+
+            if (chance >= enemyProb) return;
 
             EnemyChancePasses++;
             SpawnEnemy(branch, eWeights, slot.preferredEnemyNormalizedX);
@@ -1421,13 +1625,39 @@ namespace TreeClimb
             var platform = branch.GetComponent<BoxCollider2D>();
             if (platform == null || platform.size.x <= 0f || platform.size.y <= 0f || branch.GetComponentInChildren<PlatformEnemy>() != null)
             { EnemyPlacementSkips++; return; }
+
+            var fairness = Profile != null ? Profile.platforms.breakableFairness : plannerContext.breakableFairness;
+            if (fairness != null && fairness.enabled && !AllowDiagnosticShooterOverride &&
+                fairness.GetTierForScore(EnemyProgressionScore) == BreakableFairnessTier.StrictEarly &&
+                !fairness.allowEarlyBreakableEnemies &&
+                branch.GetComponent<PlatformerBreakablePlatform>() != null)
+            {
+                EnemySafetySkips++;
+                return;
+            }
+
+            float branchY = branch.transform.position.y;
+            bool diagnosticOverride = AllowDiagnosticShooterOverride;
+            var biomeSnap = CurrentBiomeSnapshot;
+            bool shooterEligible = diagnosticOverride || biomeSnap.IsShooterNaturallyEligible(branchY, out _);
+
             float staticWeight = staticEnemyPrefab != null ? Mathf.Max(0f, weights.x) : 0f;
             float movingWeight = movingEnemyPrefab != null ? Mathf.Max(0f, weights.y) : 0f;
-            float shootingWeight = shootingEnemyPrefab != null && enemyProjectilePrefab != null ? Mathf.Max(0f, weights.z) : 0f;
+            float requestedShooting = shootingEnemyPrefab != null && enemyProjectilePrefab != null ? Mathf.Max(0f, weights.z) : 0f;
+            float shootingWeight = shooterEligible ? requestedShooting : 0f;
+            if (!shooterEligible && requestedShooting > 0f)
+                ShootersBlockedByBiome++;
+
             float total = staticWeight + movingWeight + shootingWeight;
             if (total <= 0f) { EnemyWeightSkips++; return; }
             double choice = enemyRandom.NextDouble() * total;
             var type = choice < staticWeight ? PlatformEnemyType.Static : choice < staticWeight + movingWeight ? PlatformEnemyType.Moving : PlatformEnemyType.Shooting;
+            if (type == PlatformEnemyType.Shooting && !diagnosticOverride && FirstNaturalShooterScore < 0 &&
+                branch.GetComponent<PlatformerBreakablePlatform>() != null)
+            {
+                EnemySafetySkips++;
+                return;
+            }
             int index = TotalSpawned - 1;
             if (type != PlatformEnemyType.Static && lastLethalPlatformIndex >= 0 &&
                 index - lastLethalPlatformIndex <= Mathf.Max(0, minimumSafePlatformsBetweenLethalEnemies))
@@ -1439,7 +1669,23 @@ namespace TreeClimb
             if (type != PlatformEnemyType.Static) lastLethalPlatformIndex = index;
             if (type == PlatformEnemyType.Static) StaticEnemiesGenerated++;
             else if (type == PlatformEnemyType.Moving) MovingEnemiesGenerated++;
-            else ShootingEnemiesGenerated++;
+            else
+            {
+                ShootingEnemiesGenerated++;
+                if (!diagnosticOverride)
+                {
+                    NaturalShootersGenerated++;
+                    if (biomeSnap.requireSkyForShooters && branchY < biomeSnap.shooterUnlockY)
+                        EarlyShooterViolations++;
+                    if (FirstNaturalShooterScore < 0)
+                    {
+                        FirstNaturalShooterScore = CurrentRunScore;
+                        float startY = gameManager != null ? gameManager.StartingPosition.y : 0f;
+                        FirstNaturalShooterAltitude = branchY - startY;
+                        FirstNaturalShooterBiome = biomeSnap.GetBiome(branchY);
+                    }
+                }
+            }
         }
 
         bool TryPlaceEnemy(GameObject branch, PlatformEnemyType type, Vector2 arrivalPosition,
@@ -1581,11 +1827,50 @@ namespace TreeClimb
             return true;
         }
 
-        SpriteRenderer ApplyPlatformSprite(GameObject branch, Sprite sprite, bool moving = false)
+        bool TrySpawnNaturalStableAlternative(
+            Vector2 prevAnchor,
+            Vector2 breakablePos,
+            Vector2 nextPos,
+            float width,
+            float range,
+            float clearance)
+        {
+            float altY = breakablePos.y + 0.15f;
+            float sideSign = breakablePos.x >= prevAnchor.x ? -1f : 1f;
+            float altWidth = Mathf.Max(plannerContext.MinimumBranchWidth, width * 0.92f);
+            float candX = Mathf.Clamp(prevAnchor.x + sideSign * Mathf.Min(1.9f, range * 0.65f), -range, range);
+            if (Mathf.Abs(candX - breakablePos.x) < altWidth * 0.95f) return false;
+            float dyDown = altY - prevAnchor.y;
+            float dyUp = nextPos.y - altY;
+            if (dyDown < MinimumGenerationGap || dyDown > MaximumGenerationGap * 0.94f) return false;
+            if (dyUp < MinimumGenerationGap || dyUp > MaximumGenerationGap * 0.94f) return false;
+
+            var altPos = new Vector2(candX, altY);
+            var env = PatternReachability.ComputeSweptEnvelope(plannerContext, altPos, altWidth, PlannedPlatformKind.Static, default, default, 0f);
+            env.Expand(2f * clearance + 0.15f);
+            if (Blocked(env)) return false;
+
+            var altBranch = Instantiate(platformPrefab, altPos, Quaternion.identity, transform);
+            if (environment != null)
+            {
+                var s = altBranch.GetComponent<BoxCollider2D>();
+                s.size = new Vector2(altWidth / Mathf.Abs(altBranch.transform.lossyScale.x), s.size.y);
+            }
+            int idx = TotalSpawned++;
+            altBranch.name = "Static Alternative Branch " + idx;
+            ApplyPlatformSprite(altBranch, normalPlatformSprite);
+            RegisterLiveBranch(altBranch.transform, null, null, idx, string.Empty, PatternArchetype.Recovery, 0, 0, 0, true);
+            BreakableStableAlternativesAdded++;
+            BreakableFairnessCorrections++;
+            return true;
+        }
+
+        SpriteRenderer ApplyPlatformSprite(GameObject branch, Sprite sprite, bool moving = false, bool isBreakable = false)
         {
             var renderer = branch.GetComponentInChildren<SpriteRenderer>(true);
             if (renderer == null || sprite == null || renderer.transform == branch.transform) return null;
 
+            renderer.color = isBreakable ? new Color(0.95f, 0.85f, 0.70f, 1f) : Color.white;
             var collider = branch.GetComponent<BoxCollider2D>();
             var scale = branch.transform.lossyScale;
             bool sliding = moving && branch.GetComponent<PlatformerMovingPlatform>().axis == PlatformerMovementAxis.Horizontal;

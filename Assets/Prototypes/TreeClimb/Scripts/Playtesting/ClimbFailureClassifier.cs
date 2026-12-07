@@ -168,6 +168,60 @@ namespace TreeClimb
             }
 
             // Fall death root-cause analysis from bounded history and current evaluations
+            if (player != null && player.HasUnrecoveredKnockback && (Time.fixedTime - player.LastKnockbackTime) < 2.2f)
+            {
+                category = DeathCauseCategory.KnockbackAssociatedFall;
+                confidence = FailureConfidence.ConfirmedGameplayCause;
+                directCause = $"Knocked off branch after enemy knockback at ({player.LastKnockbackPos.x:F2}, {player.LastKnockbackPos.y:F2}).";
+                contributing = DescribeApproachFactors(agent);
+                return;
+            }
+            if (player != null && player.LastBouncedWasBreakable && (Time.fixedTime - player.LastBouncedBreakableTime) < 2.6f)
+            {
+                var evalBrk = agent != null ? agent.Evaluator : null;
+                int reachableAbove = 0, blockedAbove = 0, movingAbove = 0;
+                if (evalBrk != null)
+                {
+                    var evs = evalBrk.LastEvaluations;
+                    for (int i = 0; i < evs.Count; i++)
+                    {
+                        var c = evs[i];
+                        if (c.topY <= player.LastBouncedBreakablePos.y + 0.05f) continue;
+                        if (c.isReachable)
+                        {
+                            reachableAbove++;
+                            if (c.kind == PlannedPlatformKind.Moving) movingAbove++;
+                            if (c.hazardRisk >= 0.7f) blockedAbove++;
+                        }
+                    }
+                }
+                if (reachableAbove == 0)
+                {
+                    category = DeathCauseCategory.BreakableInsufficientContinuation;
+                    confidence = FailureConfidence.PotentialGeometryIssue;
+                    directCause = $"Fell after breakable branch at ({player.LastBouncedBreakablePos.x:F2}, {player.LastBouncedBreakablePos.y:F2}) with no reachable continuation.";
+                }
+                else if (blockedAbove == reachableAbove)
+                {
+                    category = DeathCauseCategory.BreakableBlockedByEnemy;
+                    confidence = FailureConfidence.LikelyAgentControlCause;
+                    directCause = $"Breakable continuation at ({player.LastBouncedBreakablePos.x:F2}, {player.LastBouncedBreakablePos.y:F2}) obstructed by high hazard risk.";
+                }
+                else if (evalBrk != null && evalBrk.HasSelectedCandidate && evalBrk.SelectedCandidate.kind == PlannedPlatformKind.Moving && movingAbove > 0)
+                {
+                    category = DeathCauseCategory.BreakableMovingTimingConflict;
+                    confidence = FailureConfidence.LikelyAgentControlCause;
+                    directCause = $"Missed moving continuation after breakable branch #{player.LastBouncedBranchId}.";
+                }
+                else
+                {
+                    category = DeathCauseCategory.BreakableMissedContinuation;
+                    confidence = FailureConfidence.LikelyAgentControlCause;
+                    directCause = $"Missed available continuation after breakable branch #{player.LastBouncedBranchId} ({reachableAbove} reachable).";
+                }
+                contributing = DescribeApproachFactors(agent);
+                return;
+            }
             if (simTime - LastRocketEndSimTime < 2.2f)
             {
                 category = DeathCauseCategory.FailedRocketRecovery;

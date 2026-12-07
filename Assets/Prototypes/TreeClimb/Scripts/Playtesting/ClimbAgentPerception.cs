@@ -148,7 +148,8 @@ namespace TreeClimb
             PlayerController player,
             PlatformGenerator generator,
             ClimbAgentProfile profile,
-            PerceptionSnapshot snapshot)
+            PerceptionSnapshot snapshot,
+            float simTime = -1f)
         {
             using (ClimbProfilerMarkers.PlaytestPerception.Auto())
             {
@@ -223,7 +224,7 @@ namespace TreeClimb
                 snapshot.perceptionMinY = minY;
                 snapshot.perceptionMaxY = maxY;
 
-                float now = Time.time;
+                float now = simTime >= 0f ? simTime : Time.time;
                 int count = generator.LiveBranchCount;
                 for (int i = 0; i < count; i++)
                 {
@@ -231,6 +232,16 @@ namespace TreeClimb
                     if (branch.shape == null || !branch.shape.isActiveAndEnabled) continue;
 
                     Bounds bounds = branch.shape.bounds;
+                    Vector2 physicsOffset = Vector2.zero;
+                    if (branch.mover != null && branch.mover.Body != null)
+                    {
+                        Vector3 ls = branch.transform.lossyScale;
+                        Vector2 bodyPos = branch.mover.Body.position;
+                        physicsOffset = bodyPos - (Vector2)branch.transform.position;
+                        Vector2 center = bodyPos + new Vector2(branch.shape.offset.x * ls.x, branch.shape.offset.y * ls.y);
+                        Vector2 size = new Vector2(Mathf.Abs(branch.shape.size.x * ls.x), Mathf.Abs(branch.shape.size.y * ls.y));
+                        bounds = new Bounds(center, new Vector3(size.x, size.y, bounds.size.z));
+                    }
                     Vector2 pos = bounds.center;
                     if (pos.y + bounds.extents.y < minY || pos.y - bounds.extents.y > maxY) continue;
 
@@ -287,6 +298,8 @@ namespace TreeClimb
                         Bounds pb = pu.GetComponent<BoxCollider2D>() != null
                             ? pu.GetComponent<BoxCollider2D>().bounds
                             : new Bounds(pu.transform.position, new Vector3(0.6f, 0.6f, 0f));
+                        if (physicsOffset != Vector2.zero)
+                            pb.center += (Vector3)physicsOffset;
                         pickupIndex = snapshot.pickups.Count;
                         snapshot.pickups.Add(new PerceivedPickup
                         {

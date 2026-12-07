@@ -21,6 +21,9 @@ namespace TreeClimb
         public static event Action<Vector2> OnProjectileFired;                 // muzzlePosition
         public static event Action<Vector2> OnPlayerKnockback;                 // position
         public static event Action<int, float> OnPlayerDeath;                  // score, maxHeight
+        public static event Action<ClimbDeathContext> OnDeathImpact;           // death presentation impact cue
+        public static event Action<ClimbDeathContext> OnDeathCauseRevealed;    // cause-of-death close-up reveal
+        public static event Action<ClimbDeathContext> OnDeathResultsPresented; // results screen opened
         public static event Action<string, PatternArchetype, float> OnPatternEntered; // patternId, archetype, intensity
         public static event Action<string> OnPatternCompleted;                 // patternId
 
@@ -36,6 +39,9 @@ namespace TreeClimb
         internal static void RaiseProjectileFired(Vector2 pos) => OnProjectileFired?.Invoke(pos);
         internal static void RaisePlayerKnockback(Vector2 pos) => OnPlayerKnockback?.Invoke(pos);
         internal static void RaisePlayerDeath(int score, float maxHeight) => OnPlayerDeath?.Invoke(score, maxHeight);
+        internal static void RaiseDeathImpact(in ClimbDeathContext ctx) => OnDeathImpact?.Invoke(ctx);
+        internal static void RaiseDeathCauseRevealed(in ClimbDeathContext ctx) => OnDeathCauseRevealed?.Invoke(ctx);
+        internal static void RaiseDeathResultsPresented(in ClimbDeathContext ctx) => OnDeathResultsPresented?.Invoke(ctx);
         internal static void RaisePatternEntered(string id, PatternArchetype archetype, float intensity) => OnPatternEntered?.Invoke(id, archetype, intensity);
         internal static void RaisePatternCompleted(string id) => OnPatternCompleted?.Invoke(id);
     }

@@ -103,7 +103,11 @@ namespace TreeClimb.Editor
             }
 
             EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-            EditorGUILayout.LabelField($"Recording Detail: {matchedRec.detailMode} | History Frames: {matchedRec.failureHistory.Count} | Input Ticks: {matchedRec.recordedTickCount}", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField($"Recording Detail: {matchedRec.detailMode} | History Frames: {matchedRec.failureHistory.Count} | Input Ticks: {matchedRec.recordedTickCount} | Rules v{matchedRec.generationRulesVersion} / Biome v{matchedRec.biomeContractVersion}", EditorStyles.boldLabel);
+            if (!matchedRec.IsCompatibleWithCurrentRules(out string compatWarn))
+                EditorGUILayout.HelpBox(compatWarn, MessageType.Warning);
+            if (f.breakablesLanded > 0 || f.breakableAssociatedDeaths > 0)
+                EditorGUILayout.LabelField($"Breakable Context: Landed={f.breakablesLanded}, PostBreakOK={f.postBreakContinuationsSucceeded}, PostBreakFail={f.postBreakContinuationsFailed}, FairnessCorrections={f.breakableFairnessCorrections}, AltBranches={f.breakableAlternativeBranchesAdded}", EditorStyles.miniLabel);
 
             if (Application.isPlaying && matchedRec.inputTimeline != null && matchedRec.inputTimeline.Length > 0)
             {

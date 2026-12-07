@@ -76,7 +76,32 @@ namespace TreeClimb
         public bool hasFreezeSprite = true;
         public bool hasRocketSprite = true;
 
+        public float platformCleanupDistance = 18f;
+        public float deathFallDistance = 10f;
+
+        // Biome & Breakable Fairness contracts
+        public ClimbBiomeSnapshot biome;
+        public bool allowDiagnosticShooterOverride;
+        public BreakableFairnessSettings breakableFairness = new BreakableFairnessSettings();
+
         public int layoutSeed;
+
+        public bool IsShooterEligibleAt(float worldY, out float rampScale)
+        {
+            if (allowDiagnosticShooterOverride)
+            {
+                rampScale = 1f;
+                return true;
+            }
+            return biome.IsShooterNaturallyEligible(worldY, out rampScale);
+        }
+
+        public bool IsShootingCorridorEligibleAt(float worldY)
+        {
+            if (allowDiagnosticShooterOverride || !biome.requireSkyForShooters || !biome.enforceShootingCorridorSkyOnly)
+                return true;
+            return biome.IsShooterNaturallyEligible(worldY, out _);
+        }
 
         public float JumpHeight => bounceSpeed * bounceSpeed / (2f * Mathf.Max(0.1f, gravity));
 
@@ -321,9 +346,16 @@ namespace TreeClimb
             minimumJumpHeightFraction = g.minimumJumpHeightFraction;
             horizontalReachSafety = g.horizontalReachSafety;
             minimumPlatformClearance = g.minimumPlatformClearance;
+            platformCleanupDistance = g.platformCleanupDistance;
+            deathFallDistance = g.gameManager != null ? g.gameManager.deathFallDistance : 10f;
+            biome = g.CurrentBiomeSnapshot;
+            allowDiagnosticShooterOverride = g.AllowDiagnosticShooterOverride;
 
             if (activeProfile != null)
             {
+                activeProfile.platforms.breakableFairness.EnsureDefaults();
+                activeProfile.enemies.biomeProgression.EnsureDefaults();
+                breakableFairness = activeProfile.platforms.breakableFairness;
                 preventPlatformOverlap = activeProfile.platforms.preventPlatformOverlap;
                 minimumMovementClearance = activeProfile.platforms.minimumMovementClearance;
                 defaultMovementMode = activeProfile.platforms.movementMode;
@@ -338,6 +370,7 @@ namespace TreeClimb
             }
             else
             {
+                breakableFairness.EnsureDefaults();
                 preventPlatformOverlap = true;
                 minimumMovementClearance = 0.1f;
                 defaultMovementMode = MovingReachability.Strict;
@@ -416,6 +449,13 @@ namespace TreeClimb
             ctx.horizontalReachSafety = p.advanced.horizontalReachSafety;
             ctx.minimumPlatformClearance = p.advanced.minimumPlatformClearance;
             ctx.firstEncounterHeight = p.advanced.firstEncounterHeight;
+            ctx.platformCleanupDistance = p.advanced.platformCleanupDistance;
+            ctx.deathFallDistance = p.advanced.deathFallDistance;
+            p.platforms.breakableFairness.EnsureDefaults();
+            p.enemies.biomeProgression.EnsureDefaults();
+            ctx.breakableFairness = p.platforms.breakableFairness;
+            ctx.biome = ClimbBiomeSnapshot.FromEnvironment(null, p.enemies.biomeProgression);
+            ctx.allowDiagnosticShooterOverride = false;
 
             ctx.enemiesEnabled = p.enemies.spawn;
             ctx.enabledEnemyTypes = p.enemies.enabledTypes;

@@ -211,6 +211,28 @@ namespace TreeClimb.Editor
             }
             Heading("Breakable platforms");
             Field("platforms.platformBreakDelay", "Break delay (s)");
+            Heading("Breakable fairness policy");
+            Target.platforms.breakableFairness.EnsureDefaults();
+            Field("platforms.breakableFairness.enabled", "Enable fairness protection");
+            using (new EditorGUI.DisabledScope(!Target.platforms.breakableFairness.enabled))
+            {
+                Field("platforms.breakableFairness.strictStageEndScore", "Strict early threshold (Tier A <)");
+                Field("platforms.breakableFairness.developmentStageEndScore", "Development threshold (Tier B <)");
+                Field("platforms.breakableFairness.challengeStageEndScore", "Challenge threshold (Tier C <)");
+                Field("platforms.breakableFairness.earlyMinSafeLandingMargin", "Early min safe landing margin (u)");
+                Field("platforms.breakableFairness.earlyHorizontalReachReserve", "Early horizontal reach reserve");
+                Field("platforms.breakableFairness.earlyVerticalReachReserve", "Early vertical reach reserve");
+                Field("platforms.breakableFairness.earlyMaxConsecutiveBreakables", "Tier A max consecutive breakables");
+                Field("platforms.breakableFairness.developmentMaxConsecutiveBreakables", "Tier B max consecutive breakables");
+                Field("platforms.breakableFairness.challengeMaxConsecutiveBreakables", "Tier C max consecutive breakables");
+                Field("platforms.breakableFairness.advancedMaxConsecutiveBreakables", "Tier D max consecutive breakables");
+                Field("platforms.breakableFairness.requireEarlyStableContinuation", "Require early stable continuation");
+                Field("platforms.breakableFairness.requireEarlyBypassOrRecovery", "Require early bypass or recovery");
+                Field("platforms.breakableFairness.allowEarlyBreakableEnemies", "Allow early enemies on breakables");
+                Field("platforms.breakableFairness.allowEarlyBreakableToMoving", "Allow early breakable -> moving");
+                Field("platforms.breakableFairness.allowNaturalStableAlternative", "Allow pre-planned stable alternative");
+                Field("platforms.breakableFairness.maxFairnessRetries", "Max bounded fairness retries");
+            }
         }
         void Enemies()
         {
@@ -219,6 +241,18 @@ namespace TreeClimb.Editor
             {
                 Field("enemies.enabledTypes", "Allowed enemy types");
                 Fields("enemies", "clearBranchesBetweenEnemies", "minimumSafePlatformsBetweenLethalEnemies");
+                Heading("Biome progression (Sky-only shooters)");
+                Target.enemies.biomeProgression.EnsureDefaults();
+                Field("enemies.biomeProgression.requireSkyBiomeForShooters", "Require Sky biome for shooting enemies");
+                using (new EditorGUI.DisabledScope(!Target.enemies.biomeProgression.requireSkyBiomeForShooters))
+                {
+                    Field("enemies.biomeProgression.skyEntryThresholdFraction", "Sky threshold fraction");
+                    Field("enemies.biomeProgression.shooterGraceAltitude", "Sky shooter grace buffer (m)");
+                    Field("enemies.biomeProgression.shooterRampAltitude", "Sky shooter ramp span (m)");
+                    Field("enemies.biomeProgression.initialSkyShooterScale", "Initial sky shooter weight scale");
+                    Field("enemies.biomeProgression.enforceShootingCorridorSkyOnly", "Enforce Shooting Corridor sky-only");
+                    Field("enemies.biomeProgression.preserveLowerBiomeEnemyDensity", "Preserve lower-biome Bee/Static density");
+                }
                 Heading("Static · contact knockback");
                 Fields("enemies", "horizontalKnockback", "verticalKnockback", "enemyKnockbackCooldown", "enemySteeringSuppression");
                 Heading("Moving · single-axis patrol");
@@ -611,6 +645,20 @@ namespace TreeClimb.Editor
             if (p.platforms.minimumVerticalSpacing > p.player.bounceSpeed * p.player.bounceSpeed / (2f * gravity) * p.advanced.jumpHeightSafety)
                 Warning("Requested vertical spacing exceeds the safe jump height. The generator will shorten it.");
             if (p.advanced.platformCleanupDistance <= p.advanced.deathFallDistance) Warning("Cleanup can remove branches before the player's recovery window ends.");
+            var bf = p.platforms.breakableFairness;
+            if (bf.enabled && (bf.strictStageEndScore > bf.developmentStageEndScore || bf.developmentStageEndScore > bf.challengeStageEndScore))
+                Warning("Breakable fairness score thresholds should be ascending (Strict <= Development <= Challenge).");
+            if (p.enemies.biomeProgression.requireSkyBiomeForShooters && p.stages != null)
+            {
+                foreach (var st in p.stages)
+                {
+                    if (st != null && st.minimumScore < 50000 && st.enemyWeights.z > 0f && (st.enemies & EnemyTypes.Shooting) != 0)
+                    {
+                        Warning($"Stage '{st.displayName}' ({st.minimumScore:N0}+) configures Shooting weight ({st.enemyWeights.z:0.#}), which is gated until Sky biome when 'Require Sky biome for shooting enemies' is enabled.");
+                        break;
+                    }
+                }
+            }
             var xpThresholds = new HashSet<int>();
             foreach (var tier in p.rewards.xp)
                 if (tier == null || tier.minimumScore < 0 || !xpThresholds.Add(tier.minimumScore))

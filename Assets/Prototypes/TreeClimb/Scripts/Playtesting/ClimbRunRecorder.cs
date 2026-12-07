@@ -19,10 +19,14 @@ namespace TreeClimb
     [Serializable]
     public sealed class ClimbRunRecording
     {
-        public const int CurrentFormatVersion = 1;
+        public const int CurrentFormatVersion = 2;
+        public const int CurrentGenerationRulesVersion = 2;
+        public const int CurrentBiomeContractVersion = 1;
         public const int MaxRecordedInputTicks = 72000;
 
         public int formatVersion = CurrentFormatVersion;
+        public int generationRulesVersion = CurrentGenerationRulesVersion;
+        public int biomeContractVersion = CurrentBiomeContractVersion;
         public PlaytestSessionMetadata metadata;
         public ClimbRunSummary summary;
         public RecordingDetailMode detailMode;
@@ -62,6 +66,17 @@ namespace TreeClimb
                 error = ex.Message;
                 return false;
             }
+        }
+
+        public bool IsCompatibleWithCurrentRules(out string reason)
+        {
+            if (generationRulesVersion != CurrentGenerationRulesVersion || biomeContractVersion != CurrentBiomeContractVersion)
+            {
+                reason = $"Recording uses rules v{generationRulesVersion}/biome v{biomeContractVersion} (current: rules v{CurrentGenerationRulesVersion}/biome v{CurrentBiomeContractVersion}); deterministic replay may diverge.";
+                return false;
+            }
+            reason = string.Empty;
+            return true;
         }
     }
 
@@ -119,10 +134,15 @@ namespace TreeClimb
             ClimbPlaytestAgent agent)
         {
             active = false;
+            var stampedMeta = meta;
+            if (stampedMeta.generationRulesVersion <= 0) stampedMeta.generationRulesVersion = ClimbRunRecording.CurrentGenerationRulesVersion;
+            if (stampedMeta.biomeContractVersion <= 0) stampedMeta.biomeContractVersion = ClimbRunRecording.CurrentBiomeContractVersion;
             var rec = new ClimbRunRecording
             {
                 formatVersion = ClimbRunRecording.CurrentFormatVersion,
-                metadata = meta,
+                generationRulesVersion = stampedMeta.generationRulesVersion,
+                biomeContractVersion = stampedMeta.biomeContractVersion,
+                metadata = stampedMeta,
                 summary = summary,
                 detailMode = detailMode,
                 fixedDeltaTime = Time.fixedDeltaTime,

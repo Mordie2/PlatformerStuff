@@ -81,6 +81,19 @@ namespace TreeClimb
         int runSpeedSampleCount;
         float lastNoProgressCheckScore;
 
+        bool awaitingPostBreakContinuation;
+        float pendingBreakableY;
+        int breakablesLandedCount;
+        int postBreakSucceededCount;
+        int postBreakFailedCount;
+        int breakableRecoveriesAttemptedCount;
+        int breakableRecoveriesSucceededCount;
+        int breakableAssociatedDeathsCount;
+        int lowerForestEnemiesCount;
+        int upperForestEnemiesCount;
+        int canopyEnemiesCount;
+        int skyEnemiesCount;
+
         public bool CompactAnalyticsMode { get; set; }
         public ClimbFailureClassifier FailureClassifier => failureClassifier ?? (failureClassifier = new ClimbFailureClassifier());
         public int CurrentRunAttemptedLandings => attemptedLandings;
@@ -120,18 +133,16 @@ namespace TreeClimb
             currentPerceptionMode = agent != null && agent.Profile != null ? agent.Profile.perceptionMode : AgentPerceptionMode.HumanLike;
             currentProfileName = gm != null && gm.RunProfile != null ? gm.RunProfile.name : "SceneDefault";
 
-            if (generator != null && generator.environment != null)
+            if (generator != null)
             {
-                Vector2 ch = generator.environment.sceneryProfile != null
-                    ? generator.environment.sceneryProfile.canopyHeights
-                    : generator.environment.canopyHeights;
-                canopyHeight = ch.x;
-                skyHeight = ch.y;
+                var snap = generator.CurrentBiomeSnapshot;
+                canopyHeight = snap.canopyStartY;
+                skyHeight = snap.skyEntryY;
             }
             else
             {
-                canopyHeight = 30f;
-                skyHeight = 190f;
+                canopyHeight = 500f;
+                skyHeight = 600f;
             }
 
             ResetPerRunCounters();
@@ -176,6 +187,11 @@ namespace TreeClimb
             runSpeedSampleCount = 0;
             lastNoProgressCheckScore = 0f;
             LastDeathPatternId = string.Empty;
+            awaitingPostBreakContinuation = false;
+            pendingBreakableY = 0f;
+            breakablesLandedCount = postBreakSucceededCount = postBreakFailedCount = 0;
+            breakableRecoveriesAttemptedCount = breakableRecoveriesSucceededCount = breakableAssociatedDeathsCount = 0;
+            lowerForestEnemiesCount = upperForestEnemiesCount = canopyEnemiesCount = skyEnemiesCount = 0;
         }
 
         void BindEvents()
@@ -293,6 +309,28 @@ namespace TreeClimb
 
             PlatformGenerator.LiveBranchInfo branchInfo = default;
             bool hasInfo = generator != null && generator.TryFindLiveBranchByCollider(col, out branchInfo);
+            bool landedIsBreakable = (hasInfo && branchInfo.breakable != null) || (col != null && col.GetComponent<PlatformerBreakablePlatform>() != null);
+            if (awaitingPostBreakContinuation)
+            {
+                if (contactPoint.y >= pendingBreakableY - 0.05f)
+                {
+                    postBreakSucceededCount++;
+                    stageBucket.postBreakSuccesses++;
+                }
+                else
+                {
+                    breakableRecoveriesAttemptedCount++;
+                    breakableRecoveriesSucceededCount++;
+                }
+                awaitingPostBreakContinuation = false;
+            }
+            if (landedIsBreakable)
+            {
+                breakablesLandedCount++;
+                stageBucket.breakableLandings++;
+                awaitingPostBreakContinuation = true;
+                pendingBreakableY = contactPoint.y;
+            }
             var intended = agent != null && agent.Evaluator.HasSelectedCandidate ? agent.Evaluator.SelectedCandidate : default;
             bool hasIntended = agent != null && agent.Evaluator.HasSelectedCandidate;
             bool hitIntended = !hasIntended || intended.branchId == colId;
@@ -503,7 +541,19 @@ namespace TreeClimb
         {
             if (enemy == null) return;
             trackedEnemyIds.Add(enemy.GetInstanceID());
-            GetOrCreateStageBucket(currentStageMinScore).enemyEncounters++;
+            var bucket = GetOrCreateStageBucket(currentStageMinScore);
+            bucket.enemyEncounters++;
+            if (generator != null)
+            {
+                var biome = generator.GetBiomeAtY(enemy.transform.position.y);
+                switch (biome)
+                {
+                    case ClimbBiome.LowerForest: lowerForestEnemiesCount++; bucket.lowerForestEnemies++; break;
+                    case ClimbBiome.UpperForest: upperForestEnemiesCount++; bucket.upperForestEnemies++; break;
+                    case ClimbBiome.CanopyTransition: canopyEnemiesCount++; bucket.canopyEnemies++; break;
+                    default: skyEnemiesCount++; bucket.skyEnemies++; break;
+                }
+            }
         }
 
         void OnEnemyStomped(PlatformEnemy enemy, Vector2 pos, int reward)
@@ -608,6 +658,13 @@ namespace TreeClimb
                 else if (gameManager != null && gameManager.LastDeathOrigin == ClimbDeathOrigin.Projectile)
                 {
                     GetOrCreateStageBucket(currentStageMinScore).projectileDeaths++;
+                }
+                if (gameManager != null && gameManager.LastDeathOrigin == ClimbDeathOrigin.Fall && awaitingPostBreakContinuation)
+                {
+                    postBreakFailedCount++;
+                    breakableAssociatedDeathsCount++;
+                    GetOrCreateStageBucket(currentStageMinScore).postBreakFailures++;
+                    GetOrCreateStageBucket(currentStageMinScore).breakableAssociatedDeaths++;
                 }
             }
             else
@@ -742,7 +799,26 @@ namespace TreeClimb
                 deathPosition = player != null && player.Body != null ? player.Body.position : Vector2.zero,
                 deathPatternId = LastDeathPatternId,
                 avgDecisionMs = lastRunAvgDecisionMs,
-                hasRecording = hasRecording
+                hasRecording = hasRecording,
+                breakablesGenerated = generator != null ? generator.BreakablesGenerated : 0,
+                breakablesLanded = breakablesLandedCount,
+                breakablesBypassed = Mathf.Max(0, (generator != null ? generator.BreakablesGenerated : 0) - breakablesLandedCount),
+                postBreakContinuationsSucceeded = postBreakSucceededCount,
+                postBreakContinuationsFailed = postBreakFailedCount,
+                breakableRecoveriesAttempted = breakableRecoveriesAttemptedCount,
+                breakableRecoveriesSucceeded = breakableRecoveriesSucceededCount,
+                breakableAssociatedDeaths = breakableAssociatedDeathsCount,
+                breakableFairnessCorrections = generator != null ? generator.BreakableFairnessCorrections : 0,
+                breakableAlternativeBranchesAdded = generator != null ? generator.BreakableStableAlternativesAdded : 0,
+                lowerForestEnemies = lowerForestEnemiesCount,
+                upperForestEnemies = upperForestEnemiesCount,
+                canopyEnemies = canopyEnemiesCount,
+                skyEnemies = skyEnemiesCount,
+                firstShooterScore = generator != null ? generator.FirstNaturalShooterScore : -1,
+                firstShooterAltitude = generator != null ? generator.FirstNaturalShooterAltitude : -1f,
+                firstShooterBiome = generator != null ? generator.FirstNaturalShooterBiome : ClimbBiome.LowerForest,
+                earlyShooterViolations = generator != null ? generator.EarlyShooterViolations : 0,
+                shootersBlockedByBiome = generator != null ? generator.ShootersBlockedByBiome : 0
             };
 
             sessionData?.runs.Add(summary);

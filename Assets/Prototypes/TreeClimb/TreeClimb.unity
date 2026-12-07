@@ -163,12 +163,21 @@ MonoBehaviour:
     impactFreeze: 0.08
     zoomDuration: 0.55
     closeUpSize: 0.5
-    closeUpHold: 0.35
+    closeUpHold: 0.45
     scoreTransition: 0.22
     shakeIntensity: 0.65
     darkening: 0.18
     allowSkipping: 1
     minimumSkipDelay: 0.18
+    presentFallCinematic: 1
+    showCauseText: 1
+    showFocusAccent: 1
+    animateKillerCosmetic: 1
+    playEnemyParticles: 1
+    playFallParticles: 1
+    edgeFlashAlpha: 0.22
+    focusAccentScale: 1
+    cosmeticAnimationIntensity: 1
   interfaceView: {fileID: 1700000102}
   heightLabel: {fileID: 1415731768}
   finalHeightLabel: {fileID: 1519299809}
@@ -294,6 +303,18 @@ MonoBehaviour:
     intensity: 1
   muzzle:
     prefab: {fileID: 198000, guid: 95cdea4321c742f39ec88e5ab93ac0e2, type: 3}
+    intensity: 1
+  deathBee:
+    prefab: {fileID: 0}
+    intensity: 1
+  deathWasp:
+    prefab: {fileID: 0}
+    intensity: 1
+  deathCaterpillar:
+    prefab: {fileID: 0}
+    intensity: 1
+  deathFallLeaves:
+    prefab: {fileID: 0}
     intensity: 1
   playerArt: {fileID: 2011580484}
   squashAndStretch: 1
@@ -2878,6 +2899,8 @@ MonoBehaviour:
   minimumJumpHeightFraction: 0.72
   horizontalReachSafety: 0.85
   minimumPlatformClearance: 0.2
+  showPatternGizmos: 0
+  showPatternDiagnosticsOverlay: 0
 --- !u!4 &823332775
 Transform:
   m_ObjectHideFlags: 0

@@ -25,7 +25,16 @@ namespace TreeClimb
         AgentPredictionDivergence = 16,
         PotentialGenerationIssue = 17,
         SimulationTimeout = 18,
-        TestCancellation = 19
+        TestCancellation = 19,
+        BreakableInsufficientContinuation = 20,
+        BreakableMissedContinuation = 21,
+        BreakableNoRecoveryBranch = 22,
+        BreakableBlockedByEnemy = 23,
+        BreakableMovingTimingConflict = 24,
+        BreakableConsecutiveFailure = 25,
+        BreakableSteeringError = 26,
+        BreakableAmbiguousAssociation = 27,
+        KnockbackAssociatedFall = 28
     }
 
     public enum FailureConfidence
@@ -96,6 +105,9 @@ namespace TreeClimb
         public string gameplayProfileName;
         public string gameplayProfileFingerprint;
         public string patternConfigFingerprint;
+        public string breakableFairnessFingerprint;
+        public int generationRulesVersion;
+        public int biomeContractVersion;
         public string agentProfileName;
         public string agentProfileFingerprint;
         public AgentPerceptionMode perceptionMode;
@@ -161,6 +173,27 @@ namespace TreeClimb
         public string deathPatternId;
         public float avgDecisionMs;
         public bool hasRecording;
+
+        // Breakable fairness & biome enemy telemetry
+        public int breakablesGenerated;
+        public int breakablesLanded;
+        public int breakablesBypassed;
+        public int postBreakContinuationsSucceeded;
+        public int postBreakContinuationsFailed;
+        public int breakableRecoveriesAttempted;
+        public int breakableRecoveriesSucceeded;
+        public int breakableAssociatedDeaths;
+        public int breakableFairnessCorrections;
+        public int breakableAlternativeBranchesAdded;
+        public int lowerForestEnemies;
+        public int upperForestEnemies;
+        public int canopyEnemies;
+        public int skyEnemies;
+        public int firstShooterScore;
+        public float firstShooterAltitude;
+        public ClimbBiome firstShooterBiome;
+        public int earlyShooterViolations;
+        public int shootersBlockedByBiome;
     }
 
     [Serializable]
@@ -283,6 +316,14 @@ namespace TreeClimb
         public float totalScoreGain;
         public float totalHorizontalInputAbs;
         public int inputSampleCount;
+        public int breakableLandings;
+        public int postBreakSuccesses;
+        public int postBreakFailures;
+        public int breakableAssociatedDeaths;
+        public int lowerForestEnemies;
+        public int upperForestEnemies;
+        public int canopyEnemies;
+        public int skyEnemies;
 
         public float ConditionalSurvivalRate => runsReaching > 0 ? runsSurviving / (float)runsReaching : 0f;
         public float LandingSuccessRate => landingsAttempted > 0 ? landingsSucceeded / (float)landingsAttempted : 0f;

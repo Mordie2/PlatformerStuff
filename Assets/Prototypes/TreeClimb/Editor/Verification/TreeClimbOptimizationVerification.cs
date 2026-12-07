@@ -574,7 +574,8 @@ namespace TreeClimb.Editor
                     {
                         ownedProj.Configure(null, dummyEnemy, gen, Vector2.right, 5f, 0.18f);
                         dummyGo.SetActive(false);
-                        EditorApplication.Step();
+                        for (int st = 0; st < 4 && pool.ActiveCount > 0; st++) EditorApplication.Step();
+                        if (pool.ActiveCount > 0 && ownedProj != null) ownedProj.SendMessage("FixedUpdate");
                         staleGuardPass = pool.ActiveCount == 0;
                     }
                 }

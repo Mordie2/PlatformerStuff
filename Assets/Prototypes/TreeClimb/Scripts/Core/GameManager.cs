@@ -33,6 +33,8 @@ namespace TreeClimb
         public bool IsPractice => practiceRun;
         public ClimbDeathOrigin LastDeathOrigin { get; private set; }
         public Vector2 LastDeathHazardPosition { get; private set; }
+        public ClimbDeathContext LastDeathContext { get; private set; }
+        bool resultsPresentedRaised;
         public Vector2 StartingPosition => startingPosition;
         internal ClimbScores Scores { get; private set; }
         internal bool PersonalBest { get; private set; }
@@ -181,7 +183,6 @@ namespace TreeClimb
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (Keyboard.current != null && Keyboard.current.f8Key.wasPressedThisFrame) ActivateDebugSkip();
 #endif
-            UpdateHeightScore();
             if (interfaceView != null) interfaceView.SetScore(Score);
             else heightLabel.text = "Score: " + Score;
         }
@@ -214,39 +215,82 @@ namespace TreeClimb
             State = PlatformerRunState.GameOver;
             LastDeathOrigin = origin;
             LastDeathHazardPosition = hazardPosition;
+
+            bool shooterVisible = enemy != null && EnemyDeathCinematic.InView(viewCamera, enemy.transform.position);
+            bool recentKnockback = origin == ClimbDeathOrigin.Fall && player != null &&
+                player.HasUnrecoveredKnockback && (Time.fixedTime - player.LastKnockbackTime) <= 2.2f;
+            bool recentBreakable = origin == ClimbDeathOrigin.Fall && player != null &&
+                player.LastBouncedWasBreakable && (Time.fixedTime - player.LastBouncedBreakableTime) <= 2.6f;
+
+            LastDeathContext = ClimbDeathContext.Capture(
+                origin,
+                hazardPosition,
+                player != null && player.Body != null ? player.Body.position : hazardPosition,
+                Score,
+                MaximumHeight,
+                enemy,
+                shot,
+                shooterVisible,
+                recentKnockback,
+                player != null ? player.LastKnockbackPos : Vector2.zero,
+                recentBreakable,
+                player != null ? player.LastBouncedBreakablePos : Vector2.zero);
+
             bool enemyDeath = EnemyDeathCinematic.IsEnemyDeath(origin);
             bool replaying = SimulationRunner != null &&
                 (SimulationRunner.Replay.IsInputReplayActive || SimulationRunner.Replay.IsRecordedPlaybackActive);
-            bool cinematic = enemyDeath && !replaying && isActiveAndEnabled && deathCinematic.CanPresent(
-                forcedPracticeRun || player.ExternalInputSource != null, SimulationRunner != null && SimulationRunner.InteractiveSpectator,
-                Application.isBatchMode || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null);
-            if (cinematic) deathCinematic.Begin(this, cameraController, hazardPosition, enemy, shot);
+            bool automated = forcedPracticeRun || player.ExternalInputSource != null;
+            bool liveSpectator = SimulationRunner != null && SimulationRunner.InteractiveSpectator;
+            bool headless = Application.isBatchMode || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null;
+            bool cinematic = !replaying && isActiveAndEnabled && deathCinematic.CanPresent(origin, automated, liveSpectator, headless);
+            if (cinematic) deathCinematic.Begin(this, cameraController, LastDeathContext, enemy, shot);
             if (shot != null) shot.Despawn();
             player.Stop();
-            if (!enemyDeath || !deathCinematic.reducedMotion)
-                player.Feedback?.Shake(cinematic ? deathCinematic.shakeIntensity : 1f);
+            if ((!automated || liveSpectator) && (!headless || deathCinematic.forcePresentInHeadlessForTest))
+            {
+                if (!deathCinematic.reducedMotion)
+                {
+                    player.Feedback?.PlayDeathImpact(LastDeathContext, false, deathCinematic.playEnemyParticles, deathCinematic.playFallParticles);
+                    player.Feedback?.Shake(cinematic ? deathCinematic.shakeIntensity : 1f);
+                }
+            }
             platformGenerator.EndEncounters();
             int xp = practiceRun ? 0 : RunProfile != null ? RunProfile.XpAtScore(Score) : CalculateXp(Score);
             var result = new PlatformerRunResult(Score, MaximumHeight, xp, practiceRun ? null : collectibleRewards.FinishRun(Score));
             PersonalBest = !practiceRun && Scores.Record(Score);
             LastResult = result;
+            resultsPresentedRaised = false;
             ClimbAudioEvents.RaisePlayerDeath(Score, MaximumHeight);
             DeathOccurred?.Invoke(origin, hazardPosition);
             RefreshUI();
             if (!practiceRun) RunFinished?.Invoke(result);
-            if (IsDeathCinematicActive) DeathCinematicStarted?.Invoke(origin, deathCinematic.FocusPoint);
+            if (IsDeathCinematicActive)
+            {
+                DeathCinematicStarted?.Invoke(origin, deathCinematic.FocusPoint);
+                ClimbAudioEvents.RaiseDeathImpact(LastDeathContext);
+            }
+            else if (ResultsPanel != null && ResultsPanel.activeSelf && !resultsPresentedRaised)
+            {
+                resultsPresentedRaised = true;
+                ClimbAudioEvents.RaiseDeathResultsPresented(LastDeathContext);
+            }
         }
 
         void LateUpdate()
         {
             if (!IsDeathCinematicActive) return;
             bool previouslyReached = deathCinematic.FocusReached;
-            bool done = deathCinematic.Advance(cameraController);
+            bool done = deathCinematic.Advance(cameraController, player != null ? player.Feedback : null);
             if (!previouslyReached && deathCinematic.FocusReached) EnemyFocusReached?.Invoke(deathCinematic.FocusPoint);
             if (done && IsDeathCinematicActive)
             {
                 deathCinematic.Finish();
                 RefreshUI();
+                if (!resultsPresentedRaised)
+                {
+                    resultsPresentedRaised = true;
+                    ClimbAudioEvents.RaiseDeathResultsPresented(LastDeathContext);
+                }
                 DeathCinematicCompleted?.Invoke();
             }
         }
@@ -255,6 +299,7 @@ namespace TreeClimb
         {
             bool interrupted = IsDeathCinematicActive;
             deathCinematic.Restore(cameraController);
+            if (player != null) player.Feedback?.ClearDeathEffects();
             if (interrupted) DeathCinematicCompleted?.Invoke();
         }
 
@@ -284,6 +329,8 @@ namespace TreeClimb
             HeightScore = EnemyBonusScore = 0;
             LastDeathOrigin = ClimbDeathOrigin.Unknown;
             LastDeathHazardPosition = Vector2.zero;
+            LastDeathContext = default;
+            resultsPresentedRaised = false;
             LastResult = null;
             player.ResetRun(startingPosition, true);
             cameraController.ResetRun();
@@ -347,6 +394,10 @@ namespace TreeClimb
             State = PlatformerRunState.NotStarted;
             HeightScore = EnemyBonusScore = 0;
             MaximumHeight = 0f;
+            LastDeathOrigin = ClimbDeathOrigin.Unknown;
+            LastDeathHazardPosition = Vector2.zero;
+            LastDeathContext = default;
+            resultsPresentedRaised = false;
             LastResult = null;
             RefreshUI();
             // Always provide a standalone start-screen fallback; the host may unload afterward.
@@ -445,7 +496,10 @@ namespace TreeClimb
             if (LastResult.HasValue)
             {
                 var result = LastResult.Value;
-                finalHeightLabel.text = "GAME OVER\n\nScore: " + result.FinalScore + "\nXP earned: " + result.XpReward;
+                string headline = LastDeathContext.headline;
+                finalHeightLabel.text = string.IsNullOrEmpty(headline)
+                    ? "GAME OVER\n\nScore: " + result.FinalScore + "\nXP earned: " + result.XpReward
+                    : "GAME OVER\n" + headline + "\n\nScore: " + result.FinalScore + "\nXP earned: " + result.XpReward;
                 if (result.CollectibleReward != null)
                     finalHeightLabel.text += "\n<size=26>Collectible discovered: " + result.CollectibleReward + "</size>";
             }

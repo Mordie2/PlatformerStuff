@@ -82,6 +82,7 @@ namespace TreeClimb
         int savedGeneratorSeed;
         bool savedSceneryEnabled = true;
         bool savedFeedbackActive = true;
+        RigidbodyInterpolation2D savedPlayerInterpolation = RigidbodyInterpolation2D.Interpolate;
 
         float requestedSpeed = 1f;
         float achievedSpeed = 1f;
@@ -175,6 +176,7 @@ namespace TreeClimb
             savedSceneryEnabled = generator != null && generator.environment != null ? generator.environment.sceneryRenderingEnabled : true;
             var fb = gameManager != null ? gameManager.GetComponent<ClimbFeedback>() : null;
             savedFeedbackActive = fb == null || fb.feedbackEnabled;
+            savedPlayerInterpolation = player != null && player.Body != null ? player.Body.interpolation : RigidbodyInterpolation2D.Interpolate;
         }
 
         public void RestoreAllGlobalState()
@@ -195,6 +197,7 @@ namespace TreeClimb
                 }
                 var fb = gameManager != null ? gameManager.GetComponent<ClimbFeedback>() : null;
                 if (fb != null) fb.feedbackEnabled = savedFeedbackActive;
+                if (player != null && player.Body != null) player.Body.interpolation = savedPlayerInterpolation;
                 stateSnapshotCaptured = false;
             }
             if (player != null)
@@ -363,6 +366,9 @@ namespace TreeClimb
                 gameplayProfileName = gpProf != null ? gpProf.name : "SceneDefault",
                 gameplayProfileFingerprint = gpProf != null && gpProf.patterns != null ? gpProf.patterns.definitions.Count.ToString() : "0",
                 patternConfigFingerprint = gpProf != null && gpProf.patterns != null ? (gpProf.patterns.enabled ? "On" : "Off") + "_" + gpProf.patterns.frequencyMultiplier.ToString("F2") : "Default",
+                breakableFairnessFingerprint = gpProf != null && gpProf.platforms.breakableFairness.enabled ? $"T{gpProf.platforms.breakableFairness.strictStageEndScore}/{gpProf.platforms.breakableFairness.developmentStageEndScore}/{gpProf.platforms.breakableFairness.challengeStageEndScore}_M{gpProf.platforms.breakableFairness.earlyMinSafeLandingMargin:F2}_R{gpProf.platforms.breakableFairness.earlyHorizontalReachReserve:F2}" : "Off",
+                generationRulesVersion = ClimbRunRecording.CurrentGenerationRulesVersion,
+                biomeContractVersion = ClimbRunRecording.CurrentBiomeContractVersion,
                 agentProfileName = agentProf != null ? agentProf.displayName : "Replay/None",
                 agentProfileFingerprint = agentProf != null ? agentProf.ComputeFingerprint() : "0",
                 perceptionMode = agentProf != null ? agentProf.perceptionMode : AgentPerceptionMode.HumanLike,
@@ -418,6 +424,11 @@ namespace TreeClimb
 #endif
 
                 gameManager.RestartRun();
+                if (mode == SimulationRunMode.BatchExperiment && player != null && player.Body != null)
+                {
+                    player.Body.interpolation = RigidbodyInterpolation2D.None;
+                    Physics2D.SyncTransforms();
+                }
 
                 if (scen.diagnosticBuilder != null)
                 {

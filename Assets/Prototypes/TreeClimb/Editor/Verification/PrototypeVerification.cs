@@ -63,6 +63,7 @@ namespace TreeClimb.Editor
                 keyboard = InputSystem.AddDevice<Keyboard>();
                 Selection.activeObject = null;
                 Application.runInBackground = true;
+                if (Application.isBatchMode) EditorApplication.isPaused = true;
                 bool platformsOnly = SessionState.GetBool("TreeClimb.PlatformsOnly", false);
                 SessionState.SetBool("TreeClimb.PlatformsOnly", false);
                 bool progressionOnly = SessionState.GetBool("TreeClimb.ProgressionOnly", false);
@@ -90,6 +91,7 @@ namespace TreeClimb.Editor
 
         static void Tick()
         {
+            if (Application.isBatchMode && EditorApplication.isPaused) EditorApplication.Step();
             if (Time.time < nextStep) return;
             try
             {
@@ -135,10 +137,12 @@ namespace TreeClimb.Editor
             }
             originalInputSettings = null;
             steps = null;
+            if (Application.isBatchMode) EditorApplication.isPaused = false;
         }
 
         static void RecordError(string message, string stack, LogType type)
         {
+            if (!string.IsNullOrEmpty(stack) && stack.Contains("UnityEditor.Search.")) return;
             if (type == LogType.Error || type == LogType.Exception || type == LogType.Assert)
                 consoleErrors.Add(message);
         }

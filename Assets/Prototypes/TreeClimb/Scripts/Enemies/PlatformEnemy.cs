@@ -45,6 +45,8 @@ namespace TreeClimb
         PlatformerMovingPlatform platformMover;
         Vector3 originLocal;
         float phase, allocatedTravel = float.PositiveInfinity;
+        float configuredFixedTime;
+        bool firstStepApplied;
         bool initialized, alive = true;
         SpriteRenderer art;
         Color normalColor;
@@ -86,7 +88,7 @@ namespace TreeClimb
             Vector3 worldOffset = (movementAxis == PlatformerMovementAxis.Horizontal ? Vector3.right : Vector3.up) * offset;
             Vector2 predictedCenter = transform.parent.TransformPoint(originLocal + transform.parent.InverseTransformVector(worldOffset));
             if (shape != null) predictedCenter += (Vector2)transform.TransformVector(shape.offset);
-            if (platformMover != null) predictedCenter += platformMover.PredictPositionAfter(seconds) - (Vector2)platformMover.transform.position;
+            if (platformMover != null) predictedCenter += platformMover.PredictPositionAfter(seconds) - (platformMover.Body != null ? platformMover.Body.position : (Vector2)platformMover.transform.position);
             return predictedCenter;
         }
         void Start() { if (!initialized) CaptureOrigin(); }
@@ -116,6 +118,8 @@ namespace TreeClimb
                 transform.localPosition = originLocal;
             }
             phase = 0f; initialized = true;
+            configuredFixedTime = Time.fixedTime;
+            firstStepApplied = false;
             if (generator != null && generator.IsRunning) generator.TryFreezeEnemy(this);
         }
         public void Configure(float horizontal, float vertical, float cooldown, float suppression = 0.2f)
@@ -179,6 +183,12 @@ namespace TreeClimb
                     {
                         // Bound per-step motion for trigger overlap at the supported gameplay speeds.
                         float speed = Mathf.Min(movementSpeed, Mathf.Min(StepStartBounds.size.x, StepStartBounds.size.y) * 0.5f / Time.fixedDeltaTime);
+                        if (!firstStepApplied)
+                        {
+                            firstStepApplied = true;
+                            int missedTicks = Mathf.Clamp(Mathf.RoundToInt((Time.fixedTime - configuredFixedTime) / Time.fixedDeltaTime) - 1, 0, 16);
+                            if (missedTicks > 0) phase += missedTicks * speed * Time.fixedDeltaTime;
+                        }
                         phase = Mathf.Repeat(phase + speed * Time.fixedDeltaTime, range * 2f);
                         float offset = movementAxis == PlatformerMovementAxis.Horizontal ? Mathf.PingPong(phase + range * 0.5f, range) - range * 0.5f : Mathf.PingPong(phase, range);
                         Vector3 worldOffset = (movementAxis == PlatformerMovementAxis.Horizontal ? Vector3.right : Vector3.up) * offset;

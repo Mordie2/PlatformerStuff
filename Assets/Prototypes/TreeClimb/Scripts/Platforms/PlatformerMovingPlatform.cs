@@ -28,6 +28,8 @@ namespace TreeClimb
             Mode == MovingReachability.Strict ? "Strict reach, neighbouring branches or spawn bounds" : "Horizontal screen boundary";
         public MovingReachability Mode { get; private set; }
         float landingWindow;
+        float configuredFixedTime;
+        bool firstStepApplied;
         public float ActualSpeed => Mathf.Min(Mathf.Max(0f, movementSpeed), Mathf.Max(0.01f, HalfHeight) / Time.fixedDeltaTime);
         public float CycleSeconds => ActualSpeed > 0 && TravelDistance > 0 ? (4f * TravelDistance + 4f * TurnDistance) / ActualSpeed + landingWindow : float.PositiveInfinity;
         // A brief ramp on either side of a horizontal reversal keeps the cruise speed intact.
@@ -106,7 +108,10 @@ namespace TreeClimb
             Body.bodyType = RigidbodyType2D.Kinematic;
             Body.gravityScale = 0f;
             Body.freezeRotation = true;
-            Body.interpolation = RigidbodyInterpolation2D.Interpolate;
+            var gm = generator != null ? generator.gameManager : null;
+            Body.interpolation = gm != null && gm.SimulationRunner != null && gm.SimulationRunner.Mode == SimulationRunMode.BatchExperiment
+                ? RigidbodyInterpolation2D.None
+                : RigidbodyInterpolation2D.Interpolate;
             Body.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
             // Keep horizontal steering independent of friction from a moving surface.
             movementMaterial = new PhysicsMaterial2D("TreeClimb moving surface") { friction = 0f, bounciness = 0f };
@@ -129,6 +134,8 @@ namespace TreeClimb
             horizontalBoundary = boundary;
             Origin = Body.position;
             phase = 0f;
+            configuredFixedTime = Time.fixedTime;
+            firstStepApplied = false;
             float ramp = TurnDistance;
             if (ramp > 0f)
             {
@@ -150,6 +157,12 @@ namespace TreeClimb
             if (distance > 0f && movementSpeed > 0f)
             {
                 float speed = ActualSpeed;
+                if (!firstStepApplied)
+                {
+                    firstStepApplied = true;
+                    int missedTicks = Mathf.Clamp(Mathf.RoundToInt((Time.fixedTime - configuredFixedTime) / Time.fixedDeltaTime) - 1, 0, 16);
+                    if (missedTicks > 0) phase += missedTicks * speed * Time.fixedDeltaTime;
+                }
                 Vector2 center = PathCenter;
                 float offset;
                 if (axis == PlatformerMovementAxis.Horizontal)

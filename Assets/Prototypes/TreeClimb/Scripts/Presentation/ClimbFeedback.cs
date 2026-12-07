@@ -17,9 +17,9 @@ namespace TreeClimb
             ParticleSystem emitter;
             float fraction;
 
-            public void Burst(Transform owner, Vector2 position, float count, float qualityScale)
+            public void Burst(Transform owner, Vector2 position, float count, float qualityScale, bool unscaled = false)
             {
-                Emit(owner, position, Mathf.RoundToInt(count * intensity * qualityScale));
+                Emit(owner, position, Mathf.RoundToInt(count * intensity * qualityScale), unscaled);
             }
 
             public void Stream(Transform owner, Vector2 position, float rate, float dt, float qualityScale)
@@ -27,10 +27,10 @@ namespace TreeClimb
                 fraction += rate * intensity * qualityScale * Mathf.Min(.06f, dt);
                 int count = Mathf.FloorToInt(fraction);
                 fraction -= count;
-                Emit(owner, position, count);
+                Emit(owner, position, count, false);
             }
 
-            void Emit(Transform owner, Vector2 position, int count)
+            void Emit(Transform owner, Vector2 position, int count, bool unscaled)
             {
                 if (prefab == null || count <= 0) return;
                 using (ClimbProfilerMarkers.FeedbackEmit.Auto())
@@ -40,8 +40,14 @@ namespace TreeClimb
                         emitter = Instantiate(prefab, owner);
                         var main = emitter.main;
                         main.simulationSpace = ParticleSystemSimulationSpace.World;
+                        main.useUnscaledTime = unscaled;
                         var emission = emitter.emission;
                         emission.enabled = false; // Manual bursts only, including for replacement prefabs.
+                    }
+                    else
+                    {
+                        var main = emitter.main;
+                        if (main.useUnscaledTime != unscaled) main.useUnscaledTime = unscaled;
                     }
                     emitter.transform.position = position;
                     if (!emitter.isPlaying) emitter.Play(false);
@@ -69,6 +75,11 @@ namespace TreeClimb
         [SerializeField] Flecks splinters = new Flecks(), spring = new Flecks();
         [SerializeField] Flecks rocket = new Flecks(), slipstream = new Flecks(), frost = new Flecks();
         [SerializeField] Flecks stomp = new Flecks(), muzzle = new Flecks();
+        [Header("Death Presentation Particles")]
+        [SerializeField] Flecks deathBee = new Flecks();
+        [SerializeField] Flecks deathWasp = new Flecks();
+        [SerializeField] Flecks deathCaterpillar = new Flecks();
+        [SerializeField] Flecks deathFallLeaves = new Flecks();
         [Header("Motion")]
         [SerializeField] SpriteRenderer playerArt;
         [Range(0f, 2f)] public float squashAndStretch = 1f;
@@ -87,12 +98,13 @@ namespace TreeClimb
         [Range(0f, .12f), Tooltip("Maximum render offset in world units.")] public float shakeIntensity = .055f;
 
         GameManager manager;
-        Flecks[] emitters;
+        Flecks[] gameplayEmitters;
+        Flecks[] deathEmitters;
         Vector3 artScale, branchScale, branchPosition;
         Transform branchArt;
-        float branchAnchorY, branchTime, poseTime, poseStrength;
+        float branchAnchorY, branchTime, poseTime, poseStrength, deathPoseTime;
         float waveTime, waveRadius, streamTime, shakeTime, shakeStrength;
-        const float WaveDuration = .30f, ShakeDuration = .15f;
+        const float WaveDuration = .30f, ShakeDuration = .18f, DeathPoseDuration = .26f;
         LineRenderer ring;
         readonly TextMesh[] scores = new TextMesh[4];
         readonly float[] scoreAge = new float[4];
@@ -105,13 +117,15 @@ namespace TreeClimb
         int nextScore;
         bool dirty, viewOffsetApplied;
         internal bool Active => feedbackEnabled && isActiveAndEnabled;
+        internal Material RingMaterial => ringMaterial;
         static float QualityParticleScale => ClimbQualitySettings.CurrentConfig.particleMultiplier;
         static bool QualityBranchBend => ClimbQualitySettings.CurrentConfig.allowBranchBend;
 
         void Awake()
         {
             manager = GetComponent<GameManager>();
-            emitters = new[] { landing, splinters, spring, rocket, slipstream, frost, stomp, muzzle };
+            gameplayEmitters = new[] { landing, splinters, spring, rocket, slipstream, frost, stomp, muzzle };
+            deathEmitters = new[] { deathBee, deathWasp, deathCaterpillar, deathFallLeaves };
             if (playerArt != null)
             {
                 Transform root = manager.player.transform;
@@ -262,6 +276,58 @@ namespace TreeClimb
             muzzle.Burst(transform, point, 6, QualityParticleScale);
         }
 
+        internal void PlayDeathImpact(in ClimbDeathContext ctx, bool reducedMotion, bool playEnemyParticles, bool playFallParticles)
+        {
+            if (!Active) return;
+            dirty = true;
+            float qScale = QualityParticleScale;
+            if (ctx.IsEnemyDeath)
+            {
+                if (playEnemyParticles)
+                {
+                    Vector2 offset = (ctx.impactPosition - ctx.focusPosition).sqrMagnitude > 0.001f
+                        ? (ctx.impactPosition - ctx.focusPosition).normalized * 0.14f
+                        : Vector2.zero;
+                    EmitEnemyBurst(ctx.reason, ctx.impactPosition + offset, 12, qScale);
+                }
+                if (!reducedMotion && playerArt != null)
+                    deathPoseTime = DeathPoseDuration;
+            }
+            else if (playFallParticles)
+            {
+                if (ctx.reason == ClimbDeathReason.BreakableBranchFall && ctx.hasConsumedBreakable)
+                    splinters.Burst(transform, ctx.consumedBreakablePosition, 8, qScale, true);
+                deathFallLeaves.Burst(transform, ctx.impactPosition, 8, qScale, true);
+            }
+        }
+
+        internal void PlayDeathRevealAccent(in ClimbDeathContext ctx, bool playEnemyParticles)
+        {
+            if (!Active || !playEnemyParticles || !ctx.IsEnemyDeath) return;
+            dirty = true;
+            EmitEnemyBurst(ctx.reason, ctx.focusPosition, 16, QualityParticleScale);
+        }
+
+        void EmitEnemyBurst(ClimbDeathReason reason, Vector2 point, int baseCount, float qScale)
+        {
+            switch (reason)
+            {
+                case ClimbDeathReason.BeeSting:
+                    deathBee.Burst(transform, point, baseCount, qScale, true);
+                    break;
+                case ClimbDeathReason.WaspContact:
+                case ClimbDeathReason.WaspProjectile:
+                    deathWasp.Burst(transform, point, baseCount, qScale, true);
+                    break;
+                case ClimbDeathReason.LethalCaterpillar:
+                    deathCaterpillar.Burst(transform, point, baseCount, qScale, true);
+                    break;
+                default:
+                    deathFallLeaves.Burst(transform, point, baseCount, qScale, true);
+                    break;
+            }
+        }
+
         void StartPose(float strength)
         {
             poseTime = animationDuration;
@@ -281,7 +347,16 @@ namespace TreeClimb
             if (!feedbackEnabled) { if (dirty) ResetFeedback(); return; }
             if (manager.IsPaused) return;
             float dt = Time.deltaTime;
-            shakeTime = Mathf.Max(0f, shakeTime - (manager.IsDeathCinematicActive ? Time.unscaledDeltaTime : dt));
+            float udt = Time.unscaledDeltaTime;
+            shakeTime = Mathf.Max(0f, shakeTime - (manager.IsDeathCinematicActive ? udt : dt));
+            if (manager.IsDeathCinematicActive && deathPoseTime > 0f && playerArt != null)
+            {
+                deathPoseTime = Mathf.Max(0f, deathPoseTime - udt);
+                float t = 1f - deathPoseTime / DeathPoseDuration;
+                float recoil = -.24f * Mathf.Sin(Mathf.PI * (1f - t)) * squashAndStretch;
+                playerArt.transform.localScale = Vector3.Scale(artScale, new Vector3(1f / (1f + recoil), 1f + recoil, 1f));
+                if (deathPoseTime <= 0f) playerArt.transform.localScale = artScale;
+            }
             if (manager.State != PlatformerRunState.Playing) return;
             var player = manager.player;
             bool streaming = player.IsFlying || manager.platformGenerator.FreezeRemaining > 0f;
@@ -384,18 +459,32 @@ namespace TreeClimb
 
         internal void SetPaused(bool paused)
         {
-            if (emitters != null) foreach (var effect in emitters) effect.SetPaused(paused);
+            if (gameplayEmitters != null) foreach (var effect in gameplayEmitters) effect.SetPaused(paused);
+            if (deathEmitters != null) foreach (var effect in deathEmitters) effect.SetPaused(paused);
+        }
+
+        internal void StopGameplayEffects()
+        {
+            RestoreBranch();
+            if (gameplayEmitters != null) foreach (var effect in gameplayEmitters) effect.Clear();
+            if (ring != null) ring.enabled = false;
+            foreach (var score in scores) if (score != null) score.gameObject.SetActive(false);
+            poseTime = waveTime = streamTime = 0f;
+            if (deathPoseTime <= 0f && dirty && playerArt != null) playerArt.transform.localScale = artScale;
+        }
+
+        internal void ClearDeathEffects()
+        {
+            RestoreView();
+            deathPoseTime = shakeTime = 0f;
+            if (deathEmitters != null) foreach (var effect in deathEmitters) effect.Clear();
+            if (dirty && playerArt != null) playerArt.transform.localScale = artScale;
         }
 
         internal void ResetFeedback()
         {
-            RestoreView();
-            RestoreBranch();
-            if (dirty && playerArt != null) playerArt.transform.localScale = artScale;
-            if (emitters != null) foreach (var effect in emitters) effect.Clear();
-            if (ring != null) ring.enabled = false;
-            foreach (var score in scores) if (score != null) score.gameObject.SetActive(false);
-            poseTime = waveTime = shakeTime = streamTime = 0f;
+            StopGameplayEffects();
+            ClearDeathEffects();
             dirty = false;
         }
     }

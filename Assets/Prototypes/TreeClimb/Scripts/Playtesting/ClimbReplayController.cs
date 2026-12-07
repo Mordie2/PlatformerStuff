@@ -32,6 +32,8 @@ namespace TreeClimb
         public ClimbRunRecording ActiveRecording => activeRecording;
         public ReplayDivergenceReport Divergence { get; private set; }
 
+        public string CompatibilityWarning { get; private set; } = string.Empty;
+
         public readonly List<string> diagnosticTrace = new List<string>(8);
 
         public bool StartInputReplay(ClimbRunRecording recording)
@@ -39,6 +41,7 @@ namespace TreeClimb
             if (recording == null || recording.inputTimeline == null || recording.inputTimeline.Length == 0)
                 return false;
 
+            CompatibilityWarning = recording.IsCompatibleWithCurrentRules(out string compatWarn) ? string.Empty : compatWarn;
             activeRecording = recording;
             inputSource.LoadSamples(recording.inputTimeline);
             nextCheckpointIdx = 0;

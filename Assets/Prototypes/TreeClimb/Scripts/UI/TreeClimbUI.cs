@@ -34,6 +34,8 @@ namespace TreeClimb
         bool showingScores, showSkip;
         int displayedScore = -1;
         PlatformerRunState previousState;
+        Text deathSummaryLabel;
+        internal string DisplayedDeathSummary => deathSummaryLabel != null ? deathSummaryLabel.text : string.Empty;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         Text ghostToggleLabel;
         Text ghostSourceLabel;
@@ -57,9 +59,49 @@ namespace TreeClimb
                 monitor.performanceLabel.transform.SetParent(hud.transform, false);
                 monitor.performanceToggle.isOn = false;
             }
+            EnsureResultDeathSummary();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             CreateGhostDebugControls();
 #endif
+        }
+
+        void EnsureResultDeathSummary()
+        {
+            if (deathSummaryLabel != null || resultDialog == null) return;
+            for (int i = 0; i < resultDialog.childCount; i++)
+            {
+                if (resultDialog.GetChild(i) is RectTransform child &&
+                    child.anchorMin.y > 0.5f &&
+                    child.anchoredPosition.y < -52f)
+                {
+                    child.anchoredPosition += new Vector2(0f, -24f);
+                }
+            }
+            var obj = new GameObject("Death summary", typeof(RectTransform), typeof(Text));
+            obj.transform.SetParent(resultDialog, false);
+            var rect = (RectTransform)obj.transform;
+            rect.anchorMin = new Vector2(0.5f, 1f);
+            rect.anchorMax = new Vector2(0.5f, 1f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = new Vector2(0f, -64f);
+            rect.sizeDelta = new Vector2(304f, 24f);
+            deathSummaryLabel = obj.GetComponent<Text>();
+            if (bestScore != null)
+            {
+                deathSummaryLabel.font = bestScore.font;
+                deathSummaryLabel.color = new Color(0.24f, 0.34f, 0.28f, 0.92f);
+            }
+            else
+            {
+                deathSummaryLabel.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                deathSummaryLabel.color = Color.white;
+            }
+            deathSummaryLabel.fontSize = 18;
+            deathSummaryLabel.fontStyle = FontStyle.Italic;
+            deathSummaryLabel.alignment = TextAnchor.MiddleCenter;
+            deathSummaryLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
+            deathSummaryLabel.verticalOverflow = VerticalWrapMode.Truncate;
+            deathSummaryLabel.raycastTarget = false;
         }
 
         internal void SetScore(int value)
@@ -118,7 +160,14 @@ namespace TreeClimb
             personalBestBadge.GetComponent<Text>().text = game.IsPractice ? "Practice run" : "New personal best";
             bool earned = !string.IsNullOrEmpty(result.CollectibleReward);
             rewardCard.SetActive(earned);
-            resultDialog.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, earned ? 494 : 388);
+            resultDialog.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, earned ? 520 : 414);
+            if (deathSummaryLabel != null)
+            {
+                string summary = string.IsNullOrEmpty(game.LastDeathContext.headline)
+                    ? ClimbDeathContext.FormatHeadline(game.LastDeathContext.reason)
+                    : game.LastDeathContext.headline;
+                deathSummaryLabel.text = summary;
+            }
             if (!earned) return;
             collectible.text = result.CollectibleReward;
             rewardImage.sprite = null;

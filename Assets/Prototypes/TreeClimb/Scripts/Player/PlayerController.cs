@@ -91,6 +91,13 @@ namespace TreeClimb
         float pausedAngularVelocity, pausedAt;
         public float HighestY { get; private set; }
         public float LastBounceSpeed { get; private set; }
+        public bool LastBouncedWasBreakable { get; private set; }
+        public float LastBouncedBreakableTime { get; private set; } = float.NegativeInfinity;
+        public Vector2 LastBouncedBreakablePos { get; private set; }
+        public int LastBouncedBranchId { get; private set; }
+        public bool HasUnrecoveredKnockback { get; private set; }
+        public float LastKnockbackTime { get; private set; } = float.NegativeInfinity;
+        public Vector2 LastKnockbackPos { get; private set; }
         public float JumpHeight => bounceSpeed * bounceSpeed / (2f * Gravity);
         public float Gravity => Mathf.Max(0.1f, Mathf.Abs(Physics2D.gravity.y) * gravityScale);
         public bool TiltAvailable => GravitySensor.current != null || Accelerometer.current != null;
@@ -121,7 +128,6 @@ namespace TreeClimb
         void Update()
         {
             if (!IsAlive || IsPaused) return;
-            HighestY = Mathf.Max(HighestY, Body.position.y);
             if (ExternalInputSource == null)
                 horizontalInput = SampleHumanInput(Time.deltaTime);
         }
@@ -224,6 +230,10 @@ namespace TreeClimb
             HighestY = position.y;
             BounceCount = 0;
             LastBounceSpeed = verticalSpeedBeforePhysics = knockbackUntil = enemyKnockbackCooldownUntil = 0f;
+            LastBouncedWasBreakable = HasUnrecoveredKnockback = false;
+            LastBouncedBreakableTime = LastKnockbackTime = float.NegativeInfinity;
+            LastBouncedBreakablePos = LastKnockbackPos = Vector2.zero;
+            LastBouncedBranchId = 0;
             HasBoost = false;
             ClearPowerups();
             lastBounceFixedTime = lastStompFixedTime = StepTime = float.NegativeInfinity;
@@ -346,6 +356,18 @@ namespace TreeClimb
                     ApplyBounce(HasBoost ? boostedBounceSpeed : bounceSpeed, false);
                 bouncedContacts.Add(collision.collider);
                 if (mover != null) mover.ReleaseBouncingPlayer();
+                HasUnrecoveredKnockback = false;
+                LastBouncedBranchId = collision.collider.GetInstanceID();
+                if (breakable != null)
+                {
+                    LastBouncedWasBreakable = true;
+                    LastBouncedBreakableTime = Time.fixedTime;
+                    LastBouncedBreakablePos = collision.collider.bounds.center;
+                }
+                else
+                {
+                    LastBouncedWasBreakable = false;
+                }
                 float impact = platformVelocityY - incomingVelocityY;
                 Feedback?.Land(contact.point, impact, collision.collider, springLanding);
                 BranchBounced?.Invoke(contact.point, impact);
@@ -363,6 +385,7 @@ namespace TreeClimb
                 BounceCount++;
             }
             if (stomp) HasBoost = boostBeforeBounce; else HasBoost = false;
+            if (stomp) { HasUnrecoveredKnockback = false; LastBouncedWasBreakable = false; }
             LastBounceSpeed = Mathf.Max(0.1f, strength);
             Body.linearVelocity = new Vector2(Body.linearVelocity.x, LastBounceSpeed);
             lastBounceFixedTime = Time.fixedTime;
@@ -417,6 +440,8 @@ namespace TreeClimb
 #endif
             flightRemaining = Mathf.Max(0.1f, rocketDuration);
             knockbackUntil = 0f;
+            HasUnrecoveredKnockback = false;
+            LastBouncedWasBreakable = false;
             // Start climbing on collection, including when caught on the way down.
             Body.linearVelocity = new Vector2(Body.linearVelocity.x, Mathf.Max(rocketSpeed * 0.35f, Body.linearVelocity.y));
             Feedback?.RocketStart();
@@ -473,13 +498,16 @@ namespace TreeClimb
             Body.linearVelocity = velocity;
             if (horizontal > 0f) knockbackUntil = Time.fixedTime + Mathf.Max(0f, steeringSuppression);
             enemyKnockbackCooldownUntil = Time.fixedTime + Mathf.Max(0f, cooldown);
+            HasUnrecoveredKnockback = true;
+            LastKnockbackTime = Time.fixedTime;
+            LastKnockbackPos = Body.position;
             ClimbAudioEvents.RaisePlayerKnockback(Body.position);
             return true;
         }
         public void Stop()
         {
             IsAlive = false;
-            Feedback?.ResetFeedback();
+            Feedback?.StopGameplayEffects();
             ClearPowerups();
             ResetInput();
             Body.linearVelocity = Vector2.zero;

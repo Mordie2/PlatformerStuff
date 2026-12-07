@@ -111,6 +111,13 @@ namespace TreeClimb
             PlannerContext ctx,
             GameplayStage stage,
             PatternDefinition def,
+            out string reason) => IsPatternMechanicEligible(ctx, stage, def, float.PositiveInfinity, out reason);
+
+        public static bool IsPatternMechanicEligible(
+            PlannerContext ctx,
+            GameplayStage stage,
+            PatternDefinition def,
+            float expectedWorldY,
             out string reason)
         {
             reason = string.Empty;
@@ -150,6 +157,11 @@ namespace TreeClimb
                         reason = "Shooting enemies are not unlocked/enabled in this stage";
                         return false;
                     }
+                    if (!float.IsPositiveInfinity(expectedWorldY) && !ctx.IsShootingCorridorEligibleAt(expectedWorldY))
+                    {
+                        reason = "Shooting Corridor requires Sky biome";
+                        return false;
+                    }
                     break;
                 case PatternArchetype.PowerupAssisted:
                     if (allowedPickups == PickupTypes.None)
@@ -164,6 +176,19 @@ namespace TreeClimb
                         reason = "Custom pattern has no sequence steps";
                         return false;
                     }
+                    if (!float.IsPositiveInfinity(expectedWorldY) && !ctx.allowDiagnosticShooterOverride)
+                    {
+                        for (int s = 0; s < def.customSteps.Count; s++)
+                        {
+                            if (def.customSteps[s] != null &&
+                                def.customSteps[s].encounterPreference == PatternEncounterPreference.ShootingEnemy &&
+                                !ctx.IsShooterEligibleAt(expectedWorldY, out _))
+                            {
+                                reason = "Custom pattern requests shooting enemy below Sky biome";
+                                return false;
+                            }
+                        }
+                    }
                     break;
             }
             return true;
@@ -175,6 +200,18 @@ namespace TreeClimb
             GameplayStage stage,
             PatternDefinition def,
             int score,
+            PatternTelemetry telemetry,
+            bool ignoreCooldown,
+            out float effectiveWeight,
+            out string reason) => IsPatternEligible(ctx, tuning, stage, def, score, float.PositiveInfinity, telemetry, ignoreCooldown, out effectiveWeight, out reason);
+
+        public bool IsPatternEligible(
+            PlannerContext ctx,
+            PatternsTuning tuning,
+            GameplayStage stage,
+            PatternDefinition def,
+            int score,
+            float expectedWorldY,
             PatternTelemetry telemetry,
             bool ignoreCooldown,
             out float effectiveWeight,
@@ -202,7 +239,7 @@ namespace TreeClimb
                 }
             }
 
-            if (!IsPatternMechanicEligible(ctx, stage, def, out reason))
+            if (!IsPatternMechanicEligible(ctx, stage, def, expectedWorldY, out reason))
                 return false;
 
             if (!ignoreCooldown)
@@ -278,7 +315,7 @@ namespace TreeClimb
             {
                 var forced = tuning.FindById(ForcedPatternId);
                 if (!RepeatForcedPattern) ForcedPatternId = string.Empty;
-                if (forced != null && IsPatternMechanicEligible(ctx, stage, forced, out _))
+                if (forced != null && IsPatternMechanicEligible(ctx, stage, forced, currentY, out _))
                 {
                     selected = forced;
                     targetLength = ComputeTargetLength(tuning, stage, selected, score, selectRng);
@@ -289,7 +326,7 @@ namespace TreeClimb
             if (ForceRecoveryNext)
             {
                 ForceRecoveryNext = false;
-                var rec = PickRecoveryPattern(ctx, tuning, stage, score, telemetry, selectRng);
+                var rec = PickRecoveryPattern(ctx, tuning, stage, score, currentY, telemetry, selectRng);
                 if (rec != null)
                 {
                     selected = rec;
@@ -307,7 +344,7 @@ namespace TreeClimb
             // If a challenging streak needs recovery, schedule a recovery pattern (or fall back to ordinary spacing).
             if (RecoveryRequiredNext)
             {
-                var rec = PickRecoveryPattern(ctx, tuning, stage, score, telemetry, selectRng);
+                var rec = PickRecoveryPattern(ctx, tuning, stage, score, currentY, telemetry, selectRng);
                 RecoveryRequiredNext = false;
                 ConsecutiveChallengingPatterns = 0;
                 if (rec != null)
@@ -326,7 +363,7 @@ namespace TreeClimb
             for (int i = 0; i < tuning.definitions.Count; i++)
             {
                 var def = tuning.definitions[i];
-                if (!IsPatternEligible(ctx, tuning, stage, def, score, telemetry, false, out float weight, out _))
+                if (!IsPatternEligible(ctx, tuning, stage, def, score, currentY, telemetry, false, out float weight, out _))
                     continue;
 
                 if (def.archetype == PatternArchetype.Recovery)
@@ -381,6 +418,7 @@ namespace TreeClimb
             PatternsTuning tuning,
             GameplayStage stage,
             int score,
+            float currentY,
             PatternTelemetry telemetry,
             System.Random rng)
         {
@@ -391,7 +429,7 @@ namespace TreeClimb
             {
                 var def = tuning.definitions[i];
                 if (def == null || def.archetype != PatternArchetype.Recovery) continue;
-                if (!IsPatternEligible(ctx, tuning, stage, def, score, telemetry, true, out float w, out _)) continue;
+                if (!IsPatternEligible(ctx, tuning, stage, def, score, currentY, telemetry, true, out float w, out _)) continue;
                 eligibleCandidates.Add(def);
                 candidateWeights.Add(w);
                 total += w;

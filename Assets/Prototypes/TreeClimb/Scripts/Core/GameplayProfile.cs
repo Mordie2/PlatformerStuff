@@ -119,6 +119,7 @@ namespace TreeClimb
         [Min(0f)] public float horizontalTravelRange = 9.32f;
         [Min(0f)] public float verticalTravelRange = 6.2f;
         [Min(0f)] public float platformBreakDelay = 0.12f;
+        public BreakableFairnessSettings breakableFairness = new BreakableFairnessSettings();
     }
 
     [Serializable]
@@ -144,6 +145,7 @@ namespace TreeClimb
         [Min(0.1f)] public float enemyProjectileLifetime = 6f;
         [Min(0.05f)] public float enemyProjectileSize = 0.18f;
         [Min(0.1f)] public float shootingEnemyStompBounce = 12f;
+        public BiomeEnemyProgressionSettings biomeProgression = new BiomeEnemyProgressionSettings();
     }
 
     [Serializable]
@@ -206,6 +208,12 @@ namespace TreeClimb
         public PatternsTuning patterns = new PatternsTuning();
         public List<GameplayStage> stages = new List<GameplayStage> { new GameplayStage { displayName = "Starting branches" } };
 
+        void OnEnable()
+        {
+            platforms.breakableFairness.EnsureDefaults();
+            enemies.biomeProgression.EnsureDefaults();
+        }
+
         public GameplayStage AtScore(int score)
         {
             GameplayStage best = null;
@@ -232,6 +240,8 @@ namespace TreeClimb
 
         internal void Apply(GameManager m, CameraController c)
         {
+            platforms.breakableFairness.EnsureDefaults();
+            enemies.biomeProgression.EnsureDefaults();
             var p = m.player;
             var g = m.platformGenerator;
             p.moveSpeed = player.moveSpeed;

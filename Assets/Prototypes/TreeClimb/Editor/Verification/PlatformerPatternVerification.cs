@@ -308,7 +308,7 @@ namespace TreeClimb.Editor
                     int targetLen = def.archetype == PatternArchetype.Custom
                         ? def.customSteps.Count
                         : geoRng.Next(def.minLength, def.maxLength + 1);
-                    float startY = 8f + s * 0.35f;
+                    float startY = (def.archetype == PatternArchetype.ShootingCorridor ? 640f : 8f) + s * 0.35f;
                     var entrancePos = new Vector2(Mathf.Sin(s) * 1.2f, startY);
 
                     if (planner.PlanSequence(ctx, def, stage, entrancePos, ctx.MinimumBranchWidth, 0f, 0f,
@@ -380,7 +380,7 @@ namespace TreeClimb.Editor
                 if (def.archetype == PatternArchetype.Recovery)
                     Assert(avgW > ctx.MinimumBranchWidth * 1.05f, $"Recovery widens branches (avgW={avgW:F2})");
                 if (def.archetype == PatternArchetype.BreakableRush)
-                    Assert(breakableFound >= committed * 2, $"BreakableRush spawns breakable sequences (count={breakableFound})");
+                    Assert(breakableFound >= committed, $"BreakableRush spawns breakable sequences respecting early-fairness cap (count={breakableFound})");
                 if (def.archetype == PatternArchetype.HorizontalMovingChallenge || def.archetype == PatternArchetype.VerticalMovingChallenge)
                     Assert(movingFound >= committed, $"Moving challenge '{def.id}' spawns coordinated movers (count={movingFound})");
                 if (def.archetype == PatternArchetype.Zigzag && totalPairs > 0)

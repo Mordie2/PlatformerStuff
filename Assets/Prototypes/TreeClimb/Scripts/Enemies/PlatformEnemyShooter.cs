@@ -55,6 +55,16 @@ namespace TreeClimb
             if (manager == null || manager.State != PlatformerRunState.Playing || manager.IsPaused) return;
             var target = manager.player;
             if (target == null || !target.IsAlive || !target.gameObject.activeInHierarchy || projectilePrefab == null) return;
+            if (!generator.AllowDiagnosticShooterOverride)
+            {
+                var biome = generator.CurrentBiomeSnapshot;
+                if (biome.requireSkyForShooters && target.Body != null && target.Body.position.y < biome.skyEntryY)
+                {
+                    enemy.SetShotWarning(false);
+                    anticipationRaised = false;
+                    return;
+                }
+            }
             Vector2 origin = enemy.CurrentPhysicsBounds.center;
             Vector2 aim = target.Body.position - origin;
             if (aim.sqrMagnitude < 0.0001f || aim.sqrMagnitude > maximumShootingDistance * maximumShootingDistance ||

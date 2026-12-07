@@ -213,7 +213,7 @@ namespace TreeClimb
                 PushTrailPoint(ctrl.Body != null ? ctrl.Body.position : (Vector2)ctrl.transform.position);
 
                 long t0 = Stopwatch.GetTimestamp();
-                perception.Capture(gameManager, ctrl, generator, profile, snapshot);
+                perception.Capture(gameManager, ctrl, generator, profile, snapshot, simulatedTime);
                 long t1 = Stopwatch.GetTimestamp();
                 LastPerceptionMs = (t1 - t0) * 1000.0 / Stopwatch.Frequency;
 

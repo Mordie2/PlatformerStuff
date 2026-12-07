@@ -31,6 +31,36 @@ namespace TreeClimb
             float budgetMs,
             PlannedSequence output)
         {
+            return PlanSequence(
+                ctx, def, stage, stage != null ? stage.minimumScore : 0,
+                false, true, entrancePos + Vector2.down * 1.8f, entranceWidth,
+                entrancePos, entranceWidth, entranceTravelX, entranceTravelY,
+                startSlotIndex, initialDirection, targetLength, existingEnvelopes,
+                geometryRng, retryRng, budgetMs, output);
+        }
+
+        public bool PlanSequence(
+            PlannerContext ctx,
+            PatternDefinition def,
+            GameplayStage stage,
+            int progressionScore,
+            bool entrancePrevIsBreakable,
+            bool anchorBeforeEntranceIsStable,
+            Vector2 anchorBeforeEntrancePos,
+            float anchorBeforeEntranceWidth,
+            Vector2 entrancePos,
+            float entranceWidth,
+            float entranceTravelX,
+            float entranceTravelY,
+            int startSlotIndex,
+            int initialDirection,
+            int targetLength,
+            IReadOnlyList<Bounds> existingEnvelopes,
+            System.Random geometryRng,
+            System.Random retryRng,
+            float budgetMs,
+            PlannedSequence output)
+        {
             output.Clear();
             if (ctx == null || def == null || geometryRng == null)
             {
@@ -56,16 +86,25 @@ namespace TreeClimb
             bool allowShorten = def.fallbackMode != PatternFallbackMode.AbortToOrdinary;
             int totalPasses = allowRelax ? retryBudget + 2 : retryBudget;
 
+            var preEntranceStub = new PlannedPlatformSlot
+            {
+                slotIndex = startSlotIndex - 2,
+                position = anchorBeforeEntrancePos,
+                branchWidth = anchorBeforeEntranceWidth > 0.1f ? anchorBeforeEntranceWidth : ctx.WidthAt(anchorBeforeEntrancePos.y),
+                branchHeight = ctx.branchHeight,
+                kind = anchorBeforeEntranceIsStable ? PlannedPlatformKind.Static : PlannedPlatformKind.Breakable
+            };
+
             var entranceStub = new PlannedPlatformSlot
             {
                 slotIndex = startSlotIndex - 1,
                 position = entrancePos,
                 branchWidth = entranceWidth > 0.1f ? entranceWidth : ctx.WidthAt(entrancePos.y),
                 branchHeight = ctx.branchHeight,
-                kind = PlannedPlatformKind.Static,
+                kind = entrancePrevIsBreakable ? PlannedPlatformKind.Breakable : PlannedPlatformKind.Static,
                 movement = new MovementSpec { actualHalfTravel = Mathf.Max(entranceTravelX, entranceTravelY), axis = entranceTravelY > entranceTravelX ? PlatformerMovementAxis.Vertical : PlatformerMovementAxis.Horizontal }
             };
-            if (entranceTravelX > 0.001f || entranceTravelY > 0.001f)
+            if (!entrancePrevIsBreakable && (entranceTravelX > 0.001f || entranceTravelY > 0.001f))
             {
                 entranceStub.kind = PlannedPlatformKind.Moving;
                 entranceStub.movement.axis = entranceTravelY > entranceTravelX ? PlatformerMovementAxis.Vertical : PlatformerMovementAxis.Horizontal;
@@ -87,7 +126,7 @@ namespace TreeClimb
                 int dirSign = ResolveInitialDirection(def, entrancePos.x, initialDirection, mirrored, rng);
 
                 if (TryBuildCandidateSequence(
-                    ctx, def, stage, entranceStub, startSlotIndex, length, instanceId,
+                    ctx, def, stage, progressionScore, preEntranceStub, entranceStub, startSlotIndex, length, instanceId,
                     dirSign, mirrored, relax, strongRelax, existingEnvelopes, rng,
                     workingSlots, workingOptional, out fallbackSlots, out string failure))
                 {
@@ -188,6 +227,8 @@ namespace TreeClimb
             PlannerContext ctx,
             PatternDefinition def,
             GameplayStage stage,
+            int progressionScore,
+            PlannedPlatformSlot preEntrance,
             PlannedPlatformSlot entrance,
             int startSlotIndex,
             int length,
@@ -208,23 +249,28 @@ namespace TreeClimb
             fallbackSlotsCount = 0;
             failureReason = string.Empty;
 
-            int score = stage != null ? stage.minimumScore : 0;
+            int score = Mathf.Max(progressionScore, stage != null ? stage.minimumScore : 0);
             float highScoreT = Mathf.Clamp01((score - 10000f) / 190000f) * def.difficultyScaling;
             float stageGeoScale = stage != null && stage.patternSettings != null && stage.patternSettings.overridePatternSettings
                 ? stage.patternSettings.geometryScale : 1f;
+            var fairness = ctx.breakableFairness;
+            bool fairnessOn = fairness != null && fairness.enabled;
+            var fairnessTier = fairnessOn ? fairness.GetTierForScore(score) : BreakableFairnessTier.Advanced;
 
             // Choose subtype for PowerupAssisted and MixedChallenge per sequence instance.
             ClimbPowerup assistedPowerup = ChooseAssistedPowerup(ctx, stage, rng);
             int mixedFlavor = rng.Next(0, 3); // 0=Precision+Breakable, 1=Moving+Static, 2=Combat+Breakable
 
+            PlannedPlatformSlot prevPrev = preEntrance;
             PlannedPlatformSlot prev = entrance;
             int dir = initialDir;
-            int consecutiveBreakables = 0;
+            int consecutiveBreakables = entrance.kind == PlannedPlatformKind.Breakable ? 1 : 0;
             int consecutiveHazardous = 0;
             int movingCount = 0;
             int lastShooterIndex = -10;
             bool powerupPlaced = false;
-            bool forceSafeRecoveryNext = false;
+            bool forceSafeRecoveryNext = entrance.kind == PlannedPlatformKind.Breakable &&
+                fairnessOn && (fairnessTier == BreakableFairnessTier.StrictEarly || consecutiveBreakables >= fairness.GetMaxConsecutiveForTier(fairnessTier));
 
             for (int i = 0; i < length; i++)
             {
@@ -235,14 +281,21 @@ namespace TreeClimb
 
                 // 1. Choose requested platform kind.
                 PlannedPlatformKind kind = ChooseSlotKind(
-                    ctx, def, stage, i, length, isEntrance, isExit,
+                    ctx, def, stage, fairness, fairnessTier, i, length, isEntrance, isExit,
                     consecutiveBreakables, forceSafeRecoveryNext, mixedFlavor, customStep, rng);
+                if (prev.kind == PlannedPlatformKind.Breakable && fairnessOn)
+                {
+                    if (fairnessTier == BreakableFairnessTier.StrictEarly && kind == PlannedPlatformKind.Moving && !fairness.allowEarlyBreakableToMoving)
+                        kind = PlannedPlatformKind.Static;
+                    if (fairnessTier == BreakableFairnessTier.StrictEarly && fairness.requireEarlyStableContinuation && kind == PlannedPlatformKind.Breakable)
+                        kind = PlannedPlatformKind.Static;
+                }
 
                 // 2. Choose movement axis if Moving.
                 PlatformerMovementAxis axis = ChooseMovementAxis(ctx, def, i, customStep, rng);
 
                 // 3. Determine vertical gap.
-                float gap = ChooseSlotGap(ctx, def, stage, kind, axis, i, length, prev, stageGeoScale, highScoreT, relax, customStep, rng);
+                float gap = ChooseSlotGap(ctx, def, stage, fairness, fairnessTier, kind, axis, i, length, prev, stageGeoScale, highScoreT, relax, customStep, rng);
 
                 // 4. Determine branch width.
                 float y = prev.position.y + gap;
@@ -251,7 +304,7 @@ namespace TreeClimb
                 // 5. Choose horizontal position within validated reach & bounds.
                 bool enforceTrunk = !ctx.hasEnvironment ? false : (kind != PlannedPlatformKind.Moving || axis == PlatformerMovementAxis.Vertical);
                 if (!TryChooseSlotX(
-                    ctx, def, prev, y, gap, width, kind, axis, i, length,
+                    ctx, def, fairness, fairnessTier, prevPrev, prev, y, gap, width, kind, axis, i, length, consecutiveBreakables,
                     ref dir, mirrored, enforceTrunk, stageGeoScale, highScoreT, relax, strongRelax, customStep,
                     existingEnvelopes, outSlots, rng, out float chosenX, out string xFail))
                 {
@@ -360,24 +413,42 @@ namespace TreeClimb
                 }
                 slot.landingInterval = interval;
 
+                if (prev.kind == PlannedPlatformKind.Breakable && fairnessOn)
+                {
+                    var brkCheck = BreakableFairnessValidator.ValidateBreakableTransition(
+                        ctx, fairness, fairnessTier, ctx.deathFallDistance, ctx.platformCleanupDistance,
+                        prevPrev.kind == PlannedPlatformKind.Static, prevPrev.position, prevPrev.branchWidth,
+                        prev.position, prev.branchWidth, consecutiveBreakables,
+                        slot.kind, slot.position, slot.branchWidth, slot.HorizontalHalfTravel, slot.VerticalHalfTravel, slot.movement.mode);
+                    if (!brkCheck.isFair)
+                    {
+                        failureReason = $"Slot {i}: breakable fairness ({brkCheck.reason})";
+                        return false;
+                    }
+                }
+
                 // 9. Configure per-slot encounter policy.
                 ConfigureSlotEncounter(
-                    ctx, def, stage, ref slot, isEntrance, isExit, i, length,
+                    ctx, def, stage, fairness, fairnessTier, ref slot, isEntrance, isExit, i, length,
                     assistedPowerup, mixedFlavor, customStep, ref consecutiveHazardous, ref lastShooterIndex, ref powerupPlaced, rng);
 
                 outSlots.Add(slot);
 
                 // Update state trackers.
+                int effectiveCap = fairnessOn
+                    ? Mathf.Min(Mathf.Max(1, def.maxConsecutiveBreakables), fairness.GetMaxConsecutiveForTier(fairnessTier))
+                    : Mathf.Max(1, def.maxConsecutiveBreakables);
                 if (kind == PlannedPlatformKind.Breakable)
                 {
                     consecutiveBreakables++;
-                    forceSafeRecoveryNext = consecutiveBreakables >= Mathf.Max(1, def.maxConsecutiveBreakables);
+                    forceSafeRecoveryNext = consecutiveBreakables >= effectiveCap;
                 }
                 else
                 {
                     consecutiveBreakables = 0;
                     forceSafeRecoveryNext = false;
                 }
+                prevPrev = prev;
                 prev = slot;
             }
 
@@ -402,6 +473,8 @@ namespace TreeClimb
             PlannerContext ctx,
             PatternDefinition def,
             GameplayStage stage,
+            BreakableFairnessSettings fairness,
+            BreakableFairnessTier tier,
             int index,
             int length,
             bool isEntrance,
@@ -416,9 +489,20 @@ namespace TreeClimb
             if (allowed == PlatformTypes.None) allowed = ctx.EffectiveAllowedPlatforms(stage);
             if (allowed == PlatformTypes.None) return PlannedPlatformKind.Static;
 
+            bool fairnessOn = fairness != null && fairness.enabled;
+            int tierMaxConsec = fairnessOn
+                ? Mathf.Min(Mathf.Max(1, def.maxConsecutiveBreakables), fairness.GetMaxConsecutiveForTier(tier))
+                : Mathf.Max(1, def.maxConsecutiveBreakables);
+            bool exitMustStaySafe = isExit && fairnessOn && tier <= BreakableFairnessTier.Development;
+            bool entranceMustStaySafe = isEntrance && forceSafeRecovery;
+
             bool canStatic = (allowed & PlatformTypes.Static) != 0;
-            bool canMoving = (allowed & PlatformTypes.Moving) != 0;
-            bool canBreakable = (allowed & PlatformTypes.Breakable) != 0 && !forceSafeRecovery && consecutiveBreakables < def.maxConsecutiveBreakables;
+            bool canMoving = (allowed & PlatformTypes.Moving) != 0 && !(entranceMustStaySafe && fairnessOn && tier == BreakableFairnessTier.StrictEarly && !fairness.allowEarlyBreakableToMoving);
+            bool canBreakable = (allowed & PlatformTypes.Breakable) != 0 &&
+                                !forceSafeRecovery &&
+                                !exitMustStaySafe &&
+                                !entranceMustStaySafe &&
+                                consecutiveBreakables < tierMaxConsec;
 
             if (customStep != null)
             {
@@ -434,7 +518,7 @@ namespace TreeClimb
                 }
             }
 
-            if ((isEntrance && def.safeEntrance) || (isExit && def.safeExit))
+            if ((isEntrance && (def.safeEntrance || entranceMustStaySafe)) || (isExit && (def.safeExit || exitMustStaySafe)))
                 if (canStatic) return PlannedPlatformKind.Static;
 
             switch (def.archetype)
@@ -519,6 +603,8 @@ namespace TreeClimb
             PlannerContext ctx,
             PatternDefinition def,
             GameplayStage stage,
+            BreakableFairnessSettings fairness,
+            BreakableFairnessTier tier,
             PlannedPlatformKind kind,
             PlatformerMovementAxis axis,
             int index,
@@ -535,6 +621,13 @@ namespace TreeClimb
                 ? prev.VerticalHalfTravel + ctx.minimumMovementClearance : 0f);
             float maxSafe = ctx.MaximumGenerationGap - (prev.kind == PlannedPlatformKind.Moving && prev.movement.axis == PlatformerMovementAxis.Vertical
                 ? prev.VerticalHalfTravel : 0f);
+            if (prev.kind == PlannedPlatformKind.Breakable && fairness != null && fairness.enabled)
+            {
+                float vertRes = tier == BreakableFairnessTier.StrictEarly ? fairness.earlyVerticalReachReserve
+                    : tier == BreakableFairnessTier.Development ? fairness.earlyVerticalReachReserve * 0.55f
+                    : tier == BreakableFairnessTier.Challenge ? fairness.earlyVerticalReachReserve * 0.30f : 0f;
+                maxSafe = Mathf.Min(maxSafe, ctx.MaximumGenerationGap * (1f - vertRes));
+            }
             maxSafe = Mathf.Max(minSafe, maxSafe);
 
             if (customStep != null)
@@ -652,6 +745,9 @@ namespace TreeClimb
         bool TryChooseSlotX(
             PlannerContext ctx,
             PatternDefinition def,
+            BreakableFairnessSettings fairness,
+            BreakableFairnessTier tier,
+            in PlannedPlatformSlot prevPrev,
             in PlannedPlatformSlot prev,
             float y,
             float gap,
@@ -660,6 +756,7 @@ namespace TreeClimb
             PlatformerMovementAxis axis,
             int index,
             int length,
+            int consecutiveBreakables,
             ref int dir,
             bool mirrored,
             bool enforceTrunk,
@@ -690,6 +787,13 @@ namespace TreeClimb
             float reach = ctx.HorizontalReach(dy) + ctx.LandingReachAllowance(width) - prev.HorizontalHalfTravel;
             reach = Mathf.Min(reach, Mathf.Max(ctx.maximumHorizontalStep, ctx.HorizontalReach(dy)) * 1.15f);
             if (reach < 0.05f) reach = 0.05f;
+            bool afterBreakable = prev.kind == PlannedPlatformKind.Breakable && fairness != null && fairness.enabled;
+            if (afterBreakable && tier == BreakableFairnessTier.StrictEarly)
+            {
+                float maxEarlyReach = ctx.HorizontalReach(dy) * (1f - fairness.earlyHorizontalReachReserve) +
+                    Mathf.Max(0f, width * 0.5f - ctx.playerWidth * 0.5f - 0.10f);
+                reach = Mathf.Min(reach, Mathf.Max(0.15f, maxEarlyReach));
+            }
 
             // Compute desired horizontal offset bounds for this archetype.
             float desiredMinOff, desiredMaxOff;
@@ -766,7 +870,7 @@ namespace TreeClimb
             desiredMinOff = Mathf.Clamp(desiredMinOff, 0f, desiredMaxOff);
 
             float period = ctx.horizontalLimit * 2f;
-            int copies = ctx.screenWrapping ? 1 : 0;
+            int copies = (ctx.screenWrapping && !(afterBreakable && tier == BreakableFairnessTier.StrictEarly)) ? 1 : 0;
 
             // Try preferred direction & requested offset first, then relax side and offset.
             for (int relaxPass = 0; relaxPass < 3; relaxPass++)
@@ -827,6 +931,16 @@ namespace TreeClimb
                                 continue;
                         }
 
+                        if (afterBreakable && kind != PlannedPlatformKind.Moving)
+                        {
+                            var brkRes = BreakableFairnessValidator.ValidateBreakableTransition(
+                                ctx, fairness, tier, ctx.deathFallDistance, ctx.platformCleanupDistance,
+                                prevPrev.kind == PlannedPlatformKind.Static, prevPrev.position, prevPrev.branchWidth,
+                                prev.position, prev.branchWidth, consecutiveBreakables,
+                                kind, new Vector2(candX, y), width, 0f, 0f, default);
+                            if (!brkRes.isFair) continue;
+                        }
+
                         chosenX = candX;
                         dir = tryDir;
                         return true;
@@ -842,6 +956,8 @@ namespace TreeClimb
             PlannerContext ctx,
             PatternDefinition def,
             GameplayStage stage,
+            BreakableFairnessSettings fairness,
+            BreakableFairnessTier fairnessTier,
             ref PlannedPlatformSlot slot,
             bool isEntrance,
             bool isExit,
@@ -876,6 +992,7 @@ namespace TreeClimb
             if (customStep != null && customStep.encounterPreference != PatternEncounterPreference.Default)
             {
                 ApplyEncounterPreference(ref slot, customStep.encounterPreference, rng);
+                EnforceSlotBiomeAndBreakablePolicy(ctx, fairness, fairnessTier, ref slot);
                 return;
             }
 
@@ -1002,6 +1119,53 @@ namespace TreeClimb
                         consecutiveHazardous++;
                     }
                     break;
+            }
+
+            EnforceSlotBiomeAndBreakablePolicy(ctx, fairness, fairnessTier, ref slot);
+        }
+
+        static void EnforceSlotBiomeAndBreakablePolicy(
+            PlannerContext ctx,
+            BreakableFairnessSettings fairness,
+            BreakableFairnessTier tier,
+            ref PlannedPlatformSlot slot)
+        {
+            if (slot.kind == PlannedPlatformKind.Breakable &&
+                fairness != null && fairness.enabled &&
+                tier == BreakableFairnessTier.StrictEarly &&
+                !fairness.allowEarlyBreakableEnemies)
+            {
+                slot.allowEnemy = false;
+                slot.enemyFreeLandingRequired = true;
+                if (slot.requestedEncounter == PatternEncounterPreference.AnyEnemy ||
+                    slot.requestedEncounter == PatternEncounterPreference.StaticEnemy ||
+                    slot.requestedEncounter == PatternEncounterPreference.MovingEnemy ||
+                    slot.requestedEncounter == PatternEncounterPreference.ShootingEnemy)
+                {
+                    slot.requestedEncounter = PatternEncounterPreference.None;
+                }
+            }
+
+            if (!ctx.allowDiagnosticShooterOverride &&
+                !ctx.IsShooterEligibleAt(slot.position.y, out float rampScale))
+            {
+                float chance = slot.enemyChanceOverride >= 0f ? slot.enemyChanceOverride : 0.25f;
+                ctx.biome.ApplyNaturalShooterFilter(slot.position.y, slot.enemyWeightsOverride, chance, out var filteredW, out float filteredC);
+                slot.enemyWeightsOverride = filteredW;
+                if (slot.enemyChanceOverride >= 0f && slot.enemyWeightsOverride.sqrMagnitude > 0f)
+                    slot.enemyChanceOverride = filteredC;
+
+                if (slot.requestedEncounter == PatternEncounterPreference.ShootingEnemy)
+                {
+                    slot.allowEnemy = false;
+                    slot.enemyFreeLandingRequired = true;
+                    slot.requestedEncounter = PatternEncounterPreference.None;
+                }
+            }
+            else if (!ctx.allowDiagnosticShooterOverride && slot.enemyWeightsOverride.z > 0f)
+            {
+                ctx.biome.ApplyNaturalShooterFilter(slot.position.y, slot.enemyWeightsOverride, 1f, out var scaledW, out _);
+                slot.enemyWeightsOverride = scaledW;
             }
         }
 

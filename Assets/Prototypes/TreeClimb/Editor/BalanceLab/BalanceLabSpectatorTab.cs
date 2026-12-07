@@ -209,7 +209,19 @@ namespace TreeClimb.Editor
             EditorGUILayout.BeginVertical(EditorStyles.helpBox);
             EditorGUILayout.LabelField("Live Run & Performance Telemetry", EditorStyles.boldLabel);
             string patName = gm.platformGenerator != null ? gm.platformGenerator.PatternStats.currentGeneratedPatternName : "-";
+            string biomeLabel = "-";
+            string tierLabel = "-";
+            if (gm.platformGenerator != null && gm.player != null && gm.player.Body != null)
+            {
+                float py = gm.player.Body.position.y;
+                var bSnap = gm.platformGenerator.CurrentBiomeSnapshot;
+                bool shElig = bSnap.IsShooterNaturallyEligible(py, out _);
+                biomeLabel = $"{ClimbBiomeSnapshot.FormatBiomeName(bSnap.GetBiome(py))} (Shooters: {(shElig ? "ELIGIBLE" : $"locked <{bSnap.shooterUnlockY:F0}m")})";
+                if (gm.RunProfile != null)
+                    tierLabel = gm.RunProfile.platforms.breakableFairness.GetTierForScore(gm.Score).ToString();
+            }
             EditorGUILayout.LabelField($"Score: {gm.Score} | MaxAlt: {gm.MaximumHeight:F1}m | SimTime: {analytics.CurrentRunSimTime:F2}s | Speed: {runner.AchievedSpeed:F2}x / {runner.RequestedSpeed:F1}x{(runner.AchievedSpeed < runner.RequestedSpeed * 0.7f ? " [CPU CAP]" : "")}");
+            EditorGUILayout.LabelField($"Biome: {biomeLabel} | Breakable Tier: {tierLabel}");
             EditorGUILayout.LabelField($"Pattern: {patName} | State: {agent.State} ({agent.StateEntryReason}) | Input: {p.currentInput:F2}");
             EditorGUILayout.LabelField($"Timing -> Decision: {agent.LastDecisionMs:F3}ms (Perception: {agent.LastPerceptionMs:F3}ms, Eval: {agent.LastTrajectoryMs:F3}ms) | Ticks: {analytics.CurrentRunPhysicsTicks}");
             EditorGUILayout.LabelField($"Reason: {eval.LastDecisionReason}");

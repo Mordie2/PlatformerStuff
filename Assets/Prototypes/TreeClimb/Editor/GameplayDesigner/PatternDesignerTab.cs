@@ -387,6 +387,33 @@ namespace TreeClimb.Editor
                 EditorGUILayout.HelpBox("Weight is 0; this pattern will never be selected naturally.", MessageType.Warning);
             if (def.experimental && !profile.patterns.enableExperimentalBranching)
                 EditorGUILayout.HelpBox("This pattern is marked Experimental and requires enabling Experimental Branching globally.", MessageType.Info);
+            if (def.archetype == PatternArchetype.Custom && def.customSteps != null && def.customSteps.Count > 0)
+            {
+                var fairness = profile.platforms.breakableFairness;
+                fairness.EnsureDefaults();
+                if (fairness.enabled && def.minimumScore < fairness.strictStageEndScore)
+                {
+                    int consec = 0;
+                    bool consecViolation = false;
+                    for (int i = 0; i < def.customSteps.Count; i++)
+                    {
+                        if (def.customSteps[i] != null && def.customSteps[i].platformRequirement == PatternSlotRequirement.Breakable)
+                        {
+                            consec++;
+                            if (consec > fairness.earlyMaxConsecutiveBreakables) consecViolation = true;
+                        }
+                        else consec = 0;
+                    }
+                    if (consecViolation)
+                        EditorGUILayout.HelpBox($"Custom pattern requests more than {fairness.earlyMaxConsecutiveBreakables} consecutive Breakable step(s) while Unlock Score ({def.minimumScore:N0}) is below Strict Early threshold ({fairness.strictStageEndScore:N0}); planner will enforce Static recovery.", MessageType.Warning);
+                }
+                profile.enemies.biomeProgression.EnsureDefaults();
+                if (profile.enemies.biomeProgression.requireSkyBiomeForShooters &&
+                    def.customSteps.Any(s => s != null && s.encounterPreference == PatternEncounterPreference.ShootingEnemy))
+                {
+                    EditorGUILayout.HelpBox("Custom pattern requests a ShootingEnemy step; Biome Progression will block it until Open Sky altitude.", MessageType.Info);
+                }
+            }
         }
 
         static string MakeUniqueId(GameplayProfile profile, string baseId)
