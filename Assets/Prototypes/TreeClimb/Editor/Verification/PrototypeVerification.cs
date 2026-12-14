@@ -32,7 +32,7 @@ namespace TreeClimb.Editor
             EditorApplication.playModeStateChanged += OnPlayMode;
         }
 
-        [MenuItem("Tree Climb/Verify in Play Mode %#y")]
+        [MenuItem("Tree Climb/Verification/Gameplay/Verify in Play Mode %#y", false, 300)]
         public static void Run()
         {
             if (EditorApplication.isPlaying) return;

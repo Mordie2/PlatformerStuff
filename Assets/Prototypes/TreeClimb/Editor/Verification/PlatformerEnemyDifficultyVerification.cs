@@ -10,7 +10,7 @@ namespace TreeClimb.Editor
 {
     public static class PlatformerEnemyDifficultyVerification
     {
-        [MenuItem("Tree Climb/Verify Enemy Difficulty")]
+        [MenuItem("Tree Climb/Verification/Enemies/Verify Enemy Difficulty", false, 370)]
         public static void Run()
         {
             if (EditorApplication.isPlaying) return;

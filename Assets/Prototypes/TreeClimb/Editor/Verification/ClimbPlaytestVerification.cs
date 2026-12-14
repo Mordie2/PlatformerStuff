@@ -16,7 +16,7 @@ namespace TreeClimb.Editor
     {
         const string VerifyReportPath = "Logs/PlaytestVerificationReport.txt";
         const string DemoReportPath = "Logs/PlaytestDemoReport.txt";
-        const string BaselineBeforeReportPath = "Assets/Prototypes/TreeClimb/PlaytestResults/Baseline_Before.txt";
+        const string BaselineBeforeReportPath = "Logs/Baseline_Before.txt";
         const string SessionModeKey = "TreeClimb.PlaytestBatchMode";
 
         static IEnumerator activeRoutine;
@@ -31,7 +31,7 @@ namespace TreeClimb.Editor
             EditorApplication.playModeStateChanged += OnPlayModeChanged;
         }
 
-        [MenuItem("Tree Climb/Verify Playtesting System")]
+        [MenuItem("Tree Climb/Playtesting/Verify Playtesting System", false, 130)]
         public static void RunInteractiveMenu()
         {
             StartMode("Verify", false);
@@ -47,7 +47,7 @@ namespace TreeClimb.Editor
             StartMode("Demo", true);
         }
 
-        [MenuItem("Tree Climb/Playtesting/Verify Long Baseline (Before)")]
+        [MenuItem("Tree Climb/Playtesting/Benchmarks/Verify Long Baseline (Before)", false, 190)]
         public static void RunLongBaselineBenchmark()
         {
             StartMode("BaselineBefore", true);
@@ -239,8 +239,6 @@ namespace TreeClimb.Editor
             string dir = Path.GetDirectoryName(outPath);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
             File.WriteAllText(outPath, report.ToString());
-            if (currentMode == "BaselineBefore")
-                File.WriteAllText("Logs/Baseline_Before.txt", report.ToString());
             Debug.Log("Wrote " + outPath + " | AllPassed=" + allChecksPassed);
 
             Application.runInBackground = prevRunInBackground;

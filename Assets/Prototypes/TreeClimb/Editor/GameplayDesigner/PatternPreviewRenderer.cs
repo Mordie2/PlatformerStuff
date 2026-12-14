@@ -4,6 +4,11 @@ using UnityEngine;
 
 namespace TreeClimb.Editor
 {
+    /// <summary>
+    /// Offline visual preview renderer for PatternDesignerTab in GameplayDesignerWindow.
+    /// Uses its own PatternPlanner, TrunkProfile, and hash cache so previewing patterns
+    /// never mutates live runtime state or advances PlatformGenerator PRNG streams.
+    /// </summary>
     public sealed class PatternPreviewRenderer
     {
         readonly PatternPlanner planner = new PatternPlanner();
@@ -91,34 +96,34 @@ namespace TreeClimb.Editor
             EditorGUILayout.EndVertical();
         }
 
-        int ComputePreviewHash(GameplayProfile p, PatternDefinition d)
+        int ComputePreviewHash(GameplayProfile profile, PatternDefinition definition)
         {
             unchecked
             {
-                int h = 17;
-                h = h * 31 + p.GetInstanceID();
-                h = h * 31 + (d.id != null ? d.id.GetHashCode() : 0);
-                h = h * 31 + previewSeed;
-                h = h * 31 + previewScore;
-                h = h * 31 + (int)d.archetype;
-                h = h * 31 + d.minLength;
-                h = h * 31 + d.maxLength;
-                h = h * 31 + d.geometricJitter.GetHashCode();
-                h = h * 31 + d.verticalSpacingMultiplier.GetHashCode();
-                h = h * 31 + d.verticalSpacingOverride.GetHashCode();
-                h = h * 31 + d.horizontalOffsetMultiplier.GetHashCode();
-                h = h * 31 + d.branchWidthMultiplier.GetHashCode();
-                h = h * 31 + (int)d.allowedPlatforms;
-                h = h * 31 + (int)d.directionPreference;
-                h = h * 31 + (d.customSteps != null ? d.customSteps.Count : 0);
-                h = h * 31 + p.platforms.branchLength.GetHashCode();
-                h = h * 31 + p.platforms.minimumVerticalSpacing.GetHashCode();
-                h = h * 31 + p.platforms.maximumVerticalSpacing.GetHashCode();
-                h = h * 31 + (int)p.platforms.movementMode;
-                h = h * 31 + p.player.bounceSpeed.GetHashCode();
-                h = h * 31 + p.player.gravityScale.GetHashCode();
-                if (GUI.changed) h ^= Environment.TickCount;
-                return h;
+                int hash = 17;
+                hash = hash * 31 + profile.GetInstanceID();
+                hash = hash * 31 + (definition.id != null ? definition.id.GetHashCode() : 0);
+                hash = hash * 31 + previewSeed;
+                hash = hash * 31 + previewScore;
+                hash = hash * 31 + (int)definition.archetype;
+                hash = hash * 31 + definition.minLength;
+                hash = hash * 31 + definition.maxLength;
+                hash = hash * 31 + definition.geometricJitter.GetHashCode();
+                hash = hash * 31 + definition.verticalSpacingMultiplier.GetHashCode();
+                hash = hash * 31 + definition.verticalSpacingOverride.GetHashCode();
+                hash = hash * 31 + definition.horizontalOffsetMultiplier.GetHashCode();
+                hash = hash * 31 + definition.branchWidthMultiplier.GetHashCode();
+                hash = hash * 31 + (int)definition.allowedPlatforms;
+                hash = hash * 31 + (int)definition.directionPreference;
+                hash = hash * 31 + (definition.customSteps != null ? definition.customSteps.Count : 0);
+                hash = hash * 31 + profile.platforms.branchLength.GetHashCode();
+                hash = hash * 31 + profile.platforms.minimumVerticalSpacing.GetHashCode();
+                hash = hash * 31 + profile.platforms.maximumVerticalSpacing.GetHashCode();
+                hash = hash * 31 + (int)profile.platforms.movementMode;
+                hash = hash * 31 + profile.player.bounceSpeed.GetHashCode();
+                hash = hash * 31 + profile.player.gravityScale.GetHashCode();
+                if (GUI.changed) hash ^= Environment.TickCount;
+                return hash;
             }
         }
 

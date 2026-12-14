@@ -1,0 +1,1900 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 26ef814656acf054fbf9c2d39d4b993c, type: 3}
+  m_Name: EditableAudioProfile
+  m_EditorClassIdentifier: TreeClimb.Runtime::TreeClimb.ClimbAudioProfile
+  audioMixer: {fileID: 24100000, guid: 69d9f4422def5814fa84f050c3d6be8f, type: 2}
+  oneShotVoicePoolSize: 16
+  categoryMixes:
+  - category: 0
+    gainDb: -2
+    muted: 0
+    solo: 0
+  - category: 1
+    gainDb: 0
+    muted: 0
+    solo: 0
+  - category: 2
+    gainDb: 0
+    muted: 0
+    solo: 0
+  - category: 3
+    gainDb: 0
+    muted: 0
+    solo: 0
+  - category: 4
+    gainDb: 0
+    muted: 0
+    solo: 0
+  - category: 5
+    gainDb: 0
+    muted: 0
+    solo: 0
+  - category: 6
+    gainDb: 0
+    muted: 0
+    solo: 0
+  - category: 7
+    gainDb: 0
+    muted: 0
+    solo: 0
+  - category: 8
+    gainDb: 0
+    muted: 0
+    solo: 0
+  - category: 9
+    gainDb: 0
+    muted: 0
+    solo: 0
+  events:
+  - eventId: 0
+    displayName: Landing
+    enabled: 1
+    mute: 0
+    category: 2
+    gainDb: 0
+    randomGainMinDb: 0
+    randomGainMaxDb: 0
+    pitchSemitones: 0
+    randomPitchMinSemitones: 0
+    randomPitchMaxSemitones: 0
+    probability: 1
+    delaySeconds: 0
+    minRetriggerInterval: 0.04
+    maxSimultaneousVoices: 3
+    priority: 160
+    voiceStealing: 1
+    spatialize: 0
+    spatialBlend: 0
+    stereoPan: 0
+    layers:
+    - layerName: Main
+      enabled: 1
+      variations: []
+      selectionMode: 1
+      preventImmediateRepeat: 1
+      gainDb: 0
+      randomGainMinDb: 0
+      randomGainMaxDb: 0
+      pitchSemitones: 0
+      randomPitchMinSemitones: 0
+      randomPitchMaxSemitones: 0
+      probability: 1
+      delaySeconds: 0
+    parameterMapping:
+      enabled: 1
+      parameterLabel: Impact Velocity
+      unitsLabel: u/s
+      inputMin: 0
+      inputMax: 25
+      responseCurve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 0
+          inSlope: 0
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 1
+          value: 1
+          inSlope: 0
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+      affectGain: 1
+      minGainDb: -8
+      maxGainDb: 0
+      affectPitch: 0
+      minPitchSemitones: -1.5
+      maxPitchSemitones: 1.5
+    contextOverrides:
+    - contextKey: BreakableBranch
+      displayLabel: Breakable Branch
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+  - eventId: 10
+    displayName: Player Knockback
+    enabled: 1
+    mute: 0
+    category: 2
+    gainDb: 0
+    randomGainMinDb: 0
+    randomGainMaxDb: 0
+    pitchSemitones: 0
+    randomPitchMinSemitones: 0
+    randomPitchMaxSemitones: 0
+    probability: 1
+    delaySeconds: 0
+    minRetriggerInterval: 0
+    maxSimultaneousVoices: 2
+    priority: 48
+    voiceStealing: 1
+    spatialize: 0
+    spatialBlend: 0
+    stereoPan: 0
+    layers:
+    - layerName: Main
+      enabled: 1
+      variations: []
+      selectionMode: 1
+      preventImmediateRepeat: 1
+      gainDb: 0
+      randomGainMinDb: 0
+      randomGainMaxDb: 0
+      pitchSemitones: 0
+      randomPitchMinSemitones: 0
+      randomPitchMaxSemitones: 0
+      probability: 1
+      delaySeconds: 0
+    parameterMapping:
+      enabled: 0
+      parameterLabel: Parameter
+      unitsLabel: 
+      inputMin: 0
+      inputMax: 1
+      responseCurve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 0
+          inSlope: 0
+          outSlope: 1
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 1
+          value: 1
+          inSlope: 1
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+      affectGain: 1
+      minGainDb: -8
+      maxGainDb: 0
+      affectPitch: 0
+      minPitchSemitones: -1
+      maxPitchSemitones: 1
+    contextOverrides: []
+  - eventId: 11
+    displayName: Player Death
+    enabled: 1
+    mute: 0
+    category: 6
+    gainDb: 0
+    randomGainMinDb: 0
+    randomGainMaxDb: 0
+    pitchSemitones: 0
+    randomPitchMinSemitones: 0
+    randomPitchMaxSemitones: 0
+    probability: 1
+    delaySeconds: 0
+    minRetriggerInterval: 0
+    maxSimultaneousVoices: 2
+    priority: 16
+    voiceStealing: 3
+    spatialize: 0
+    spatialBlend: 0
+    stereoPan: 0
+    layers:
+    - layerName: Main
+      enabled: 1
+      variations: []
+      selectionMode: 1
+      preventImmediateRepeat: 1
+      gainDb: 0
+      randomGainMinDb: 0
+      randomGainMaxDb: 0
+      pitchSemitones: 0
+      randomPitchMinSemitones: 0
+      randomPitchMaxSemitones: 0
+      probability: 1
+      delaySeconds: 0
+    parameterMapping:
+      enabled: 0
+      parameterLabel: Parameter
+      unitsLabel: 
+      inputMin: 0
+      inputMax: 1
+      responseCurve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 0
+          inSlope: 0
+          outSlope: 1
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 1
+          value: 1
+          inSlope: 1
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+      affectGain: 1
+      minGainDb: -8
+      maxGainDb: 0
+      affectPitch: 0
+      minPitchSemitones: -1
+      maxPitchSemitones: 1
+    contextOverrides:
+    - contextKey: BeeSting
+      displayLabel: Bee Sting (Moving Enemy)
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: WaspContact
+      displayLabel: Wasp Contact (Shooting Enemy)
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: WaspProjectile
+      displayLabel: Wasp Projectile Impact
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: LethalCaterpillar
+      displayLabel: Caterpillar (Static Enemy)
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: BreakableBranchFall
+      displayLabel: Breakable Branch Fall
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: KnockbackFall
+      displayLabel: Knockback Fall
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: OrdinaryFall
+      displayLabel: Ordinary Fall
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+  - eventId: 6
+    displayName: Branch Break
+    enabled: 1
+    mute: 0
+    category: 3
+    gainDb: 0
+    randomGainMinDb: 0
+    randomGainMaxDb: 0
+    pitchSemitones: 0
+    randomPitchMinSemitones: 0
+    randomPitchMaxSemitones: 0
+    probability: 1
+    delaySeconds: 0
+    minRetriggerInterval: 0.04
+    maxSimultaneousVoices: 3
+    priority: 112
+    voiceStealing: 1
+    spatialize: 0
+    spatialBlend: 0
+    stereoPan: 0
+    layers:
+    - layerName: Main
+      enabled: 1
+      variations: []
+      selectionMode: 1
+      preventImmediateRepeat: 1
+      gainDb: 0
+      randomGainMinDb: 0
+      randomGainMaxDb: 0
+      pitchSemitones: 0
+      randomPitchMinSemitones: 0
+      randomPitchMaxSemitones: 0
+      probability: 1
+      delaySeconds: 0
+    parameterMapping:
+      enabled: 0
+      parameterLabel: Parameter
+      unitsLabel: 
+      inputMin: 0
+      inputMax: 1
+      responseCurve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 0
+          inSlope: 0
+          outSlope: 1
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 1
+          value: 1
+          inSlope: 1
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+      affectGain: 1
+      minGainDb: -8
+      maxGainDb: 0
+      affectPitch: 0
+      minPitchSemitones: -1
+      maxPitchSemitones: 1
+    contextOverrides: []
+  - eventId: 1
+    displayName: Spring
+    enabled: 1
+    mute: 0
+    category: 5
+    gainDb: 0
+    randomGainMinDb: 0
+    randomGainMaxDb: 0
+    pitchSemitones: 0
+    randomPitchMinSemitones: 0
+    randomPitchMaxSemitones: 0
+    probability: 1
+    delaySeconds: 0
+    minRetriggerInterval: 0
+    maxSimultaneousVoices: 2
+    priority: 64
+    voiceStealing: 1
+    spatialize: 0
+    spatialBlend: 0
+    stereoPan: 0
+    layers:
+    - layerName: Main
+      enabled: 1
+      variations: []
+      selectionMode: 1
+      preventImmediateRepeat: 1
+      gainDb: 0
+      randomGainMinDb: 0
+      randomGainMaxDb: 0
+      pitchSemitones: 0
+      randomPitchMinSemitones: 0
+      randomPitchMaxSemitones: 0
+      probability: 1
+      delaySeconds: 0
+    parameterMapping:
+      enabled: 0
+      parameterLabel: Parameter
+      unitsLabel: 
+      inputMin: 0
+      inputMax: 1
+      responseCurve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 0
+          inSlope: 0
+          outSlope: 1
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 1
+          value: 1
+          inSlope: 1
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+      affectGain: 1
+      minGainDb: -8
+      maxGainDb: 0
+      affectPitch: 0
+      minPitchSemitones: -1
+      maxPitchSemitones: 1
+    contextOverrides: []
+  - eventId: 2
+    displayName: Rocket Start
+    enabled: 1
+    mute: 0
+    category: 5
+    gainDb: 0
+    randomGainMinDb: 0
+    randomGainMaxDb: 0
+    pitchSemitones: 0
+    randomPitchMinSemitones: 0
+    randomPitchMaxSemitones: 0
+    probability: 1
+    delaySeconds: 0
+    minRetriggerInterval: 0
+    maxSimultaneousVoices: 2
+    priority: 64
+    voiceStealing: 1
+    spatialize: 0
+    spatialBlend: 0
+    stereoPan: 0
+    layers:
+    - layerName: Main
+      enabled: 1
+      variations: []
+      selectionMode: 1
+      preventImmediateRepeat: 1
+      gainDb: 0
+      randomGainMinDb: 0
+      randomGainMaxDb: 0
+      pitchSemitones: 0
+      randomPitchMinSemitones: 0
+      randomPitchMaxSemitones: 0
+      probability: 1
+      delaySeconds: 0
+    parameterMapping:
+      enabled: 0
+      parameterLabel: Parameter
+      unitsLabel: 
+      inputMin: 0
+      inputMax: 1
+      responseCurve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 0
+          inSlope: 0
+          outSlope: 1
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 1
+          value: 1
+          inSlope: 1
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+      affectGain: 1
+      minGainDb: -8
+      maxGainDb: 0
+      affectPitch: 0
+      minPitchSemitones: -1
+      maxPitchSemitones: 1
+    contextOverrides: []
+  - eventId: 3
+    displayName: Rocket End
+    enabled: 1
+    mute: 0
+    category: 5
+    gainDb: 0
+    randomGainMinDb: 0
+    randomGainMaxDb: 0
+    pitchSemitones: 0
+    randomPitchMinSemitones: 0
+    randomPitchMaxSemitones: 0
+    probability: 1
+    delaySeconds: 0
+    minRetriggerInterval: 0
+    maxSimultaneousVoices: 2
+    priority: 64
+    voiceStealing: 1
+    spatialize: 0
+    spatialBlend: 0
+    stereoPan: 0
+    layers:
+    - layerName: Main
+      enabled: 1
+      variations: []
+      selectionMode: 1
+      preventImmediateRepeat: 1
+      gainDb: 0
+      randomGainMinDb: 0
+      randomGainMaxDb: 0
+      pitchSemitones: 0
+      randomPitchMinSemitones: 0
+      randomPitchMaxSemitones: 0
+      probability: 1
+      delaySeconds: 0
+    parameterMapping:
+      enabled: 0
+      parameterLabel: Parameter
+      unitsLabel: 
+      inputMin: 0
+      inputMax: 1
+      responseCurve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 0
+          inSlope: 0
+          outSlope: 1
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 1
+          value: 1
+          inSlope: 1
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+      affectGain: 1
+      minGainDb: -8
+      maxGainDb: 0
+      affectPitch: 0
+      minPitchSemitones: -1
+      maxPitchSemitones: 1
+    contextOverrides: []
+  - eventId: 4
+    displayName: Freeze Start
+    enabled: 1
+    mute: 0
+    category: 5
+    gainDb: 0
+    randomGainMinDb: 0
+    randomGainMaxDb: 0
+    pitchSemitones: 0
+    randomPitchMinSemitones: 0
+    randomPitchMaxSemitones: 0
+    probability: 1
+    delaySeconds: 0
+    minRetriggerInterval: 0
+    maxSimultaneousVoices: 2
+    priority: 64
+    voiceStealing: 1
+    spatialize: 0
+    spatialBlend: 0
+    stereoPan: 0
+    layers:
+    - layerName: Main
+      enabled: 1
+      variations: []
+      selectionMode: 1
+      preventImmediateRepeat: 1
+      gainDb: 0
+      randomGainMinDb: 0
+      randomGainMaxDb: 0
+      pitchSemitones: 0
+      randomPitchMinSemitones: 0
+      randomPitchMaxSemitones: 0
+      probability: 1
+      delaySeconds: 0
+    parameterMapping:
+      enabled: 0
+      parameterLabel: Freeze Radius
+      unitsLabel: u
+      inputMin: 1
+      inputMax: 10
+      responseCurve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 0
+          inSlope: 0
+          outSlope: 1
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 1
+          value: 1
+          inSlope: 1
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+      affectGain: 1
+      minGainDb: -4
+      maxGainDb: 2
+      affectPitch: 0
+      minPitchSemitones: -1
+      maxPitchSemitones: 1
+    contextOverrides: []
+  - eventId: 5
+    displayName: Freeze End
+    enabled: 1
+    mute: 0
+    category: 5
+    gainDb: 0
+    randomGainMinDb: 0
+    randomGainMaxDb: 0
+    pitchSemitones: 0
+    randomPitchMinSemitones: 0
+    randomPitchMaxSemitones: 0
+    probability: 1
+    delaySeconds: 0
+    minRetriggerInterval: 0
+    maxSimultaneousVoices: 2
+    priority: 64
+    voiceStealing: 1
+    spatialize: 0
+    spatialBlend: 0
+    stereoPan: 0
+    layers:
+    - layerName: Main
+      enabled: 1
+      variations: []
+      selectionMode: 1
+      preventImmediateRepeat: 1
+      gainDb: 0
+      randomGainMinDb: 0
+      randomGainMaxDb: 0
+      pitchSemitones: 0
+      randomPitchMinSemitones: 0
+      randomPitchMaxSemitones: 0
+      probability: 1
+      delaySeconds: 0
+    parameterMapping:
+      enabled: 0
+      parameterLabel: Parameter
+      unitsLabel: 
+      inputMin: 0
+      inputMax: 1
+      responseCurve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 0
+          inSlope: 0
+          outSlope: 1
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 1
+          value: 1
+          inSlope: 1
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+      affectGain: 1
+      minGainDb: -8
+      maxGainDb: 0
+      affectPitch: 0
+      minPitchSemitones: -1
+      maxPitchSemitones: 1
+    contextOverrides: []
+  - eventId: 7
+    displayName: Enemy Stomp
+    enabled: 1
+    mute: 0
+    category: 4
+    gainDb: 0
+    randomGainMinDb: 0
+    randomGainMaxDb: 0
+    pitchSemitones: 0
+    randomPitchMinSemitones: 0
+    randomPitchMaxSemitones: 0
+    probability: 1
+    delaySeconds: 0
+    minRetriggerInterval: 0
+    maxSimultaneousVoices: 3
+    priority: 80
+    voiceStealing: 1
+    spatialize: 0
+    spatialBlend: 0
+    stereoPan: 0
+    layers:
+    - layerName: Main
+      enabled: 1
+      variations: []
+      selectionMode: 1
+      preventImmediateRepeat: 1
+      gainDb: 0
+      randomGainMinDb: 0
+      randomGainMaxDb: 0
+      pitchSemitones: 0
+      randomPitchMinSemitones: 0
+      randomPitchMaxSemitones: 0
+      probability: 1
+      delaySeconds: 0
+    parameterMapping:
+      enabled: 0
+      parameterLabel: Parameter
+      unitsLabel: 
+      inputMin: 0
+      inputMax: 1
+      responseCurve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 0
+          inSlope: 0
+          outSlope: 1
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 1
+          value: 1
+          inSlope: 1
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+      affectGain: 1
+      minGainDb: -8
+      maxGainDb: 0
+      affectPitch: 0
+      minPitchSemitones: -1
+      maxPitchSemitones: 1
+    contextOverrides:
+    - contextKey: Static
+      displayLabel: Caterpillar (Static)
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: Moving
+      displayLabel: Bee (Moving)
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: Shooting
+      displayLabel: Wasp (Shooting)
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+  - eventId: 8
+    displayName: Enemy Anticipation
+    enabled: 1
+    mute: 0
+    category: 4
+    gainDb: 0
+    randomGainMinDb: 0
+    randomGainMaxDb: 0
+    pitchSemitones: 0
+    randomPitchMinSemitones: 0
+    randomPitchMaxSemitones: 0
+    probability: 1
+    delaySeconds: 0
+    minRetriggerInterval: 0.08
+    maxSimultaneousVoices: 3
+    priority: 112
+    voiceStealing: 1
+    spatialize: 0
+    spatialBlend: 0
+    stereoPan: 0
+    layers:
+    - layerName: Main
+      enabled: 1
+      variations: []
+      selectionMode: 1
+      preventImmediateRepeat: 1
+      gainDb: 0
+      randomGainMinDb: 0
+      randomGainMaxDb: 0
+      pitchSemitones: 0
+      randomPitchMinSemitones: 0
+      randomPitchMaxSemitones: 0
+      probability: 1
+      delaySeconds: 0
+    parameterMapping:
+      enabled: 0
+      parameterLabel: Parameter
+      unitsLabel: 
+      inputMin: 0
+      inputMax: 1
+      responseCurve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 0
+          inSlope: 0
+          outSlope: 1
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 1
+          value: 1
+          inSlope: 1
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+      affectGain: 1
+      minGainDb: -8
+      maxGainDb: 0
+      affectPitch: 0
+      minPitchSemitones: -1
+      maxPitchSemitones: 1
+    contextOverrides: []
+  - eventId: 9
+    displayName: Projectile Fired
+    enabled: 1
+    mute: 0
+    category: 4
+    gainDb: 0
+    randomGainMinDb: 0
+    randomGainMaxDb: 0
+    pitchSemitones: 0
+    randomPitchMinSemitones: 0
+    randomPitchMaxSemitones: 0
+    probability: 1
+    delaySeconds: 0
+    minRetriggerInterval: 0.05
+    maxSimultaneousVoices: 4
+    priority: 96
+    voiceStealing: 1
+    spatialize: 0
+    spatialBlend: 0
+    stereoPan: 0
+    layers:
+    - layerName: Main
+      enabled: 1
+      variations: []
+      selectionMode: 1
+      preventImmediateRepeat: 1
+      gainDb: 0
+      randomGainMinDb: 0
+      randomGainMaxDb: 0
+      pitchSemitones: 0
+      randomPitchMinSemitones: 0
+      randomPitchMaxSemitones: 0
+      probability: 1
+      delaySeconds: 0
+    parameterMapping:
+      enabled: 0
+      parameterLabel: Parameter
+      unitsLabel: 
+      inputMin: 0
+      inputMax: 1
+      responseCurve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 0
+          inSlope: 0
+          outSlope: 1
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 1
+          value: 1
+          inSlope: 1
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+      affectGain: 1
+      minGainDb: -8
+      maxGainDb: 0
+      affectPitch: 0
+      minPitchSemitones: -1
+      maxPitchSemitones: 1
+    contextOverrides: []
+  - eventId: 12
+    displayName: Death Impact
+    enabled: 1
+    mute: 0
+    category: 6
+    gainDb: 0
+    randomGainMinDb: 0
+    randomGainMaxDb: 0
+    pitchSemitones: 0
+    randomPitchMinSemitones: 0
+    randomPitchMaxSemitones: 0
+    probability: 1
+    delaySeconds: 0
+    minRetriggerInterval: 0
+    maxSimultaneousVoices: 2
+    priority: 16
+    voiceStealing: 3
+    spatialize: 0
+    spatialBlend: 0
+    stereoPan: 0
+    layers:
+    - layerName: Main
+      enabled: 1
+      variations: []
+      selectionMode: 1
+      preventImmediateRepeat: 1
+      gainDb: 0
+      randomGainMinDb: 0
+      randomGainMaxDb: 0
+      pitchSemitones: 0
+      randomPitchMinSemitones: 0
+      randomPitchMaxSemitones: 0
+      probability: 1
+      delaySeconds: 0
+    parameterMapping:
+      enabled: 0
+      parameterLabel: Parameter
+      unitsLabel: 
+      inputMin: 0
+      inputMax: 1
+      responseCurve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 0
+          inSlope: 0
+          outSlope: 1
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 1
+          value: 1
+          inSlope: 1
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+      affectGain: 1
+      minGainDb: -8
+      maxGainDb: 0
+      affectPitch: 0
+      minPitchSemitones: -1
+      maxPitchSemitones: 1
+    contextOverrides:
+    - contextKey: BeeSting
+      displayLabel: Bee Sting (Moving Enemy)
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: WaspContact
+      displayLabel: Wasp Contact (Shooting Enemy)
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: WaspProjectile
+      displayLabel: Wasp Projectile Impact
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: LethalCaterpillar
+      displayLabel: Caterpillar (Static Enemy)
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: BreakableBranchFall
+      displayLabel: Breakable Branch Fall
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: KnockbackFall
+      displayLabel: Knockback Fall
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: OrdinaryFall
+      displayLabel: Ordinary Fall
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+  - eventId: 13
+    displayName: Cause Revealed
+    enabled: 1
+    mute: 0
+    category: 6
+    gainDb: 0
+    randomGainMinDb: 0
+    randomGainMaxDb: 0
+    pitchSemitones: 0
+    randomPitchMinSemitones: 0
+    randomPitchMaxSemitones: 0
+    probability: 1
+    delaySeconds: 0
+    minRetriggerInterval: 0
+    maxSimultaneousVoices: 2
+    priority: 16
+    voiceStealing: 3
+    spatialize: 0
+    spatialBlend: 0
+    stereoPan: 0
+    layers:
+    - layerName: Main
+      enabled: 1
+      variations: []
+      selectionMode: 1
+      preventImmediateRepeat: 1
+      gainDb: 0
+      randomGainMinDb: 0
+      randomGainMaxDb: 0
+      pitchSemitones: 0
+      randomPitchMinSemitones: 0
+      randomPitchMaxSemitones: 0
+      probability: 1
+      delaySeconds: 0
+    parameterMapping:
+      enabled: 0
+      parameterLabel: Parameter
+      unitsLabel: 
+      inputMin: 0
+      inputMax: 1
+      responseCurve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 0
+          inSlope: 0
+          outSlope: 1
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 1
+          value: 1
+          inSlope: 1
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+      affectGain: 1
+      minGainDb: -8
+      maxGainDb: 0
+      affectPitch: 0
+      minPitchSemitones: -1
+      maxPitchSemitones: 1
+    contextOverrides:
+    - contextKey: BeeSting
+      displayLabel: Bee Sting (Moving Enemy)
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: WaspContact
+      displayLabel: Wasp Contact (Shooting Enemy)
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: WaspProjectile
+      displayLabel: Wasp Projectile Impact
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: LethalCaterpillar
+      displayLabel: Caterpillar (Static Enemy)
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: BreakableBranchFall
+      displayLabel: Breakable Branch Fall
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: KnockbackFall
+      displayLabel: Knockback Fall
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: OrdinaryFall
+      displayLabel: Ordinary Fall
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+  - eventId: 14
+    displayName: Results Presented
+    enabled: 1
+    mute: 0
+    category: 6
+    gainDb: 0
+    randomGainMinDb: 0
+    randomGainMaxDb: 0
+    pitchSemitones: 0
+    randomPitchMinSemitones: 0
+    randomPitchMaxSemitones: 0
+    probability: 1
+    delaySeconds: 0
+    minRetriggerInterval: 0
+    maxSimultaneousVoices: 2
+    priority: 16
+    voiceStealing: 3
+    spatialize: 0
+    spatialBlend: 0
+    stereoPan: 0
+    layers:
+    - layerName: Main
+      enabled: 1
+      variations: []
+      selectionMode: 1
+      preventImmediateRepeat: 1
+      gainDb: 0
+      randomGainMinDb: 0
+      randomGainMaxDb: 0
+      pitchSemitones: 0
+      randomPitchMinSemitones: 0
+      randomPitchMaxSemitones: 0
+      probability: 1
+      delaySeconds: 0
+    parameterMapping:
+      enabled: 0
+      parameterLabel: Parameter
+      unitsLabel: 
+      inputMin: 0
+      inputMax: 1
+      responseCurve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 0
+          inSlope: 0
+          outSlope: 1
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 1
+          value: 1
+          inSlope: 1
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+      affectGain: 1
+      minGainDb: -8
+      maxGainDb: 0
+      affectPitch: 0
+      minPitchSemitones: -1
+      maxPitchSemitones: 1
+    contextOverrides:
+    - contextKey: BeeSting
+      displayLabel: Bee Sting (Moving Enemy)
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: WaspContact
+      displayLabel: Wasp Contact (Shooting Enemy)
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: WaspProjectile
+      displayLabel: Wasp Projectile Impact
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: LethalCaterpillar
+      displayLabel: Caterpillar (Static Enemy)
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: BreakableBranchFall
+      displayLabel: Breakable Branch Fall
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: KnockbackFall
+      displayLabel: Knockback Fall
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+    - contextKey: OrdinaryFall
+      displayLabel: Ordinary Fall
+      enabled: 0
+      layers:
+      - layerName: Main
+        enabled: 1
+        variations: []
+        selectionMode: 1
+        preventImmediateRepeat: 1
+        gainDb: 0
+        randomGainMinDb: 0
+        randomGainMaxDb: 0
+        pitchSemitones: 0
+        randomPitchMinSemitones: 0
+        randomPitchMaxSemitones: 0
+        probability: 1
+        delaySeconds: 0
+      gainOffsetDb: 0
+      pitchOffsetSemitones: 0
+  - eventId: 15
+    displayName: Pattern Entered
+    enabled: 1
+    mute: 0
+    category: 3
+    gainDb: 0
+    randomGainMinDb: 0
+    randomGainMaxDb: 0
+    pitchSemitones: 0
+    randomPitchMinSemitones: 0
+    randomPitchMaxSemitones: 0
+    probability: 1
+    delaySeconds: 0
+    minRetriggerInterval: 0
+    maxSimultaneousVoices: 2
+    priority: 192
+    voiceStealing: 1
+    spatialize: 0
+    spatialBlend: 0
+    stereoPan: 0
+    layers:
+    - layerName: Main
+      enabled: 1
+      variations: []
+      selectionMode: 1
+      preventImmediateRepeat: 1
+      gainDb: 0
+      randomGainMinDb: 0
+      randomGainMaxDb: 0
+      pitchSemitones: 0
+      randomPitchMinSemitones: 0
+      randomPitchMaxSemitones: 0
+      probability: 1
+      delaySeconds: 0
+    parameterMapping:
+      enabled: 0
+      parameterLabel: Pattern Intensity
+      unitsLabel: 
+      inputMin: 0
+      inputMax: 1
+      responseCurve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 0
+          inSlope: 0
+          outSlope: 1
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 1
+          value: 1
+          inSlope: 1
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+      affectGain: 1
+      minGainDb: -6
+      maxGainDb: 0
+      affectPitch: 0
+      minPitchSemitones: -1
+      maxPitchSemitones: 2
+    contextOverrides: []
+  - eventId: 16
+    displayName: Pattern Completed
+    enabled: 1
+    mute: 0
+    category: 3
+    gainDb: 0
+    randomGainMinDb: 0
+    randomGainMaxDb: 0
+    pitchSemitones: 0
+    randomPitchMinSemitones: 0
+    randomPitchMaxSemitones: 0
+    probability: 1
+    delaySeconds: 0
+    minRetriggerInterval: 0
+    maxSimultaneousVoices: 2
+    priority: 192
+    voiceStealing: 1
+    spatialize: 0
+    spatialBlend: 0
+    stereoPan: 0
+    layers:
+    - layerName: Main
+      enabled: 1
+      variations: []
+      selectionMode: 1
+      preventImmediateRepeat: 1
+      gainDb: 0
+      randomGainMinDb: 0
+      randomGainMaxDb: 0
+      pitchSemitones: 0
+      randomPitchMinSemitones: 0
+      randomPitchMaxSemitones: 0
+      probability: 1
+      delaySeconds: 0
+    parameterMapping:
+      enabled: 0
+      parameterLabel: Parameter
+      unitsLabel: 
+      inputMin: 0
+      inputMax: 1
+      responseCurve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 0
+          inSlope: 0
+          outSlope: 1
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 1
+          value: 1
+          inSlope: 1
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+      affectGain: 1
+      minGainDb: -8
+      maxGainDb: 0
+      affectPitch: 0
+      minPitchSemitones: -1
+      maxPitchSemitones: 1
+    contextOverrides: []
+  loops:
+  - loopId: 17
+    displayName: Rocket Loop
+    enabled: 1
+    mute: 0
+    category: 5
+    clip: {fileID: 0}
+    gainDb: -2
+    pitchSemitones: 0
+    fadeInSeconds: 0.08
+    fadeOutSeconds: 0.18
+    pauseBehavior: 1
+    restartOnRetrigger: 0
+    stereoPan: 0
+  - loopId: 18
+    displayName: Freeze Loop
+    enabled: 1
+    mute: 0
+    category: 5
+    clip: {fileID: 0}
+    gainDb: -4
+    pitchSemitones: 0
+    fadeInSeconds: 0.14
+    fadeOutSeconds: 0.25
+    pauseBehavior: 1
+    restartOnRetrigger: 0
+    stereoPan: 0

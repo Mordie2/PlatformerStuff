@@ -13,9 +13,9 @@ namespace TreeClimb.Editor
     [InitializeOnLoad]
     public static class PlatformerPatternVerification
     {
-        const string DefaultProfilePath = "Assets/Prototypes/TreeClimb/Gameplay/DefaultGameplay.asset";
-        const string SandboxProfilePath = "Assets/Prototypes/TreeClimb/Gameplay/SandboxGameplay.asset";
-        const string TestProfilePath = "Assets/Prototypes/TreeClimb/Gameplay/Test.asset";
+        const string DefaultProfilePath = "Packages/com.treeclimb.runtime/Runtime/Configuration/Gameplay/DefaultGameplay.asset";
+        const string SandboxProfilePath = "Assets/Prototypes/TreeClimb/Configuration/Gameplay/SandboxGameplay.asset";
+        const string TestProfilePath = "Assets/Prototypes/TreeClimb/Configuration/Gameplay/Test.asset";
         const string ReportPath = "Logs/PatternVerificationReport.txt";
         const string PlayModeReportPath = "Logs/PatternPlayModeVerification.txt";
 
@@ -30,9 +30,14 @@ namespace TreeClimb.Editor
             EditorApplication.playModeStateChanged += OnPlayModeChanged;
         }
 
-        [MenuItem("Tree Climb/Apply Production Pattern Defaults")]
+        [MenuItem("Tree Climb/Setup & Migration/Apply Production Pattern Defaults", false, 280)]
         public static void ApplyProductionPatternDefaults()
         {
+            if (!Application.isBatchMode && !EditorUtility.DisplayDialog(
+                "Apply Production Pattern Defaults",
+                $"Resets procedural pattern settings and stage pacing inside:\n{DefaultProfilePath}\nto the Balanced preset.\n\nExisting custom pattern edits on DefaultGameplay will be overwritten (Undo supported). Continue?",
+                "Apply Balanced Defaults", "Cancel"))
+                return;
             var profile = AssetDatabase.LoadAssetAtPath<GameplayProfile>(DefaultProfilePath);
             if (profile == null)
             {
@@ -47,7 +52,7 @@ namespace TreeClimb.Editor
             if (Application.isBatchMode) EditorApplication.Exit(0);
         }
 
-        [MenuItem("Tree Climb/Verify Pattern System (Fast)")]
+        [MenuItem("Tree Climb/Verification/Generation/Verify Pattern System (Fast)", false, 390)]
         public static void RunMenuVerification()
         {
             RunVerificationInternal(false);
@@ -59,7 +64,7 @@ namespace TreeClimb.Editor
             EditorApplication.Exit(ok ? 0 : 1);
         }
 
-        [MenuItem("Tree Climb/Verify Patterns in Play Mode")]
+        [MenuItem("Tree Climb/Verification/Generation/Verify Patterns in Play Mode", false, 400)]
         public static void RunPlayModeMenu()
         {
             if (EditorApplication.isPlaying) return;

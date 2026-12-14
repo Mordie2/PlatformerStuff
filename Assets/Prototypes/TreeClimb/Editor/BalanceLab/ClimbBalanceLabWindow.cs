@@ -66,7 +66,7 @@ namespace TreeClimb.Editor
         public IReadOnlyList<ClimbAgentProfile> AgentProfiles => agentProfiles;
         public IReadOnlyList<GameplayProfile> GameplayProfiles => gameplayProfiles;
 
-        [MenuItem("Tree Climb/Balance Lab")]
+        [MenuItem("Tree Climb/Playtesting/Balance Lab", false, 100)]
         public static void Open()
         {
             var win = GetWindow<ClimbBalanceLabWindow>("TreeClimb Balance Lab");
@@ -127,28 +127,60 @@ namespace TreeClimb.Editor
 
         void OnGUI()
         {
-            if (agentProfiles.Count == 0) RefreshAssets();
-            var activeSession = (Application.isPlaying && runner != null && runner.SessionData != null && runner.SessionData.runs.Count > 0)
-                ? runner.SessionData
-                : lastCompletedSession;
+            if (agentProfiles.Count == 0)
+            {
+                RefreshAssets();
+            }
+
+            bool hasLiveSessionRuns =
+                Application.isPlaying &&
+                runner != null &&
+                runner.SessionData != null &&
+                runner.SessionData.runs.Count > 0;
+
+            PlaytestSessionData activeSession =
+                hasLiveSessionRuns
+                    ? runner.SessionData
+                    : lastCompletedSession;
+
+
+            // Navigation toolbar and shared run filter bar
 
             selectedTab = GUILayout.Toolbar(selectedTab, TabNames);
             DrawFilterBar(activeSession);
             RebuildFilteredRuns(activeSession);
 
+
+            // Active tab content
+
             EditorGUILayout.Space(4);
+
             switch (selectedTab)
             {
-                case 0: overviewTab.Draw(this, filteredRuns, activeSession); break;
-                case 1: spectatorTab.Draw(this); break;
-                case 2: designerTab.Draw(this); break;
-                case 3: experimentTab.Draw(this); break;
-                case 4: analyticsTab.Draw(this, filteredRuns, activeSession); break;
-                case 5: failureTab.Draw(this, filteredRuns, activeSession); break;
+                case 0:
+                    overviewTab.Draw(this, filteredRuns, activeSession);
+                    break;
+                case 1:
+                    spectatorTab.Draw(this);
+                    break;
+                case 2:
+                    designerTab.Draw(this);
+                    break;
+                case 3:
+                    experimentTab.Draw(this);
+                    break;
+                case 4:
+                    analyticsTab.Draw(this, filteredRuns, activeSession);
+                    break;
+                case 5:
+                    failureTab.Draw(this, filteredRuns, activeSession);
+                    break;
             }
 
             if (Application.isPlaying && runner != null && runner.IsBusy)
+            {
                 Repaint();
+            }
         }
 
         void DrawFilterBar(PlaytestSessionData session)

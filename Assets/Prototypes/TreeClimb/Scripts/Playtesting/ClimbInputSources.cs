@@ -2,14 +2,6 @@ using UnityEngine;
 
 namespace TreeClimb
 {
-    public interface IClimbInputSource
-    {
-        string SourceName { get; }
-        bool IsAutomated { get; }
-        float SampleHorizontalInput(PlayerController player, float fixedDeltaTime);
-        void Reset();
-    }
-
     public interface IClimbAgentBrain
     {
         float DecideHorizontalInput(PlayerController player, float fixedDeltaTime);

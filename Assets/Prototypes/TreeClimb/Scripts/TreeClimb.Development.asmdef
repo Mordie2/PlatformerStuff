@@ -1,0 +1,9 @@
+{
+  "name": "TreeClimb.Development",
+  "rootNamespace": "TreeClimb",
+  "references": [
+    "TreeClimb.Runtime",
+    "Unity.InputSystem",
+    "UnityEngine.UI"
+  ]
+}

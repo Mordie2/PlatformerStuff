@@ -25,7 +25,7 @@ namespace TreeClimb.Editor
                 EditorApplication.update += Tick;
             };
         }
-        [MenuItem("Tree Climb/Verify Forest and Capture")]
+        [MenuItem("Tree Climb/Verification/Environment/Verify Forest and Capture", false, 410)]
         static void Run()
         {
             if (EditorApplication.isPlaying) return;

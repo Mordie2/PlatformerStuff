@@ -39,7 +39,7 @@ public class SceneryViewWindow : EditorWindow
     // Window
     // --------------------------------------------------
 
-    [MenuItem("Tree Climb/Scenery View")]
+    [MenuItem("Tree Climb/Scenery View", false, 30)]
     public static void Open()
     {
         SceneryViewWindow window =
@@ -53,8 +53,41 @@ public class SceneryViewWindow : EditorWindow
             window.FindSource();
         }
 
+        window.previewOnly = null;
+        window.lastSettings = null;
         window.Show();
     }
+
+    // Same order as the existing Tree Scenery Designer toolbar.
+    public enum Section { Bark, Forest, Sky, Canopy, Scene }
+    private Section? requestedSection;
+    [SerializeField] private SceneryProfile previewOnly;
+    private SceneryProfile ViewedProfile => previewOnly ? previewOnly : source.sceneryProfile;
+    private Vector2 ViewedCanopy => previewOnly ? previewOnly.canopyHeights : source.EffectiveCanopyHeights;
+    private bool markBoundaries, hideDetails;
+
+    public static void OpenBark() => Navigate(null, Section.Bark);
+
+    public static void Navigate(ClimbEnvironment environment, Section section,
+        float? height = null, SceneryProfile temporaryProfile = null)
+    {
+        Open();
+        var window = GetWindow<SceneryViewWindow>();
+        if (environment) window.source = environment;
+        window.previewOnly = temporaryProfile;
+        window.lastSettings = null;
+        window.showDesigner = true;
+        window.requestedSection = section;
+        window.designerScroll = Vector2.zero;
+        if (height.HasValue) window.previewHeight = Mathf.Max(0, height.Value);
+        if (temporaryProfile)
+        {
+            window.hideDetails = false;
+            window.barkQuality = ClimbQualityLevel.High;
+        }
+        window.Repaint();
+    }
+    private ClimbQualityLevel barkQuality = ClimbQualityLevel.High;
 
     private void OnEnable()
     {
@@ -121,7 +154,17 @@ public class SceneryViewWindow : EditorWindow
 
             if (designerEditor is ClimbEnvironmentEditor designer)
             {
-                designer.DrawDesignerGUI(true);
+                designer.previewWindow = this;
+                if (requestedSection.HasValue) designer.SelectTab(requestedSection.Value);
+                requestedSection = null;
+                if (previewOnly)
+                {
+                    EditorGUILayout.LabelField("Preview only", EditorStyles.boldLabel);
+                    EditorGUILayout.LabelField(previewOnly.name, EditorStyles.wordWrappedLabel);
+                    EditorGUILayout.HelpBox("The scene assignment is unchanged. End this preview to edit the scene profile.", MessageType.Info);
+                    if (previewOnly.barkVariation != null) DrawBarkPreview(previewOnly.barkVariation);
+                }
+                else designer.DrawDesignerGUI(true);
             }
 
             EditorGUILayout.EndScrollView();
@@ -179,6 +222,14 @@ public class SceneryViewWindow : EditorWindow
             EditorStyles.boldLabel
         );
 
+        if (GUILayout.Button(
+            new GUIContent("Artist Tools", "Open the Artist Tools asset navigation hub"),
+            EditorStyles.miniButton,
+            GUILayout.Width(85)))
+        {
+            TreeClimb.Editor.TreeClimbArtistToolsWindow.Open();
+        }
+
         showDesigner = GUILayout.Toggle(
             showDesigner,
             "Settings",
@@ -198,6 +249,18 @@ public class SceneryViewWindow : EditorWindow
             return;
         }
 
+        if (previewOnly)
+        {
+            EditorGUILayout.BeginHorizontal(EditorStyles.helpBox);
+            GUILayout.Label("Preview only   /   " + previewOnly.name, EditorStyles.wordWrappedLabel);
+            if (GUILayout.Button("End preview", GUILayout.Width(96)))
+            {
+                previewOnly = null;
+                lastSettings = null;
+                designerScroll = Vector2.zero;
+            }
+            EditorGUILayout.EndHorizontal();
+        }
         DrawSourceControls();
 
         if (source == null)
@@ -248,6 +311,7 @@ public class SceneryViewWindow : EditorWindow
         if (Event.current.type == EventType.Repaint)
         {
             DrawPreview(available, viewport);
+            DrawBlendLimits(viewport, GetOrthographicSize());
         }
 
         EditorGUILayout.LabelField(
@@ -284,11 +348,9 @@ public class SceneryViewWindow : EditorWindow
 
         if (showDesigner && !sideBySide)
         {
-            EditorGUILayout.HelpBox(
-                "Widen the window to at least 700 pixels " +
-                "to display the designer settings.",
-                MessageType.Info
-            );
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox, GUILayout.Height(position.height * .42f));
+            DrawDesignerPanel();
+            EditorGUILayout.EndVertical();
         }
     }
 
@@ -339,9 +401,9 @@ public class SceneryViewWindow : EditorWindow
     {
         float maxHeight = Mathf.Max(
             250f,
-            source.EffectiveCanopyHeights.y + 100f,
-            source.sceneryProfile != null
-                ? source.EffectiveCanopyHeights.x + source.sceneryProfile.atmosphere.gradients.deepTransition.y
+            ViewedCanopy.y + 100f,
+            ViewedProfile != null && ViewedProfile.atmosphere?.gradients != null
+                ? ViewedCanopy.x + ViewedProfile.atmosphere.gradients.deepTransition.y
                 : 0f,
             previewHeight
         );
@@ -375,13 +437,12 @@ public class SceneryViewWindow : EditorWindow
         if (GUILayout.Button("Transition"))
         {
             previewHeight =
-                (source.EffectiveCanopyHeights.x +
-                 source.EffectiveCanopyHeights.y) * 0.5f;
+                (ViewedCanopy.x + ViewedCanopy.y) * 0.5f;
         }
 
         if (GUILayout.Button("Canopy"))
         {
-            previewHeight = source.EffectiveCanopyHeights.y;
+            previewHeight = ViewedCanopy.y;
         }
 
         EditorGUILayout.EndHorizontal();
@@ -393,6 +454,7 @@ public class SceneryViewWindow : EditorWindow
         if (GUILayout.Button("~50k")) previewHeight = 500f;
         if (GUILayout.Button("~60k")) previewHeight = 600f;
         if (GUILayout.Button("~100k")) previewHeight = 1000f;
+        if (GUILayout.Button("~200k")) previewHeight = 2000f;
         EditorGUILayout.EndHorizontal();
 
         EditorGUILayout.BeginHorizontal();
@@ -451,14 +513,10 @@ public class SceneryViewWindow : EditorWindow
     {
         string settings = EditorJsonUtility.ToJson(source);
 
-        if (source.sceneryProfile != null)
-        {
-            settings += EditorJsonUtility.ToJson(
-                source.sceneryProfile
-            );
-        }
+        var profile = ViewedProfile;
+        if (profile) settings += EditorJsonUtility.ToJson(profile);
 
-        if (settings == lastSettings)
+        if (settings == lastSettings && previewEnvironment.sceneryProfile == profile)
             return;
 
         // Copy serialized designer settings, not runtime
@@ -468,6 +526,8 @@ public class SceneryViewWindow : EditorWindow
             previewEnvironment
         );
 
+        // Overrides belong exclusively to this isolated preview, never the source scene.
+        previewEnvironment.sceneryProfile = profile;
         // Always use the isolated preview camera.
         previewEnvironment.viewCamera = preview.camera;
 
@@ -504,6 +564,12 @@ public class SceneryViewWindow : EditorWindow
         }
 
         SynchronizeEnvironment();
+        if (previewEnvironment.previewQuality != (int)barkQuality || previewEnvironment.hidePreviewDetails != hideDetails)
+        {
+            previewEnvironment.previewQuality = (int)barkQuality;
+            previewEnvironment.hidePreviewDetails = hideDetails;
+            previewEnvironment.InvalidateScenery();
+        }
 
         Camera camera = preview.camera;
 
@@ -545,6 +611,70 @@ public class SceneryViewWindow : EditorWindow
                 ScaleMode.StretchToFill,
                 false
             );
+        }
+    }
+
+    internal void DrawBarkPreview(BarkVariation b)
+    {
+        float jump = EditorGUILayout.DelayedFloatField(new GUIContent("Jump to height", "Enter a world height beyond the slider range and press Return."), previewHeight);
+        if (float.IsFinite(jump)) previewHeight = Mathf.Clamp(jump, 0, 1000000);
+        barkQuality = (ClimbQualityLevel)EditorGUILayout.EnumPopup("Preview quality", barkQuality);
+        hideDetails = EditorGUILayout.Toggle("Hide details", hideDetails);
+        markBoundaries = EditorGUILayout.Toggle("Mark blend limits", markBoundaries);
+        float step = source.trunk.RowHeight;
+        int n = b.Band(previewHeight, step);
+        float start = b.StartRow(n, step) * step;
+        float mid = start + b.BlendLength(n, step) * .5f;
+        using (new EditorGUI.DisabledScope(!b.HasTiles || barkQuality == ClimbQualityLevel.Low))
+        {
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("Previous blend"))
+            {
+                int prev = mid < previewHeight - .001f ? n : n - 1;
+                previewHeight = Mathf.Max(0, b.StartRow(prev, step) * step + b.BlendLength(prev, step) * .5f);
+            }
+            if (GUILayout.Button("Next blend"))
+            {
+                int next = mid > previewHeight + .001f ? n : n + 1;
+                previewHeight = b.StartRow(next, step) * step + b.BlendLength(next, step) * .5f;
+            }
+            EditorGUILayout.EndHorizontal();
+        }
+        if (barkQuality == ClimbQualityLevel.Low)
+        {
+            EditorGUILayout.LabelField("Base bark only");
+            return;
+        }
+        if (b.HasTiles)
+        {
+            var a = b.Evaluate(n-1, step).tile;
+            var c = b.Evaluate(n, step).tile;
+            float t = BarkVariation.SmootherStep((previewHeight - start) / b.BlendLength(n, step));
+            string mode = b.variationMode == BarkVariationMode.ContinuousGrain ? "Continuous Grain" : "Full Blend";
+            EditorGUILayout.LabelField($"{a?.displayName ?? "Base"} → {c?.displayName ?? "Base"}  {t:P0}  ·  {mode}", EditorStyles.wordWrappedLabel);
+        }
+        var region = b.Region(previewHeight);
+        EditorGUILayout.LabelField($"Region   {region.to?.displayName ?? "Base"}   ·   Visible details   {(previewEnvironment ? previewEnvironment.ActiveBarkDetails : 0)}", EditorStyles.wordWrappedMiniLabel);
+    }
+
+    private void DrawBlendLimits(Rect viewport, float half)
+    {
+        var b = ViewedProfile ? ViewedProfile.barkVariation : null;
+        if (!markBoundaries || b == null || !b.HasTiles || barkQuality == ClimbQualityLevel.Low) return;
+        float step = source.trunk.RowHeight;
+        int last = b.Band(previewHeight + half, step);
+        for (int n = b.Band(previewHeight - half, step); n <= last; n++)
+        {
+            float y = b.StartRow(n, step) * step;
+            Mark(y, new Color(.3f, .95f, .85f, .8f));
+            Mark(y + b.BlendLength(n, step), new Color(1, .76f, .35f, .8f));
+        }
+
+        void Mark(float height, Color color)
+        {
+            float y = viewport.center.y - (height - previewHeight) * viewport.height / (2 * half);
+            if (y >= viewport.yMin && y < viewport.yMax)
+                EditorGUI.DrawRect(new Rect(viewport.x, y, viewport.width, 1), color);
         }
     }
 

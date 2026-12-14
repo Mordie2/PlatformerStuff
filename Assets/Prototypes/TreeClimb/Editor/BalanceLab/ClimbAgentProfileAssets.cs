@@ -9,11 +9,16 @@ namespace TreeClimb.Editor
     public static class ClimbAgentProfileAssets
     {
         public const string AgentFolder = "Assets/Prototypes/TreeClimb/Playtesting/Agents";
-        public const string DefaultGameplayPath = "Assets/Prototypes/TreeClimb/Gameplay/DefaultGameplay.asset";
+        public const string DefaultGameplayPath = "Packages/com.treeclimb.runtime/Runtime/Configuration/Gameplay/DefaultGameplay.asset";
 
-        [MenuItem("Tree Climb/Create Default Agent Profiles")]
+        [MenuItem("Tree Climb/Setup & Migration/Create Default Agent Profiles", false, 260)]
         public static void EnsureDefaultAssetsMenu()
         {
+            if (!Application.isBatchMode && !EditorUtility.DisplayDialog(
+                "Create Default Agent Profiles",
+                $"Creates any missing default playtest agent profile assets under:\n{AgentFolder}\n\nExisting profiles will not be overwritten. Continue?",
+                "Create Missing", "Cancel"))
+                return;
             var created = EnsureDefaultAssets(false);
             Debug.Log($"TreeClimb Agent Profiles verified under {AgentFolder} (created/updated: {created.Count}).");
         }
@@ -64,7 +69,7 @@ namespace TreeClimb.Editor
 
         public static List<GameplayProfile> LoadAllGameplayProfiles()
         {
-            var guids = AssetDatabase.FindAssets("t:GameplayProfile", new[] { "Assets/Prototypes/TreeClimb" });
+            var guids = AssetDatabase.FindAssets("t:GameplayProfile", new[] { "Packages/com.treeclimb.runtime/Runtime", "Assets/Prototypes/TreeClimb" });
             var list = new List<GameplayProfile>(guids.Length);
             for (int i = 0; i < guids.Length; i++)
             {

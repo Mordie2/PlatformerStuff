@@ -12,10 +12,15 @@ namespace TreeClimb.Editor
     // Upgrades the existing scene in place; never rebuilds gameplay objects or assets.
     public static class PlatformerMobileSetup
     {
-        [MenuItem("Tree Climb/Upgrade Existing Mobile UI %#u")]
+        [MenuItem("Tree Climb/Setup & Migration/Upgrade Existing Mobile UI %#u", false, 300)]
         public static void Upgrade()
         {
             if (EditorApplication.isPlaying) return;
+            if (!Application.isBatchMode && !EditorUtility.DisplayDialog(
+                "Upgrade Existing Mobile UI",
+                "Modifies the TreeClimb scene Canvas/UI references and saves the scene.\n\nThis is a one-time setup utility. Continue?",
+                "Upgrade & Save", "Cancel"))
+                return;
             if (EditorSceneManager.GetActiveScene().path != PrototypeSetup.ScenePath) PrototypeSetup.CreateOrOpen();
             var manager = Object.FindFirstObjectByType<GameManager>();
             var canvas = manager.heightLabel.canvas;
@@ -154,7 +159,7 @@ namespace TreeClimb.Editor
             generator.breakablePlatformWeight = 25f;
             generator.movingPlatformWeight = 20f;
         }
-        [MenuItem("Tree Climb/Switch to Android")]
+        [MenuItem("Tree Climb/Build/Switch to Android", false, 200)]
         public static void Android()
         {
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))

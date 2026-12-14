@@ -532,7 +532,6 @@ namespace TreeClimb.Editor
 
             // 7b. Actual Sky shooter spawns once generator reaches Sky altitude >= ShooterUnlockY at high score
             float jumpToY = snap.shooterUnlockY + 40f;
-            int prevSh = gen.NaturalShootersGenerated;
             gm.player.ResetRun(new Vector2(0f, jumpToY), true);
             for (int i = 0; i < 120 && gen.NaturalShootersGenerated == 0; i++)
             {
@@ -543,7 +542,7 @@ namespace TreeClimb.Editor
                 $"7. First natural sky shooter spawned in {gen.FirstNaturalShooterBiome} at alt={gen.FirstNaturalShooterAltitude:F1}m (>= {snap.shooterUnlockY:F0}m), viol={gen.EarlyShooterViolations}");
 
             // 9. Different SceneryProfile check (Init.asset has low canopy vs Test.asset)
-            var initScenery = AssetDatabase.LoadAssetAtPath<SceneryProfile>("Assets/Prototypes/TreeClimb/Environment/Profiles/Init.asset");
+            var initScenery = AssetDatabase.LoadAssetAtPath<SceneryProfile>("Assets/Prototypes/TreeClimb/Configuration/Environment/Init.asset");
             if (initScenery != null && gen.environment != null)
             {
                 var savedSc = gen.environment.sceneryProfile;

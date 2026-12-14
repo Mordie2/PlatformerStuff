@@ -8,7 +8,7 @@ namespace TreeClimb.Editor
 {
     public static class PlatformerShootingEnemyVerification
     {
-        [MenuItem("Tree Climb/Verify Shooting Enemies")]
+        [MenuItem("Tree Climb/Verification/Enemies/Verify Shooting Enemies", false, 360)]
         public static void Run()
         {
             if (EditorApplication.isPlaying) return;

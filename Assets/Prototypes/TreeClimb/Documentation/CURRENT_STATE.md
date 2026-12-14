@@ -1,11 +1,12 @@
 # TreeClimb Current State
 
-**Active Branch**: `Optimize-and-refactor` (branched from `0a23fbd Gameplay patterns`)
+**Consolidated Audited Revision**: `22de6938cbe221a9a9d9a591502a3b5503fc9ff0` (`main` / `VibeAgain` / `Cleanup` — `"Atomated playtesting"`)
+**Historical Origin Branch**: `Optimize-and-refactor` (historical pass originally branched from `0a23fbd Gameplay patterns`, now superseded by the consolidated revision above)
 **Unity Version**: `6000.3.25f1`
 
-## 1. Completed & Verified in Current Pass
+## 1. Completed & Historical Verification Notes
 
-- **Directory & `.meta` cleanup**: Runtime scripts grouped into 11 domain subfolders under `Scripts/`, editor scripts grouped into 5 subfolders under `Editor/`, and documentation consolidated in `Documentation/` with Unity `.meta` GUIDs intact.
+- **Directory & `.meta` organization**: Artist-facing assets are organized under `Art/`, `Prefabs/`, `Configuration/`, `Scenes/`, and `Shaders/`; runtime scripts are grouped into `12` domain subfolders under `Scripts/`, editor scripts into `7` subfolders under `Editor/` (including `Editor/ArtistTools/`), and documentation (including `ARTIST_QUICK_START.md`) in `Documentation/`, with all existing Unity `.meta` GUIDs preserved.
 - **Hot-path optimization & pooling**:
   - `PlatformGenerator` uses `LiveBranchEntry` caching, reusable `plannerContext`, and reusable cleanup collections.
   - `EnemyProjectilePool` pools enemy projectiles (capacity `24`) with `PlatformEnemy.Generation` stale-owner validation.
@@ -23,7 +24,7 @@
 - **Advanced Death Presentation & Contextual Feedback (`EnemyDeathCinematic.cs`, `ClimbDeathContext.cs`, `ClimbFeedback.cs`, `TreeClimbUI.cs`)**:
   - Added authoritative `ClimbDeathContext` capture at `GameOver(...)` before projectile despawn/pooling, distinguishing `BeeSting`, `WaspContact`, `WaspProjectile` (live in-view shooter focus vs offscreen impact fallback), `LethalCaterpillar`, `BreakableBranchFall`, `KnockbackFall`, `OrdinaryFall`, and `Unknown`.
   - Upgraded `EnemyDeathCinematic` to a 4-phase unscaled sequence (`Impact -> Enemy Reveal -> Close-up with safe-area legacy UnityEngine.UI.Text cause banner & cosmetic killer animation -> Results transition`), `RequestSkip()` enforcing `minimumSkipDelay`, and `ClimbAudioEvents` hooks (`OnDeathImpact`, `OnDeathCauseRevealed`, `OnDeathResultsPresented`).
-  - Added 4 unscaled (`useUnscaledTime: 1`) particle prefabs under `Feedback/` (`DeathBeeSting.prefab`, `DeathWaspBurst.prefab`, `DeathCaterpillarLeaves.prefab`, `DeathFallLeaves.prefab`) wired into `ClimbFeedback` on `TreeClimb.unity`.
+  - Added 4 unscaled (`useUnscaledTime: 1`) particle prefabs under `Feedback/` (`DeathBeeSting.prefab`, `DeathWaspBurst.prefab`, `DeathCaterpillarLeaves.prefab`, `DeathFallLeaves.prefab`); see Section 3 regarding their current scene slot assignment on `ClimbFeedback` in `TreeClimb.unity`.
   - Added persistent `Death summary` label inside `TreeClimbUI.resultDialog` retained even when the cinematic is skipped, disabled, reduced-motion, or triggered by a fall.
 - **Biome-Aware Shooter Progression (`ClimbBiomeProgression.cs`)**:
   - Shared runtime contract derived from `SceneryProfile.canopyHeights` (`Test.asset`: `500..600m`), gating natural shooters & `Shooting Corridor` & shooter-requesting custom steps strictly to Sky (`SkyEntryY = 600m`, `ShooterUnlockY = 625m` with smooth ramp), silencing lookahead shooters while the player is below `SkyEntryY`, ensuring bonus points in Forest never unlock shooters early, and preserving lower-biome Bee density (`16.10%`).
@@ -34,7 +35,7 @@
 - **Evidence-Driven Balancing (`DefaultGameplay.asset` updated from `CandidateB_StrictEarlyFairness.asset`, GUID `cdd4170e29524cc184650ae39040f3bc` preserved)**:
   - Preserved exact pre-change baseline in `Gameplay/BaselineOriginalGameplay.asset` (`120` baseline runs -> `49/100` natural runs had early `<600m` shooters).
   - Screened & compared candidates (`CandidateB`, `CandidateC`, `CandidateD`); selected `CandidateB_StrictEarlyFairness` and validated on `30` unseen seeds (`2001..2030`) + `10` diagnostic seeds (`170` total runs): Beginner Med `20,854` (`99.0%` post-brk continuation), Intermediate Med `22,953` (`100.0%`), Advanced Med `41,598` (`99.9%`), Expert Med `72,671` (`99.9%`), Elite Human-Like Med `73,968` (`100.0%`), with **0 early shooter violations** and **0 console errors**. (Diagnostic agents separately: Elite Analytical Med `75,655`, Oracle Med `67,423`.)
-- **Verification (7/7 Unity batchmode suites Exit `0`)**:
+- **Historical Verification Results (recorded during the prior balance/refactor pass; re-run fresh suites for current-revision checks — 7/7 Unity batchmode suites Exit `0` at that time)**:
   - `ClimbGameplayBalanceVerification.RunBalanceVerification`: Exit `0` (58/58 assertions + 0 console errors: 28 death checks, 12 shooter biome scenarios, 20 breakable scenarios, `26,057` stress slots in `83.0 ms` with `0` violations, `Seed 4242` `1x..8x` `maxDrift=0`, `Seed 1007` `1x/4x/8x` exact `22039`, MonoDelta `+4.0 KB`).
   - `EnemyDeathCinematicVerification.RunDeathFocusVerification`: Exit `0` (13/13 checks, `TreeClimbVerification.txt`).
   - `ClimbPlaytestVerification.RunPlaytestVerification`: Exit `0` (`PlaytestVerificationReport.txt`).
@@ -49,18 +50,21 @@ Nothing was destructively deleted during reorganization. The following distincti
 
 | Asset | GUID | Reference Status | Notes |
 | --- | --- | --- | --- |
-| `Gameplay/DefaultGameplay.asset` | `cdd4170e29524cc184650ae39040f3bc` | Active production profile | Updated with `CandidateB_StrictEarlyFairness` balanced tuning, biome shooter gating, and breakable fairness settings. |
-| `Gameplay/BaselineOriginalGameplay.asset` | Preserved baseline | Pre-balance snapshot | Exact snapshot of pre-balance `DefaultGameplay.asset` used for comparative regression runs. |
-| `Gameplay/Candidates/*.asset` | Candidate presets | Balancing candidates | `CandidateB_StrictEarlyFairness`, `CandidateC_GradualFairness`, `CandidateD_ConservativeBreakables`. |
-| `Environment/Profiles/Test.asset` | `d75c34bf56f5aa14fbcc37b62751bb78` | **Active** (`TreeClimb.unity: sceneryProfile`) | Despite its name, this is the active `SceneryProfile` bound in the scene (`cloud day.png` and `testcanopy2.png` are referenced by it). Do not delete. |
-| `Gameplay/SandboxGameplay.asset` | `6b1e4841...` | Dev preset (unreferenced by scene) | Intentional designer/sandbox testing asset. Keep. |
-| `Gameplay/Test.asset` | `0037b18639edf574c8fd01378e889c53` | Candidate cleanup | Zero scene/prefab/material references found (legacy `GameplayProfile` test asset). |
-| `Environment/Profiles/Init.asset` | `d9a2d24d...` | Candidate cleanup | Zero scene/prefab/material references found. |
-| `Environment/TreeScenery_Test.mat` | `97c0205b...` | Candidate cleanup | Zero scene/prefab references found. |
-| `Assets/testcanopy.png` | `838cc5be...` | Candidate cleanup | Zero scene/prefab/material/asset references found. |
-| `Assets/Layered Misty Forest Canopy.png` | `1527746c...` | Candidate cleanup | Zero scene/prefab/material/asset references found (keep unless user confirms removal of source art). |
+| `Configuration/Gameplay/DefaultGameplay.asset` | `cdd4170e29524cc184650ae39040f3bc` | Active production profile | Updated with `CandidateB_StrictEarlyFairness` balanced tuning, biome shooter gating, and breakable fairness settings. |
+| `Configuration/Gameplay/BaselineOriginalGameplay.asset` | Preserved baseline | Pre-balance snapshot | Exact snapshot of pre-balance `DefaultGameplay.asset` used for comparative regression runs. |
+| `Configuration/Gameplay/Candidates/*.asset` | Candidate presets | Balancing candidates | `CandidateB_StrictEarlyFairness`, `CandidateC_GradualFairness`, `CandidateD_ConservativeBreakables`. |
+| `Configuration/Environment/Test.asset` | `d75c34bf56f5aa14fbcc37b62751bb78` | **Active** (`Scenes/TreeClimb.unity: sceneryProfile`) | Despite its name, this is the active `SceneryProfile` bound in the scene (`Art/Environment/Sky/cloud day.png` and `Art/Environment/Canopy/testcanopy2.png` are referenced by it). Do not delete. |
+| `Configuration/Gameplay/SandboxGameplay.asset` | `6b1e4841...` | Dev preset (unreferenced by scene) | Intentional designer/sandbox testing asset. Keep. |
+| `Configuration/Gameplay/Test.asset` | `0037b18639edf574c8fd01378e889c53` | Verification fixture | Loaded by `Editor/Verification/PlatformerPatternVerification.cs` (lines 16–18, 183–191) alongside `DefaultGameplay.asset` and `SandboxGameplay.asset` to assert legacy profiles default to `patterns.enabled == false`. Keep. |
+| `Configuration/Environment/Init.asset` | `d9a2d24d...` | Verification fixture | Loaded by `Editor/Verification/ClimbBalanceScenariosVerification.cs` (lines 546–554) to verify dynamic alternate-biome scenery adaptation (`canopyHeights`). Removing it silently skips that coverage. Keep. |
+| `Shaders/TreeScenery_Test.mat` | `97c0205b...` | Unresolved | Zero serialized scene/prefab references found; references `Shaders/TreeScenery.shader` and may be used for manual preview. Preserve unless explicitly retired by the owner. |
+| `Art/Environment/Canopy/testcanopy.png` | `838cc5be...` | Retained import target / alt art | Zero serialized scene/prefab/material references found; distinct `2172 x 724` artwork named in `Editor/Verification/TreeClimbOptimizationVerification.cs` Android texture importer target map. Preserve unless explicitly retired. |
+| `Art/Environment/Canopy/Layered Misty Forest Canopy.png` | `1527746c...` | Retained import target / alt art | Zero serialized scene/prefab/material references found; distinct `2172 x 724` artwork named in `Editor/Verification/TreeClimbOptimizationVerification.cs` Android texture importer target map. Preserve unless explicitly retired. |
+| `Art/UI/Numans-Regular.ttf` | `8d59fea9...` | Unresolved / alt font | Zero serialized consumers (active UI uses `Nunito-Regular.ttf` and `Nunito-ExtraBold.ttf`). Retained with `numans-License.txt` as a cleanup candidate. |
 
 ## 3. Open Items & Manual Follow-Ups
+
+- **Unassigned `ClimbFeedback` death particle slots in `TreeClimb.unity`**: At the audited revision (`22de693`), the four death feedback prefab slots (`deathBee`, `deathWasp`, `deathCaterpillar`, `deathFallLeaves`) on `ClimbFeedback` in `TreeClimb.unity` (lines 307–318) are serialized as `{fileID: 0}` (null), although the four prefabs exist under `Feedback/`. Validate and wire them in a dedicated follow-up if intended.
 
 - **Physical Android profiling**: All verification ran in `WindowsEditor` (`StandaloneWindows64`) `-batchmode`. Frame pacing, GPU shader pass timings (`_SceneryQuality`), URP `renderScale`, and real ASTC GPU memory residency must still be verified on target Android hardware (see `PERFORMANCE.md`).
 - **Project-wide URP / Physics2D tuning**: Repo-level assets (`Mobile_RPAsset`, `Physics2DSettings.asset`) are documented as recommendations in `PERFORMANCE.md` and left untouched so sibling prototypes remain unaffected.

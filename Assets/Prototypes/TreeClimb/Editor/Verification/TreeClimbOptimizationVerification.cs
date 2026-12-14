@@ -38,9 +38,14 @@ namespace TreeClimb.Editor
             EditorApplication.playModeStateChanged += OnPlayMode;
         }
 
-        [MenuItem("Tree Climb/Apply Recommended Android Texture Settings")]
+        [MenuItem("Tree Climb/Build/Apply Recommended Android Texture Settings", false, 210)]
         public static void ApplyRecommendedAndroidTextureSettings()
         {
+            if (!Application.isBatchMode && !EditorUtility.DisplayDialog(
+                "Apply Recommended Android Texture Settings",
+                "Reimports TreeClimb textures with Android ASTC_6x6 overrides and role-based maxTextureSize caps (1024/512/256) and modifies texture .meta files.\n\nContinue?",
+                "Apply Overrides", "Cancel"))
+                return;
             bool ok = ApplyAndroidTextureOverridesInternal(out string summary);
             Directory.CreateDirectory("Logs");
             File.WriteAllText(TextureReportPath, summary);
@@ -48,6 +53,7 @@ namespace TreeClimb.Editor
             if (Application.isBatchMode) EditorApplication.Exit(ok ? 0 : 1);
         }
 
+        [MenuItem("Tree Climb/Verification/Build & Release/Verify Runtime Optimization")]
         public static void RunAfterVerification()
         {
             Directory.CreateDirectory("Logs");
@@ -95,7 +101,7 @@ namespace TreeClimb.Editor
                 { "LeafButton.png", 256 }
             };
 
-            string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Prototypes/TreeClimb" });
+            string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { "Packages/com.treeclimb.runtime/Runtime" });
             var beforeBounds = new Dictionary<string, Vector2>();
             var beforePivot = new Dictionary<string, Vector2>();
             foreach (string guid in guids)
@@ -203,7 +209,7 @@ namespace TreeClimb.Editor
 
         static void RunPlannerBenchmark()
         {
-            var profile = AssetDatabase.LoadAssetAtPath<GameplayProfile>("Assets/Prototypes/TreeClimb/Gameplay/DefaultGameplay.asset");
+            var profile = AssetDatabase.LoadAssetAtPath<GameplayProfile>("Packages/com.treeclimb.runtime/Runtime/Configuration/Gameplay/DefaultGameplay.asset");
             var trunk = new TrunkProfile();
             var director = new EncounterDirector();
             var planner = new PatternPlanner();
@@ -346,7 +352,7 @@ namespace TreeClimb.Editor
         static void RunTextureAudit()
         {
             report.AppendLine("[2] Texture Runtime Memory Audit (Current Active Target)");
-            string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Prototypes/TreeClimb" });
+            string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { "Packages/com.treeclimb.runtime/Runtime" });
             long totalBytes = 0;
             foreach (string guid in guids)
             {
@@ -374,7 +380,7 @@ namespace TreeClimb.Editor
                 foreach (var tr in root.GetComponentsInChildren<Transform>(true))
                     missingScene += GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(tr.gameObject);
 
-            string[] prefabGuids = AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/Prototypes/TreeClimb" });
+            string[] prefabGuids = AssetDatabase.FindAssets("t:Prefab", new[] { "Packages/com.treeclimb.runtime/Runtime" });
             int missingPrefabs = 0;
             foreach (string guid in prefabGuids)
             {
@@ -383,7 +389,7 @@ namespace TreeClimb.Editor
                 foreach (var tr in go.GetComponentsInChildren<Transform>(true))
                     missingPrefabs += GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(tr.gameObject);
             }
-            var defProf = AssetDatabase.LoadAssetAtPath<GameplayProfile>("Assets/Prototypes/TreeClimb/Gameplay/DefaultGameplay.asset");
+            var defProf = AssetDatabase.LoadAssetAtPath<GameplayProfile>("Packages/com.treeclimb.runtime/Runtime/Configuration/Gameplay/DefaultGameplay.asset");
             report.AppendLine($"  Missing Scripts -> Scene: {missingScene} | Prefabs ({prefabGuids.Length}): {missingPrefabs} | DefaultProfile: {(defProf != null ? "OK" : "MISSING")}");
             report.AppendLine();
         }
@@ -607,7 +613,20 @@ namespace TreeClimb.Editor
             File.AppendAllText(AfterReportPath, report.ToString());
             Debug.Log("BaselineMetrics_After written to " + AfterReportPath);
             Application.runInBackground = prevRunInBg;
-            EditorApplication.Exit(physicsIntact && poolStressPass && poolCleanOnQuit ? 0 : 1);
+            bool passed = physicsIntact && poolStressPass && poolCleanOnQuit;
+            if (Application.isBatchMode)
+            {
+                EditorApplication.Exit(passed ? 0 : 1);
+            }
+            else
+            {
+                EditorApplication.isPaused = false;
+                EditorApplication.isPlaying = false;
+                if (!passed)
+                {
+                    Debug.LogError("Runtime optimization verification failed. See " + AfterReportPath);
+                }
+            }
         }
     }
 }

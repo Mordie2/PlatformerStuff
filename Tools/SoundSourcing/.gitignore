@@ -1,0 +1,4 @@
+# Local state, caches, raw downloaded audio masters, and ledgers must stay out of Git.
+local_state/
+__pycache__/
+*.pyc
