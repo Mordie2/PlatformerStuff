@@ -3,6 +3,11 @@ using UnityEngine;
 
 namespace TreeClimb
 {
+    /// <summary>
+    /// Drives periodic aimed shots for shooting enemies (Wasps) using pooled EnemyProjectiles.
+    /// Executes at order -30 (after PlatformEnemy) and remains silent while the player is below
+    /// SkyEntryY so lookahead shooters cannot fire into the forest or canopy biomes.
+    /// </summary>
     [DefaultExecutionOrder(-30), DisallowMultipleComponent, RequireComponent(typeof(PlatformEnemy))]
     public class PlatformEnemyShooter : MonoBehaviour
     {
@@ -41,10 +46,14 @@ namespace TreeClimb
         }
         public void Configure(EnemyProjectile prefab, float interval, float speed, float lifetime, float size, float distance)
         {
-            projectilePrefab = prefab; fireInterval = Mathf.Max(0.1f, interval);
-            projectileSpeed = Mathf.Max(0.1f, speed); projectileLifetime = Mathf.Max(0.1f, lifetime);
-            projectileSize = Mathf.Max(0.05f, size); maximumShootingDistance = Mathf.Max(0f, distance);
-            stopped = false; ShotsFired = 0;
+            projectilePrefab = prefab;
+            fireInterval = Mathf.Max(0.1f, interval);
+            projectileSpeed = Mathf.Max(0.1f, speed);
+            projectileLifetime = Mathf.Max(0.1f, lifetime);
+            projectileSize = Mathf.Max(0.05f, size);
+            maximumShootingDistance = Mathf.Max(0f, distance);
+            stopped = false;
+            ShotsFired = 0;
             Initialize();
         }
         void FixedUpdate()
@@ -110,7 +119,7 @@ namespace TreeClimb
         {
             if (projectiles.Count == 0) return;
             clearScratch.Clear();
-            foreach (var p in projectiles) clearScratch.Add(p);
+            foreach (var projectile in projectiles) clearScratch.Add(projectile);
             for (int i = 0; i < clearScratch.Count; i++)
                 if (clearScratch[i] != null) clearScratch[i].Despawn();
             clearScratch.Clear();

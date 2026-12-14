@@ -21,6 +21,11 @@ namespace TreeClimb
         public int targetFrameRate;
     }
 
+    /// <summary>
+    /// Central visual-quality profile manager (Low, Medium, High). Scales particle density,
+    /// branch bend VFX, scenery shader detail, and mobile URP renderScale without ever
+    /// altering physics, jump trajectories, or procedural generation.
+    /// </summary>
     public static class ClimbQualitySettings
     {
         const string PrefKey = "TreeClimb.QualityLevel";

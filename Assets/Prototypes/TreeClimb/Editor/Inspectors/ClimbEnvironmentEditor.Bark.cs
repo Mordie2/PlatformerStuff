@@ -31,8 +31,8 @@ public partial class ClimbEnvironmentEditor
         }
 
         if (Section(ref baseOpen, "Base Appearance")) DrawBark(data);
-        var b = data.FindProperty("barkVariation");
-        if (b == null)
+        var barkProperty = data.FindProperty("barkVariation");
+        if (barkProperty == null)
         {
             EditorGUILayout.HelpBox("Create or assign a profile to configure bark variation.", MessageType.Info);
             return;
@@ -40,49 +40,51 @@ public partial class ClimbEnvironmentEditor
 
         if (Section(ref tilesOpen, "Texture Variation"))
         {
-            Field(b, "enabled", "Enable variation");
-            Seed(b, "seed");
-            Field(b, "variationMode", "Variation mode");
-            if (b.FindPropertyRelative("variationMode").enumValueIndex == (int)BarkVariationMode.ContinuousGrain)
-                Field(b, "baseGrainStrength", "Base grain strength");
-            Field(b, "length", "Average length");
-            Field(b, "randomness", "Length randomness");
-            Field(b, "blendDistance", "Blend distance");
-            Field(b, "transitionSoftness", "Transition softness");
-            Field(b, "organicBoundaryStrength", "Organic boundary");
-            if (b.FindPropertyRelative("organicBoundaryStrength").floatValue > 0.001f)
-                Field(b, "transitionNoiseScale", "Transition noise scale");
-            Field(b, "offsetRandomness", "Horizontal jitter");
-            Field(b, "repeatRandomness", "Repeat jitter");
-            Field(b, "colourVariation", "Colour variation");
-            Field(b, "preventImmediateRepeats", "Prevent repeats");
+            Field(barkProperty, "enabled", "Enable variation");
+            Seed(barkProperty, "seed");
+            Field(barkProperty, "variationMode", "Variation mode");
+            if (barkProperty.FindPropertyRelative("variationMode").enumValueIndex == (int)BarkVariationMode.ContinuousGrain)
+                Field(barkProperty, "baseGrainStrength", "Base grain strength");
+            Field(barkProperty, "length", "Average length");
+            Field(barkProperty, "randomness", "Length randomness");
+            Field(barkProperty, "blendDistance", "Blend distance");
+            Field(barkProperty, "transitionSoftness", "Transition softness");
+            Field(barkProperty, "organicBoundaryStrength", "Organic boundary");
+            if (barkProperty.FindPropertyRelative("organicBoundaryStrength").floatValue > 0.001f)
+                Field(barkProperty, "transitionNoiseScale", "Transition noise scale");
+            Field(barkProperty, "offsetRandomness", "Horizontal jitter");
+            Field(barkProperty, "repeatRandomness", "Repeat jitter");
+            Field(barkProperty, "colourVariation", "Colour variation");
+            Field(barkProperty, "preventImmediateRepeats", "Prevent repeats");
             EditorGUILayout.HelpBox("For seamless transitions, match brightness, contrast and vertical groove scale across bark textures, keep Horizontal jitter low, or switch to Continuous Grain when mixing contrasting artwork.", MessageType.None);
-            Entries(b.FindPropertyRelative("tiles"), "texture");
+            Entries(barkProperty.FindPropertyRelative("tiles"), "texture");
         }
         if (Section(ref detailsOpen, "Detail Overlays"))
         {
-            Field(b, "details", "Enable details");
-            Seed(b, "detailSeed");
-            Field(b, "density");
-            Field(b, "minimumSpacing", "Min. spacing");
-            Field(b, "horizontalDistribution", "Horizontal spread");
-            Field(b, "scaleRange");
-            Field(b, "opacityRange");
-            Field(b, "rotationRange");
-            Field(b, "maxVisible", "Maximum visible");
-            Field(b, "edgePadding");
-            Field(b, "fadeDistance");
-            Entries(b.FindPropertyRelative("overlays"), "detail");
+            Field(barkProperty, "details", "Enable details");
+            Seed(barkProperty, "detailSeed");
+            Field(barkProperty, "density");
+            Field(barkProperty, "minimumSpacing", "Min. spacing");
+            Field(barkProperty, "horizontalDistribution", "Horizontal spread");
+            Field(barkProperty, "scaleRange");
+            Field(barkProperty, "opacityRange");
+            Field(barkProperty, "rotationRange");
+            Field(barkProperty, "maxVisible", "Maximum visible");
+            Field(barkProperty, "edgePadding");
+            Field(barkProperty, "fadeDistance");
+            Entries(barkProperty.FindPropertyRelative("overlays"), "detail");
         }
         if (Section(ref regionsOpen, "Height Variation"))
         {
-            Field(b, "heightVariation", "Enable regions");
+            Field(barkProperty, "heightVariation", "Enable regions");
             EditorGUILayout.HelpBox("Values multiply the base settings. White and 1 inherit the base. Starts are sorted by height. Scores exclude bonuses.", MessageType.Info);
-            Entries(b.FindPropertyRelative("regions"), "region");
+            Entries(barkProperty.FindPropertyRelative("regions"), "region");
         }
         if (previewWindow && Section(ref diagnosticsOpen, "Preview and Diagnostics"))
             previewWindow.DrawBarkPreview(((SceneryProfile)data.targetObject).barkVariation);
     }
+
+    enum ListAction { None, MoveUp, MoveDown, Duplicate, Remove }
 
     static bool Section(ref bool open, string label)
     {
@@ -92,17 +94,17 @@ public partial class ClimbEnvironmentEditor
 
     static void Field(SerializedProperty entry, string name, string label = null)
     {
-        var p = entry.FindPropertyRelative(name);
-        EditorGUILayout.PropertyField(p, new GUIContent(label ?? p.displayName, p.tooltip), true);
+        var property = entry.FindPropertyRelative(name);
+        EditorGUILayout.PropertyField(property, new GUIContent(label ?? property.displayName, property.tooltip), true);
     }
 
-    static void Seed(SerializedProperty b, string name)
+    static void Seed(SerializedProperty barkProperty, string name)
     {
         EditorGUILayout.BeginHorizontal();
-        var p = b.FindPropertyRelative(name);
-        EditorGUILayout.PropertyField(p, new GUIContent("Seed"));
+        var property = barkProperty.FindPropertyRelative(name);
+        EditorGUILayout.PropertyField(property, new GUIContent("Seed"));
         if (GUILayout.Button("Randomize", EditorStyles.miniButton, GUILayout.Width(76)))
-            p.intValue = Guid.NewGuid().GetHashCode();
+            property.intValue = Guid.NewGuid().GetHashCode();
         EditorGUILayout.EndHorizontal();
     }
 
@@ -115,9 +117,9 @@ public partial class ClimbEnvironmentEditor
 
     static void Entries(SerializedProperty list, string kind)
     {
-        bool region = kind == "region";
+        bool isRegion = kind == "region";
         float total = 0;
-        if (!region)
+        if (!isRegion)
         {
             for (int i = 0; i < list.arraySize; i++) total += BaseWeight(list.GetArrayElementAtIndex(i));
             if (total <= 0)
@@ -132,14 +134,14 @@ public partial class ClimbEnvironmentEditor
             EditorGUILayout.BeginVertical(EditorStyles.helpBox);
             EditorGUILayout.BeginHorizontal();
             active.boolValue = EditorGUILayout.Toggle(active.boolValue, GUILayout.Width(16));
-            if (!region)
+            if (!isRegion)
             {
                 var tex = item.FindPropertyRelative("texture");
                 tex.objectReferenceValue = EditorGUILayout.ObjectField(tex.objectReferenceValue, typeof(Texture2D), false,
                     GUILayout.Width(42), GUILayout.Height(42));
             }
             item.isExpanded = EditorGUILayout.Foldout(item.isExpanded, name.stringValue, true);
-            if (!region)
+            if (!isRegion)
             {
                 float chance = total > 0 ? BaseWeight(item) / total : 0;
                 GUILayout.Label(chance.ToString("P0"), EditorStyles.miniLabel, GUILayout.Width(42));
@@ -148,11 +150,11 @@ public partial class ClimbEnvironmentEditor
             if (item.isExpanded)
             {
                 Field(item, "displayName", "Name");
-                if (region)
+                if (isRegion)
                 {
                     Field(item, "startHeight");
-                    float y = item.FindPropertyRelative("startHeight").floatValue;
-                    EditorGUILayout.LabelField($"Approx. {Mathf.Max(0, y) * 100:N0} height points at production scale", EditorStyles.miniLabel);
+                    float startHeight = item.FindPropertyRelative("startHeight").floatValue;
+                    EditorGUILayout.LabelField($"Approx. {Mathf.Max(0, startHeight) * 100:N0} height points at production scale", EditorStyles.miniLabel);
                     Field(item, "transition", "Blend distance");
                     Field(item, "tint");
                     Field(item, "grain");
@@ -180,28 +182,32 @@ public partial class ClimbEnvironmentEditor
                     }
                 }
                 EditorGUILayout.BeginHorizontal();
-                int action = 0;
+                var action = ListAction.None;
                 using (new EditorGUI.DisabledScope(i == 0))
-                    if (GUILayout.Button("Up", EditorStyles.miniButton)) action = -1;
+                    if (GUILayout.Button("Up", EditorStyles.miniButton)) action = ListAction.MoveUp;
                 using (new EditorGUI.DisabledScope(i == list.arraySize - 1))
-                    if (GUILayout.Button("Down", EditorStyles.miniButton)) action = 1;
-                if (GUILayout.Button("Duplicate", EditorStyles.miniButton)) action = 2;
-                if (GUILayout.Button("Remove", EditorStyles.miniButton)) action = 3;
+                    if (GUILayout.Button("Down", EditorStyles.miniButton)) action = ListAction.MoveDown;
+                if (GUILayout.Button("Duplicate", EditorStyles.miniButton)) action = ListAction.Duplicate;
+                if (GUILayout.Button("Remove", EditorStyles.miniButton)) action = ListAction.Remove;
                 EditorGUILayout.EndHorizontal();
-                if (action != 0)
+                if (action != ListAction.None)
                 {
-                    if (action == 2) list.InsertArrayElementAtIndex(i);
-                    else if (action == 3) list.DeleteArrayElementAtIndex(i);
-                    else list.MoveArrayElement(i, i + action);
+                    switch (action)
+                    {
+                        case ListAction.MoveUp: list.MoveArrayElement(i, i - 1); break;
+                        case ListAction.MoveDown: list.MoveArrayElement(i, i + 1); break;
+                        case ListAction.Duplicate: list.InsertArrayElementAtIndex(i); break;
+                        case ListAction.Remove: list.DeleteArrayElementAtIndex(i); break;
+                    }
                     EditorGUILayout.EndVertical();
                     return;
                 }
             }
-            if (!region && active.boolValue)
+            if (!isRegion && active.boolValue)
             {
-                var tex = item.FindPropertyRelative("texture").objectReferenceValue as Texture2D;
-                if (!tex) EditorGUILayout.HelpBox("Assign artwork to include this entry.", MessageType.Warning);
-                else if (kind == "texture" && (tex.wrapModeU != TextureWrapMode.Repeat || tex.wrapModeV != TextureWrapMode.Repeat))
+                var texture = item.FindPropertyRelative("texture").objectReferenceValue as Texture2D;
+                if (!texture) EditorGUILayout.HelpBox("Assign artwork to include this entry.", MessageType.Warning);
+                else if (kind == "texture" && (texture.wrapModeU != TextureWrapMode.Repeat || texture.wrapModeV != TextureWrapMode.Repeat))
                     EditorGUILayout.HelpBox("Set both wrap axes to Repeat to avoid smeared edges.", MessageType.Warning);
             }
             EditorGUILayout.EndVertical();
@@ -210,7 +216,7 @@ public partial class ClimbEnvironmentEditor
         {
             int index = list.arraySize++;
             var added = list.GetArrayElementAtIndex(index);
-            if (region) added.boxedValue = new BarkRegion();
+            if (isRegion) added.boxedValue = new BarkRegion();
             else if (kind == "texture") added.boxedValue = new BarkTile();
             else added.boxedValue = new BarkDetail();
             added.isExpanded = true;

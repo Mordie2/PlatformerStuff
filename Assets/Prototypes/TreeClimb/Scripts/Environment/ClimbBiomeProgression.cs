@@ -67,25 +67,25 @@ namespace TreeClimb
         public float shooterRampAltitude;
         public float initialSkyShooterScale;
 
-        public static ClimbBiomeSnapshot FromEnvironment(ClimbEnvironment env, BiomeEnemyProgressionSettings settings)
+        public static ClimbBiomeSnapshot FromEnvironment(ClimbEnvironment environment, BiomeEnemyProgressionSettings settings)
         {
             settings?.EnsureDefaults();
-            Vector2 heights = env != null
-                ? env.EffectiveCanopyHeights
+            Vector2 heights = environment != null
+                ? environment.EffectiveCanopyHeights
                 : (settings != null ? settings.fallbackCanopyHeights : new Vector2(500f, 600f));
 
             float startY = heights.x;
             float endY = Mathf.Max(startY + 1f, heights.y);
-            float frac = settings != null ? Mathf.Clamp01(settings.skyEntryThresholdFraction) : 1f;
-            float skyY = Mathf.Lerp(startY, endY, frac);
-            float grace = settings != null ? Mathf.Max(0f, settings.shooterGraceAltitude) : 25f;
+            float skyEntryFraction = settings != null ? Mathf.Clamp01(settings.skyEntryThresholdFraction) : 1f;
+            float skyY = Mathf.Lerp(startY, endY, skyEntryFraction);
+            float graceAltitude = settings != null ? Mathf.Max(0f, settings.shooterGraceAltitude) : 25f;
 
             return new ClimbBiomeSnapshot
             {
                 canopyStartY = startY,
                 canopyEndY = endY,
                 skyEntryY = skyY,
-                shooterUnlockY = skyY + grace,
+                shooterUnlockY = skyY + graceAltitude,
                 requireSkyForShooters = settings == null || settings.requireSkyBiomeForShooters,
                 enforceShootingCorridorSkyOnly = settings == null || settings.enforceShootingCorridorSkyOnly,
                 preserveLowerBiomeDensity = settings == null || settings.preserveLowerBiomeEnemyDensity,
@@ -126,8 +126,8 @@ namespace TreeClimb
                 rampScale = 1f;
                 return true;
             }
-            float t = Mathf.Clamp01((branchWorldY - shooterUnlockY) / shooterRampAltitude);
-            rampScale = Mathf.Lerp(initialSkyShooterScale, 1f, t);
+            float rampProgress = Mathf.Clamp01((branchWorldY - shooterUnlockY) / shooterRampAltitude);
+            rampScale = Mathf.Lerp(initialSkyShooterScale, 1f, rampProgress);
             return true;
         }
 
@@ -138,22 +138,22 @@ namespace TreeClimb
             out Vector3 filteredWeights,
             out float filteredChance)
         {
-            float sx = Mathf.Max(0f, rawWeights.x);
-            float my = Mathf.Max(0f, rawWeights.y);
-            float sh = Mathf.Max(0f, rawWeights.z);
+            float staticWeight = Mathf.Max(0f, rawWeights.x);
+            float movingWeight = Mathf.Max(0f, rawWeights.y);
+            float shootingWeight = Mathf.Max(0f, rawWeights.z);
 
             if (IsShooterNaturallyEligible(branchWorldY, out float rampScale))
             {
-                filteredWeights = new Vector3(sx, my, sh * rampScale);
+                filteredWeights = new Vector3(staticWeight, movingWeight, shootingWeight * rampScale);
                 filteredChance = Mathf.Clamp01(rawChance);
                 return;
             }
 
-            float rawTotal = sx + my + sh;
-            float nonShooter = sx + my;
-            filteredWeights = new Vector3(sx, my, 0f);
-            if (preserveLowerBiomeDensity && rawTotal > 0.0001f && sh > 0f)
-                filteredChance = Mathf.Clamp01(rawChance) * (nonShooter / rawTotal);
+            float rawTotal = staticWeight + movingWeight + shootingWeight;
+            float nonShooterWeight = staticWeight + movingWeight;
+            filteredWeights = new Vector3(staticWeight, movingWeight, 0f);
+            if (preserveLowerBiomeDensity && rawTotal > 0.0001f && shootingWeight > 0f)
+                filteredChance = Mathf.Clamp01(rawChance) * (nonShooterWeight / rawTotal);
             else
                 filteredChance = Mathf.Clamp01(rawChance);
         }

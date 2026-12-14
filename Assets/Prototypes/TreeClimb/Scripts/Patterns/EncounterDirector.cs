@@ -4,6 +4,11 @@ using UnityEngine;
 
 namespace TreeClimb
 {
+    /// <summary>
+    /// Selects when and which procedural encounter pattern starts based on score pacing,
+    /// biome eligibility, recovery cadence, and optional debug/practice overrides.
+    /// Uses caller-supplied deterministic PRNG streams and reuses candidate lists to avoid allocations.
+    /// </summary>
     public sealed class EncounterDirector
     {
         readonly List<PatternDefinition> eligibleCandidates = new List<PatternDefinition>(16);

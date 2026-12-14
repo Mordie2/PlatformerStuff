@@ -5,6 +5,11 @@ using UnityEngine;
 
 namespace TreeClimb
 {
+    /// <summary>
+    /// Synthesizes deterministic, reachability-validated sequences of PlannedPlatformSlots
+    /// for EncounterDirector patterns. Uses caller-provided PRNG streams, a fixed retryBudget
+    /// (never wall-clock branching; timer is telemetry-only), and reusable working buffers.
+    /// </summary>
     public sealed class PatternPlanner
     {
         readonly List<PlannedPlatformSlot> workingSlots = new List<PlannedPlatformSlot>(16);

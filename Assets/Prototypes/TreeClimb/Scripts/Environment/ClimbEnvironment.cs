@@ -10,6 +10,11 @@ namespace TreeClimb
         FullColor = 1
     }
 
+    /// <summary>
+    /// Renders the parallax forest/canopy/sky backdrop and pooled procedural tree-trunk strips.
+    /// Executes in both Edit Mode and Play Mode so Scenery View and Artist Tools preview the
+    /// exact runtime shaders, height progression, and bark variation bands.
+    /// </summary>
     [ExecuteAlways, DefaultExecutionOrder(100)]
     public partial class ClimbEnvironment : MonoBehaviour
     {
@@ -265,68 +270,68 @@ namespace TreeClimb
 
         private void ApplyVisualSettings()
         {
-            SceneryProfile p = sceneryProfile;
-            if (p != null) p.atmosphere?.ApplyStyle(forest);
+            SceneryProfile profile = sceneryProfile;
+            if (profile != null) profile.atmosphere?.ApplyStyle(forest);
             float quality = SceneryQuality;
             forest.SetFloat(SceneryQualityId, quality);
             bark.SetFloat(SceneryQualityId, quality);
 
             // Bark
-            bark.SetTexture(MainTexId, p != null ? p.barkTexture : barkTexture);
-            bark.SetColor(BarkDarkId, p != null ? p.barkShadow : barkShadow);
-            bark.SetColor(BarkLightId, p != null ? p.barkLight : barkLight);
-            bark.SetColor(BarkTintId, p != null ? p.barkTint : barkTint);
-            bark.SetFloat(DetailId, p != null ? p.barkDetail : barkDetail);
-            bark.SetFloat(BarkShadeStrengthId, p != null ? p.barkShadeStrength : barkShadeStrength);
-            bark.SetFloat(BarkModeId, (float)(p != null ? p.barkMode : barkMode));
+            bark.SetTexture(MainTexId, profile != null ? profile.barkTexture : barkTexture);
+            bark.SetColor(BarkDarkId, profile != null ? profile.barkShadow : barkShadow);
+            bark.SetColor(BarkLightId, profile != null ? profile.barkLight : barkLight);
+            bark.SetColor(BarkTintId, profile != null ? profile.barkTint : barkTint);
+            bark.SetFloat(DetailId, profile != null ? profile.barkDetail : barkDetail);
+            bark.SetFloat(BarkShadeStrengthId, profile != null ? profile.barkShadeStrength : barkShadeStrength);
+            bark.SetFloat(BarkModeId, (float)(profile != null ? profile.barkMode : barkMode));
 
             // Forest textures
             forest.EnableKeyword("CLIMB_FOREST");
-            forest.SetTexture(FarId, p != null ? p.farForest : farForest);
-            forest.SetTexture(MiddleId, p != null ? p.middleForest : middleForest);
-            forest.SetTexture(NearId, p != null ? p.nearForest : nearForest);
+            forest.SetTexture(FarId, profile != null ? profile.farForest : farForest);
+            forest.SetTexture(MiddleId, profile != null ? profile.middleForest : middleForest);
+            forest.SetTexture(NearId, profile != null ? profile.nearForest : nearForest);
 
             // Texture modes
-            forest.SetFloat(FarModeId, (float)(p != null ? p.farMode : farMode));
-            forest.SetFloat(MiddleModeId, (float)(p != null ? p.middleMode : middleMode));
-            forest.SetFloat(NearModeId, (float)(p != null ? p.nearMode : nearMode));
+            forest.SetFloat(FarModeId, (float)(profile != null ? profile.farMode : farMode));
+            forest.SetFloat(MiddleModeId, (float)(profile != null ? profile.middleMode : middleMode));
+            forest.SetFloat(NearModeId, (float)(profile != null ? profile.nearMode : nearMode));
 
             // Forest palette
-            SetForestColor(FarColorId, p != null ? p.farColor : farColor);
-            SetForestColor(MidColorId, p != null ? p.middleColor : middleColor);
-            SetForestColor(NearColorId, p != null ? p.nearColor : nearColor);
+            SetForestColor(FarColorId, profile != null ? profile.farColor : farColor);
+            SetForestColor(MidColorId, profile != null ? profile.middleColor : middleColor);
+            SetForestColor(NearColorId, profile != null ? profile.nearColor : nearColor);
 
             // Sky and sunlight
-            SetForestColor(LowSkyId, p != null ? p.lowerSky : lowerSky);
-            SetForestColor(HighSkyId, p != null ? p.canopySky : canopySky);
-            SetForestColor(SunId, p != null ? p.sunlight : sunlight);
+            SetForestColor(LowSkyId, profile != null ? profile.lowerSky : lowerSky);
+            SetForestColor(HighSkyId, profile != null ? profile.canopySky : canopySky);
+            SetForestColor(SunId, profile != null ? profile.sunlight : sunlight);
 
             // Layer transformations
-            forest.SetVector(ParallaxId, p != null ? p.parallax : parallax);
-            forest.SetVector(RepeatsId, p != null ? p.layerRepeatHeight : layerRepeatHeight);
-            forest.SetFloat(DensityId, p != null ? p.vegetationDensity : vegetationDensity);
-            forest.SetFloat(ForestTintStrengthId, p != null ? p.forestTintStrength : forestTintStrength);
-            forest.SetFloat(UVBendId, p != null ? p.forestDistortion : forestDistortion);
+            forest.SetVector(ParallaxId, profile != null ? profile.parallax : parallax);
+            forest.SetVector(RepeatsId, profile != null ? profile.layerRepeatHeight : layerRepeatHeight);
+            forest.SetFloat(DensityId, profile != null ? profile.vegetationDensity : vegetationDensity);
+            forest.SetFloat(ForestTintStrengthId, profile != null ? profile.forestTintStrength : forestTintStrength);
+            forest.SetFloat(UVBendId, profile != null ? profile.forestDistortion : forestDistortion);
 
             // Height progression
             Vector2 heights = EffectiveCanopyHeights;
             forest.SetVector(CanopyId, new Vector4(heights.x, Mathf.Max(heights.x + 1f, heights.y), 0f, 0f));
-            forest.SetVector(LowerLayerOpacityId, p != null ? p.lowerLayerOpacity : lowerLayerOpacity);
-            forest.SetVector(CanopyLayerOpacityId, p != null ? p.canopyLayerOpacity : canopyLayerOpacity);
+            forest.SetVector(LowerLayerOpacityId, profile != null ? profile.lowerLayerOpacity : lowerLayerOpacity);
+            forest.SetVector(CanopyLayerOpacityId, profile != null ? profile.canopyLayerOpacity : canopyLayerOpacity);
 
-            bool usePalette = p != null ? p.useCanopyPalette : useCanopyPalette;
+            bool usePalette = profile != null ? profile.useCanopyPalette : useCanopyPalette;
             forest.SetFloat(CanopyPaletteEnabledId, usePalette ? 1f : 0f);
-            SetForestColor(CanopyFarColorId, p != null ? p.canopyFarColor : canopyFarColor);
-            SetForestColor(CanopyMiddleColorId, p != null ? p.canopyMiddleColor : canopyMiddleColor);
-            SetForestColor(CanopyNearColorId, p != null ? p.canopyNearColor : canopyNearColor);
+            SetForestColor(CanopyFarColorId, profile != null ? profile.canopyFarColor : canopyFarColor);
+            SetForestColor(CanopyMiddleColorId, profile != null ? profile.canopyMiddleColor : canopyMiddleColor);
+            SetForestColor(CanopyNearColorId, profile != null ? profile.canopyNearColor : canopyNearColor);
 
             // Lighting
-            forest.SetFloat(SunStrengthId, p != null ? p.sunlightIntensity : sunlightIntensity);
-            forest.SetFloat(TopShadeId, p != null ? p.topShading : topShading);
-            forest.SetFloat(SkyGradientStrengthId, p != null ? p.skyGradientStrength : skyGradientStrength);
+            forest.SetFloat(SunStrengthId, profile != null ? profile.sunlightIntensity : sunlightIntensity);
+            forest.SetFloat(TopShadeId, profile != null ? profile.topShading : topShading);
+            forest.SetFloat(SkyGradientStrengthId, profile != null ? profile.skyGradientStrength : skyGradientStrength);
 
             // Near vegetation exclusion zone
-            Vector2 fade = p != null ? p.nearLayerFade : nearLayerFade;
+            Vector2 fade = profile != null ? profile.nearLayerFade : nearLayerFade;
             float fadeStart = Mathf.Max(0f, fade.x);
             forest.SetVector(NearFadeId, new Vector4(fadeStart, Mathf.Max(fadeStart + 0.01f, fade.y), 0f, 0f));
 
@@ -342,37 +347,42 @@ namespace TreeClimb
         }
 
         static readonly int[] stripTriangles = BuildIndices();
+
         static int[] BuildIndices()
         {
             var indices = new int[6 * TrunkProfile.Subdivisions];
             for (int i = 0; i < TrunkProfile.Subdivisions; i++)
             {
-                int v = 2 * i, t = 6 * i;
-                indices[t] = v; indices[t+1] = v+2; indices[t+2] = v+1;
-                indices[t+3] = v+1; indices[t+4] = v+2; indices[t+5] = v+3;
+                int vertexBase = 2 * i;
+                int indexBase = 6 * i;
+                indices[indexBase] = vertexBase;
+                indices[indexBase + 1] = vertexBase + 2;
+                indices[indexBase + 2] = vertexBase + 1;
+                indices[indexBase + 3] = vertexBase + 1;
+                indices[indexBase + 4] = vertexBase + 2;
+                indices[indexBase + 5] = vertexBase + 3;
             }
             return indices;
         }
-        void BuildStrip(Mesh mesh, int index)
+
+        void BuildStrip(Mesh mesh, int stripIndex)
         {
+            float repeatHeight = Mathf.Max(2f, EffectiveBarkRepeatHeight);
             for (int i = 0; i <= TrunkProfile.Subdivisions; i++)
             {
-                int row = index * TrunkProfile.Subdivisions + i;
+                int row = stripIndex * TrunkProfile.Subdivisions + i;
                 var edges = trunk.Row(row);
-                float y = row * trunk.RowHeight;
-                vertices[2*i] = new Vector3(edges.x, y, 0);
-                vertices[2*i+1] = new Vector3(edges.y, y, 0);
-                float v = y / Mathf.Max(
-                    2f,
-                    EffectiveBarkRepeatHeight
-                );
-                uvs[i*2] = new Vector2(0, v);
-                uvs[i*2+1] = new Vector2(1, v);
+                float worldY = row * trunk.RowHeight;
+                vertices[2 * i] = new Vector3(edges.x, worldY, 0);
+                vertices[2 * i + 1] = new Vector3(edges.y, worldY, 0);
+                float vCoord = worldY / repeatHeight;
+                uvs[2 * i] = new Vector2(0, vCoord);
+                uvs[2 * i + 1] = new Vector2(1, vCoord);
             }
-            bool fresh = mesh.vertexCount == 0;
+            bool isFreshMesh = mesh.vertexCount == 0;
             mesh.vertices = vertices;
             mesh.uv = uvs;
-            if (fresh) mesh.triangles = stripTriangles;
+            if (isFreshMesh) mesh.triangles = stripTriangles;
             mesh.RecalculateBounds();
         }
         Transform CreateRenderer(string label, Mesh mesh, Material material, int order)
@@ -416,19 +426,22 @@ namespace TreeClimb
         void OnDrawGizmos()
         {
             if (!showGenerationGizmos || viewCamera == null) return;
-            float half = viewCamera.orthographicSize + 2;
-            int start = Mathf.FloorToInt((viewCamera.transform.position.y-half)/trunk.RowHeight);
-            int end = Mathf.CeilToInt((viewCamera.transform.position.y+half)/trunk.RowHeight);
-            for (int i=start; i<end; i++)
+            float halfViewHeight = viewCamera.orthographicSize + 2f;
+            int startRow = Mathf.FloorToInt((viewCamera.transform.position.y - halfViewHeight) / trunk.RowHeight);
+            int endRow = Mathf.CeilToInt((viewCamera.transform.position.y + halfViewHeight) / trunk.RowHeight);
+            for (int row = startRow; row < endRow; row++)
             {
-                var a = trunk.Row(i); var b = trunk.Row(i+1);
-                float y=i*trunk.RowHeight, next=y+trunk.RowHeight;
-                Gizmos.color=Color.green;
-                Gizmos.DrawLine(new Vector3(a.x,y),new Vector3(b.x,next));
-                Gizmos.DrawLine(new Vector3(a.y,y),new Vector3(b.y,next));
-                Gizmos.color=Color.cyan;
-                Gizmos.DrawLine(new Vector3((a.x+a.y)/2,y),new Vector3((b.x+b.y)/2,next));
-                if (i % TrunkProfile.Subdivisions == 0) Gizmos.DrawLine(new Vector3(a.x,y),new Vector3(a.y,y));
+                var currentEdges = trunk.Row(row);
+                var nextEdges = trunk.Row(row + 1);
+                float y = row * trunk.RowHeight;
+                float nextY = y + trunk.RowHeight;
+                Gizmos.color = Color.green;
+                Gizmos.DrawLine(new Vector3(currentEdges.x, y), new Vector3(nextEdges.x, nextY));
+                Gizmos.DrawLine(new Vector3(currentEdges.y, y), new Vector3(nextEdges.y, nextY));
+                Gizmos.color = Color.cyan;
+                Gizmos.DrawLine(new Vector3((currentEdges.x + currentEdges.y) * 0.5f, y), new Vector3((nextEdges.x + nextEdges.y) * 0.5f, nextY));
+                if (row % TrunkProfile.Subdivisions == 0)
+                    Gizmos.DrawLine(new Vector3(currentEdges.x, y), new Vector3(currentEdges.y, y));
             }
         }
 

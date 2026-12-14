@@ -59,8 +59,13 @@ namespace TreeClimb
         internal float Weight(Texture2D texture)
         {
             if (weights != null)
-                foreach (var w in weights)
-                    if (w != null && w.texture == texture) return Mathf.Clamp(w.multiplier, 0, 5);
+            {
+                foreach (var entry in weights)
+                {
+                    if (entry != null && entry.texture == texture)
+                        return Mathf.Clamp(entry.multiplier, 0, 5);
+                }
+            }
             return 1;
         }
     }
@@ -73,6 +78,11 @@ namespace TreeClimb
         ContinuousGrain = 1
     }
 
+    /// <summary>
+    /// Deterministic, random-access procedural bark variation and detail overlay placement.
+    /// Evaluates band boundaries, tile selection, regional tints, and surface details purely from
+    /// world height and seed hashes so preview and runtime stay identical and independent of gameplay RNG.
+    /// </summary>
     [Serializable]
     public sealed class BarkVariation
     {
@@ -124,76 +134,95 @@ namespace TreeClimb
         public bool heightVariation;
         public BarkRegion[] regions = Array.Empty<BarkRegion>();
 
-        // Independent, random-access streams. No UnityEngine.Random state or traversal history.
+        // Stateless hash-based PRNG (Murmur-style finalizer) returning [0, 1).
+        // Independent of UnityEngine.Random and traversal history so any height can be sampled randomly.
         static float Roll(int seed, int index, int stream)
         {
             unchecked
             {
-                uint h = (uint)seed ^ (uint)index * 0x9e3779b9u ^ (uint)stream * 0x85ebca6bu;
-                h = (h ^ (h >> 16)) * 0x7feb352du;
-                h = (h ^ (h >> 15)) * 0x846ca68bu;
-                return ((h ^ (h >> 16)) >> 8) * (1f / 16777216);
+                uint hash = (uint)seed ^ (uint)index * 0x9e3779b9u ^ (uint)stream * 0x85ebca6bu;
+                hash = (hash ^ (hash >> 16)) * 0x7feb352du;
+                hash = (hash ^ (hash >> 15)) * 0x846ca68bu;
+                return ((hash ^ (hash >> 16)) >> 8) * (1f / 16777216);
             }
         }
 
         public readonly struct RegionMix
         {
-            public readonly BarkRegion from, to;
+            public readonly BarkRegion from;
+            public readonly BarkRegion to;
             public readonly float amount;
-            public RegionMix(BarkRegion a, BarkRegion b, float t) { from = a; to = b; amount = t; }
+
+            public RegionMix(BarkRegion previousRegion, BarkRegion currentRegion, float blendAmount)
+            {
+                from = previousRegion;
+                to = currentRegion;
+                amount = blendAmount;
+            }
+
             public Color Tint => Color.Lerp(from?.tint ?? Color.white, to?.tint ?? Color.white, amount);
             public float Grain => Mathf.Lerp(from?.grain ?? 1, to?.grain ?? 1, amount);
             public float Density => Mathf.Lerp(from?.density ?? 1, to?.density ?? 1, amount);
             public float Scale => Mathf.Lerp(from?.scale ?? 1, to?.scale ?? 1, amount);
-            public float Weight(Texture2D tex) => Mathf.Lerp(from?.Weight(tex) ?? 1, to?.Weight(tex) ?? 1, amount);
+            public float Weight(Texture2D texture) => Mathf.Lerp(from?.Weight(texture) ?? 1, to?.Weight(texture) ?? 1, amount);
         }
 
-        public RegionMix Region(float y)
+        public RegionMix Region(float worldY)
         {
             if (!heightVariation || regions == null) return default;
-            BarkRegion a = null, b = null;
-            float next = float.PositiveInfinity;
-            foreach (var r in regions)
+            BarkRegion previousRegion = null;
+            BarkRegion activeRegion = null;
+            float nextRegionStart = float.PositiveInfinity;
+            foreach (var region in regions)
             {
-                if (r == null || !r.enabled || !float.IsFinite(r.startHeight)) continue;
-                if (r.startHeight > y) next = Mathf.Min(next, r.startHeight);
-                else if (b == null || r.startHeight >= b.startHeight)
+                if (region == null || !region.enabled || !float.IsFinite(region.startHeight)) continue;
+                if (region.startHeight > worldY)
                 {
-                    if (b != null && r.startHeight > b.startHeight) a = b;
-                    b = r;
+                    nextRegionStart = Mathf.Min(nextRegionStart, region.startHeight);
                 }
-                else if (a == null || r.startHeight >= a.startHeight) a = r;
+                else if (activeRegion == null || region.startHeight >= activeRegion.startHeight)
+                {
+                    if (activeRegion != null && region.startHeight > activeRegion.startHeight)
+                        previousRegion = activeRegion;
+                    activeRegion = region;
+                }
+                else if (previousRegion == null || region.startHeight >= previousRegion.startHeight)
+                {
+                    previousRegion = region;
+                }
             }
-            if (b == null) return default;
-            float transition = float.IsFinite(b.transition) ? Mathf.Max(.01f, b.transition) : .01f;
-            float duration = Mathf.Min(transition, next - b.startHeight);
-            return new RegionMix(a, b, Mathf.SmoothStep(0, 1, (y - b.startHeight) / duration));
+            if (activeRegion == null) return default;
+            float transitionHeight = float.IsFinite(activeRegion.transition) ? Mathf.Max(.01f, activeRegion.transition) : .01f;
+            float clampedDuration = Mathf.Min(transitionHeight, nextRegionStart - activeRegion.startHeight);
+            return new RegionMix(previousRegion, activeRegion, Mathf.SmoothStep(0, 1, (worldY - activeRegion.startHeight) / clampedDuration));
         }
 
-        static float Weight(BarkArtwork art, float y, RegionMix region)
+        static float Weight(BarkArtwork artwork, float worldY, RegionMix region)
         {
-            if (art == null || !art.Valid) return 0;
-            if (art is BarkDetail d && d.limitHeight &&
-                (y < Mathf.Min(d.heightRange.x, d.heightRange.y) || y > Mathf.Max(d.heightRange.x, d.heightRange.y))) return 0;
-            return Mathf.Min(art.weight, 1e12f) * region.Weight(art.texture);
+            if (artwork == null || !artwork.Valid) return 0;
+            if (artwork is BarkDetail detail && detail.limitHeight &&
+                (worldY < Mathf.Min(detail.heightRange.x, detail.heightRange.y) ||
+                 worldY > Mathf.Max(detail.heightRange.x, detail.heightRange.y)))
+                return 0;
+            return Mathf.Min(artwork.weight, 1e12f) * region.Weight(artwork.texture);
         }
 
-        static T Pick<T>(T[] items, float y, RegionMix region, float roll) where T : BarkArtwork
+        static T Pick<T>(T[] items, float worldY, RegionMix region, float roll) where T : BarkArtwork
         {
             if (items == null) return null;
-            float total = 0;
-            foreach (var entry in items) total += Weight(entry, y, region);
-            if (!(total > 0)) return null;
-            float target = total * roll;
-            T last = null;
+            float totalWeight = 0;
+            foreach (var entry in items) totalWeight += Weight(entry, worldY, region);
+            if (!(totalWeight > 0)) return null;
+            float remaining = totalWeight * roll;
+            T lastValid = null;
             foreach (var entry in items)
             {
-                float w = Weight(entry, y, region);
-                if (w <= 0) continue;
-                last = entry;
-                if ((target -= w) < 0) return entry;
+                float entryWeight = Weight(entry, worldY, region);
+                if (entryWeight <= 0) continue;
+                lastValid = entry;
+                if ((remaining -= entryWeight) < 0) return entry;
             }
-            return last;
+            return lastValid;
         }
 
         public bool HasTiles
@@ -201,31 +230,42 @@ namespace TreeClimb
             get
             {
                 if (enabled && tiles != null)
-                    foreach (var t in tiles) if (t != null && t.Valid) return true;
+                {
+                    foreach (var tile in tiles)
+                    {
+                        if (tile != null && tile.Valid) return true;
+                    }
+                }
                 return false;
             }
         }
 
-        // Snap each band start to an existing silhouette row. Jitter stays below half a cell.
-        int Rows(float step) => Mathf.Max(4, Mathf.RoundToInt((float.IsFinite(length) ? Mathf.Clamp(length, 2, 64) : 13) / step));
-        public int StartRow(int index, float step)
+        // Snap each band start to an existing trunk silhouette row. Jitter stays below half a cell.
+        int RowsPerBand(float rowHeight) =>
+            Mathf.Max(4, Mathf.RoundToInt((float.IsFinite(length) ? Mathf.Clamp(length, 2, 64) : 13) / rowHeight));
+
+        public int StartRow(int bandIndex, float rowHeight)
         {
-            int rows = Rows(step);
-            int spread = Mathf.FloorToInt(rows * Mathf.Clamp(randomness, 0, .7f) * .5f);
-            return index * rows + Mathf.RoundToInt((2 * Roll(seed, index, 1) - 1) * spread);
+            int rowsPerBand = RowsPerBand(rowHeight);
+            int maxJitterRows = Mathf.FloorToInt(rowsPerBand * Mathf.Clamp(randomness, 0, .7f) * .5f);
+            return bandIndex * rowsPerBand + Mathf.RoundToInt((2 * Roll(seed, bandIndex, 1) - 1) * maxJitterRows);
         }
 
-        public int Band(float y, float step)
+        public int Band(float worldY, float rowHeight)
         {
-            int n = Mathf.FloorToInt(y / (step * Rows(step)));
-            if (y < StartRow(n, step) * step) return n - 1;
-            return y >= StartRow(n + 1, step) * step ? n + 1 : n;
+            int approximateBand = Mathf.FloorToInt(worldY / (rowHeight * RowsPerBand(rowHeight)));
+            if (worldY < StartRow(approximateBand, rowHeight) * rowHeight) return approximateBand - 1;
+            return worldY >= StartRow(approximateBand + 1, rowHeight) * rowHeight ? approximateBand + 1 : approximateBand;
         }
 
-        public float BandMidpoint(int n, float step) => (StartRow(n, step) + StartRow(n + 1, step)) * (.5f * step);
+        public float BandMidpoint(int bandIndex, float rowHeight) =>
+            (StartRow(bandIndex, rowHeight) + StartRow(bandIndex + 1, rowHeight)) * (.5f * rowHeight);
 
-        public float BlendLength(int n, float step) => Mathf.Clamp(float.IsFinite(blendDistance) ? blendDistance : 10, .1f,
-            (StartRow(n + 1, step) - StartRow(n, step)) * step);
+        public float BlendLength(int bandIndex, float rowHeight) =>
+            Mathf.Clamp(
+                float.IsFinite(blendDistance) ? blendDistance : 10,
+                .1f,
+                (StartRow(bandIndex + 1, rowHeight) - StartRow(bandIndex, rowHeight)) * rowHeight);
 
         public static float SmootherStep(float t)
         {
@@ -233,15 +273,16 @@ namespace TreeClimb
             return t * t * t * (t * (t * 6f - 15f) + 10f);
         }
 
+        // Packed into _BarkBlendParams: x=softness, y=organicBoundary, z=noiseScale, w=continuousBaseGrain.
         public Vector4 BlendParameters()
         {
             float softness = float.IsFinite(transitionSoftness) ? Mathf.Clamp(transitionSoftness, .15f, 1f) : .65f;
-            float organic = float.IsFinite(organicBoundaryStrength) ? Mathf.Clamp01(organicBoundaryStrength) : .65f;
+            float organicStrength = float.IsFinite(organicBoundaryStrength) ? Mathf.Clamp01(organicBoundaryStrength) : .65f;
             float noiseScale = float.IsFinite(transitionNoiseScale) ? Mathf.Clamp(transitionNoiseScale, .25f, 3f) : 1f;
             float baseStrength = variationMode == BarkVariationMode.ContinuousGrain && float.IsFinite(baseGrainStrength)
                 ? Mathf.Clamp(baseGrainStrength, 0f, .9f)
                 : 0f;
-            return new Vector4(softness, organic, noiseScale, baseStrength);
+            return new Vector4(softness, organicStrength, noiseScale, baseStrength);
         }
 
         public struct Sample
@@ -251,75 +292,94 @@ namespace TreeClimb
             public Color tint;
         }
 
-        BarkTile Choose(int n, float step, int stream)
+        BarkTile ChooseTile(int bandIndex, float rowHeight, int stream)
         {
-            float y = BandMidpoint(n, step);
-            return Pick(tiles, y, Region(y), Roll(seed, n, stream));
+            float midpointY = BandMidpoint(bandIndex, rowHeight);
+            return Pick(tiles, midpointY, Region(midpointY), Roll(seed, bandIndex, stream));
         }
 
-        public Sample Evaluate(int n, float step)
+        public Sample Evaluate(int bandIndex, float rowHeight)
         {
-            var tile = enabled ? Choose(n, step, 2) : null;
-            if (tile != null && preventImmediateRepeats && Choose(n - 1, step, 2)?.texture == tile.texture)
-                tile = Choose(n, step, 3);
+            var tile = enabled ? ChooseTile(bandIndex, rowHeight, 2) : null;
+            if (tile != null && preventImmediateRepeats && ChooseTile(bandIndex - 1, rowHeight, 2)?.texture == tile.texture)
+                tile = ChooseTile(bandIndex, rowHeight, 3);
             if (tile == null) return new Sample { uv = new Vector4(0, 1, 1, 0), tint = Color.white };
-            float shift = tile.horizontalOffset + (Roll(seed, n, 4) * 2 - 1) * Mathf.Clamp(offsetRandomness, 0, .5f);
-            float repeat = Mathf.Clamp(tile.repeatMultiplier, .5f, 2) *
-                (1 + (Roll(seed, n, 5) * 2 - 1) * Mathf.Clamp(repeatRandomness, 0, .3f));
+            float horizontalShift = tile.horizontalOffset + (Roll(seed, bandIndex, 4) * 2 - 1) * Mathf.Clamp(offsetRandomness, 0, .5f);
+            float verticalRepeat = Mathf.Clamp(tile.repeatMultiplier, .5f, 2) *
+                (1 + (Roll(seed, bandIndex, 5) * 2 - 1) * Mathf.Clamp(repeatRandomness, 0, .3f));
             return new Sample
             {
                 tile = tile,
-                uv = new Vector4(shift, 1 / repeat, Mathf.Clamp(tile.grainMultiplier, 0, 2), 0),
-                tint = tile.tint * (1 + (Roll(seed, n, 6) * 2 - 1) * Mathf.Clamp(colourVariation, 0, .2f))
+                uv = new Vector4(horizontalShift, 1 / verticalRepeat, Mathf.Clamp(tile.grainMultiplier, 0, 2), 0),
+                tint = tile.tint * (1 + (Roll(seed, bandIndex, 6) * 2 - 1) * Mathf.Clamp(colourVariation, 0, .2f))
             };
         }
 
         public float Pitch => 1.5f * (float.IsFinite(minimumSpacing) ? Mathf.Clamp(minimumSpacing, .5f, 12) : 1.65f);
+
         public struct Placement
         {
             public BarkDetail art;
-            public Vector2 position, size;
-            public float angle, radiusY;
+            public Vector2 position;
+            public Vector2 size;
+            public float angle;
+            public float radiusY;
             public Color colour;
         }
 
-        float Range(Vector2 limits, int n, int stream) => Mathf.Lerp(limits.x, limits.y, Roll(detailSeed, n, stream));
+        float RollRange(Vector2 limits, int slotIndex, int stream) =>
+            Mathf.Lerp(limits.x, limits.y, Roll(detailSeed, slotIndex, stream));
 
-        public bool Place(int n, TrunkProfile trunk, out Placement p)
+        public bool Place(int slotIndex, TrunkProfile trunk, out Placement placement)
         {
-            p = default;
+            placement = default;
             if (!details) return false;
-            float y = (n + .5f + (Roll(detailSeed, n, 1) - .5f) / 3) * Pitch;
-            var region = Region(y);
-            if (Roll(detailSeed, n, 2) >= Mathf.Clamp01(density * region.Density)) return false;
-            var d = Pick(overlays, y, region, Roll(detailSeed, n, 3));
-            if (d == null) return false;
-            float w = Mathf.Clamp(Range(scaleRange, n, 4) * Range(d.scale, n, 5) * region.Scale, .05f, 4);
-            float h = w * d.texture.height / d.texture.width;
-            float angle = Range(rotationRange, n, 6);
-            if (!float.IsFinite(w) || !float.IsFinite(angle)) return false;
-            float c = Mathf.Abs(Mathf.Cos(angle * Mathf.Deg2Rad)), s = Mathf.Abs(Mathf.Sin(angle * Mathf.Deg2Rad));
-            float rx = (w * c + h * s) * .5f, ry = (h * c + w * s) * .5f;
-            float fit = Mathf.Min(1, Pitch * .33f / ry);
-            ry *= fit;
-            // Intersect all piecewise-linear trunk rows touched by the rotated rectangle.
-            float left = float.NegativeInfinity, right = float.PositiveInfinity;
-            int last = Mathf.CeilToInt((y + ry) / trunk.RowHeight);
-            for (int i = Mathf.FloorToInt((y - ry) / trunk.RowHeight); i <= last; i++)
+            float worldY = (slotIndex + .5f + (Roll(detailSeed, slotIndex, 1) - .5f) / 3) * Pitch;
+            var region = Region(worldY);
+            if (Roll(detailSeed, slotIndex, 2) >= Mathf.Clamp01(density * region.Density)) return false;
+            var detail = Pick(overlays, worldY, region, Roll(detailSeed, slotIndex, 3));
+            if (detail == null) return false;
+
+            float width = Mathf.Clamp(RollRange(scaleRange, slotIndex, 4) * RollRange(detail.scale, slotIndex, 5) * region.Scale, .05f, 4);
+            float height = width * detail.texture.height / detail.texture.width;
+            float angleDegrees = RollRange(rotationRange, slotIndex, 6);
+            if (!float.IsFinite(width) || !float.IsFinite(angleDegrees)) return false;
+
+            // Compute axis-aligned bounding half-extents of the rotated overlay quad.
+            float cosAngle = Mathf.Abs(Mathf.Cos(angleDegrees * Mathf.Deg2Rad));
+            float sinAngle = Mathf.Abs(Mathf.Sin(angleDegrees * Mathf.Deg2Rad));
+            float halfExtentX = (width * cosAngle + height * sinAngle) * .5f;
+            float halfExtentY = (height * cosAngle + width * sinAngle) * .5f;
+            float fitScale = Mathf.Min(1, Pitch * .33f / halfExtentY);
+            halfExtentY *= fitScale;
+
+            // Intersect all piecewise-linear trunk rows touched by the rotated rectangle so the overlay stays inside the bark silhouette.
+            float trunkLeft = float.NegativeInfinity;
+            float trunkRight = float.PositiveInfinity;
+            int lastRow = Mathf.CeilToInt((worldY + halfExtentY) / trunk.RowHeight);
+            for (int row = Mathf.FloorToInt((worldY - halfExtentY) / trunk.RowHeight); row <= lastRow; row++)
             {
-                var e = trunk.Row(i);
-                left = Mathf.Max(left, e.x);
-                right = Mathf.Min(right, e.y);
+                var rowEdges = trunk.Row(row);
+                trunkLeft = Mathf.Max(trunkLeft, rowEdges.x);
+                trunkRight = Mathf.Min(trunkRight, rowEdges.y);
             }
-            float half = (right - left) * .5f - Mathf.Clamp(edgePadding, 0, .5f);
-            if (half <= .025f) return false;
-            fit = Mathf.Min(fit, half / rx);
-            float x = (left + right) * .5f + (Roll(detailSeed, n, 7) * 2 - 1) *
-                (half - rx * fit) * Mathf.Clamp01(horizontalDistribution);
-            Color tint = d.tint * region.Tint;
-            tint.a = Mathf.Clamp01(d.tint.a * Range(opacityRange, n, 8) * Range(d.opacity, n, 9));
-            p = new Placement { art = d, position = new Vector2(x, y), angle = angle,
-                size = new Vector2(w, h) * fit, radiusY = ry, colour = tint };
+            float availableHalfWidth = (trunkRight - trunkLeft) * .5f - Mathf.Clamp(edgePadding, 0, .5f);
+            if (availableHalfWidth <= .025f) return false;
+
+            fitScale = Mathf.Min(fitScale, availableHalfWidth / halfExtentX);
+            float worldX = (trunkLeft + trunkRight) * .5f + (Roll(detailSeed, slotIndex, 7) * 2 - 1) *
+                (availableHalfWidth - halfExtentX * fitScale) * Mathf.Clamp01(horizontalDistribution);
+            Color tint = detail.tint * region.Tint;
+            tint.a = Mathf.Clamp01(detail.tint.a * RollRange(opacityRange, slotIndex, 8) * RollRange(detail.opacity, slotIndex, 9));
+            placement = new Placement
+            {
+                art = detail,
+                position = new Vector2(worldX, worldY),
+                angle = angleDegrees,
+                size = new Vector2(width, height) * fitScale,
+                radiusY = halfExtentY,
+                colour = tint
+            };
             return tint.a > 0;
         }
     }

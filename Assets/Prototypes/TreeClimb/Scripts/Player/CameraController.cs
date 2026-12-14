@@ -2,6 +2,11 @@ using UnityEngine;
 
 namespace TreeClimb
 {
+    /// <summary>
+    /// Smoothly follows the player vertically with dead-zone damping, keeps minimum world-space
+    /// framing across portrait and landscape aspect ratios, supports fixed-step external driving
+    /// for deterministic multi-speed simulations, and temporarily zooms for death cinematics.
+    /// </summary>
     [RequireComponent(typeof(Camera))]
     public class CameraController : MonoBehaviour
     {
@@ -12,17 +17,34 @@ namespace TreeClimb
         [Min(0f)] public float verticalDeadZone = 0.6f;
         [Min(1f)] public float minimumHalfHeight = 7f;
         [Min(1f)] public float minimumHalfWidth = 5.5f;
-        float velocity;
-        Camera viewCamera;
-        float cachedAspect = -1f, cachedMinHeight = -1f, cachedMinWidth = -1f;
 
+        internal bool FixedFollowManagedExternally { get; set; }
+
+        Camera viewCamera;
         Vector3 startingPosition;
+        Vector3 focusStart;
+        Vector3 focusEnd;
+        float verticalVelocity;
+        float cachedAspect = -1f;
+        float cachedMinHeight = -1f;
+        float cachedMinWidth = -1f;
+        float originalSize;
+        float closeSize;
+        int lastFixedStepFrame = -1;
         bool capturedStart;
         bool focusing;
-        Vector3 focusStart, focusEnd;
-        float originalSize, closeSize;
-        int lastFixedStepFrame = -1;
-        internal bool FixedFollowManagedExternally { get; set; }
+
+        void Awake()
+        {
+            viewCamera = GetComponent<Camera>();
+        }
+
+        void LateUpdate()
+        {
+            if (FixedFollowManagedExternally || lastFixedStepFrame == Time.frameCount) return;
+            StepFollow(Time.deltaTime);
+        }
+
         public void CaptureStart()
         {
             if (capturedStart) return;
@@ -30,11 +52,12 @@ namespace TreeClimb
             startingPosition = transform.position;
             viewCamera = GetComponent<Camera>();
         }
+
         public void ResetRun()
         {
             CaptureStart();
             EndDeathFocus();
-            velocity = 0f;
+            verticalVelocity = 0f;
             lastFixedStepFrame = -1;
             transform.position = startingPosition;
             SyncOrthoSize();
@@ -65,9 +88,10 @@ namespace TreeClimb
             SyncOrthoSize();
         }
 
-        void Awake()
+        internal void StepFixedFollow(float deltaTime)
         {
-            viewCamera = GetComponent<Camera>();
+            lastFixedStepFrame = Time.frameCount;
+            StepFollow(deltaTime);
         }
 
         void SyncOrthoSize()
@@ -84,19 +108,7 @@ namespace TreeClimb
             }
         }
 
-        internal void StepFixedFollow(float dt)
-        {
-            lastFixedStepFrame = Time.frameCount;
-            StepFollow(dt);
-        }
-
-        void LateUpdate()
-        {
-            if (FixedFollowManagedExternally || lastFixedStepFrame == Time.frameCount) return;
-            StepFollow(Time.deltaTime);
-        }
-
-        void StepFollow(float dt)
+        void StepFollow(float deltaTime)
         {
             if (focusing) return;
             using (ClimbProfilerMarkers.CameraUpdate.Auto())
@@ -104,6 +116,8 @@ namespace TreeClimb
                 SyncOrthoSize();
                 if (!player.IsAlive || player.IsPaused) return;
                 float currentY = transform.position.y;
+                // Automated/batch runs read Rigidbody2D.position directly so interpolation lag
+                // never creates frame-rate-dependent camera drift across 1x..8x timeScale.
                 float playerY = FixedFollowManagedExternally && player.Body != null
                     ? player.Body.position.y
                     : player.transform.position.y;
@@ -115,8 +129,8 @@ namespace TreeClimb
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 if (player.DebugFlying) followTime = Mathf.Min(followTime, .05f);
 #endif
-                float y = Mathf.SmoothDamp(currentY, targetY, ref velocity, followTime, float.PositiveInfinity, Mathf.Max(0.0001f, dt));
-                transform.position = new Vector3(0f, y, -10f);
+                float nextY = Mathf.SmoothDamp(currentY, targetY, ref verticalVelocity, followTime, float.PositiveInfinity, Mathf.Max(0.0001f, deltaTime));
+                transform.position = new Vector3(0f, nextY, -10f);
             }
         }
     }

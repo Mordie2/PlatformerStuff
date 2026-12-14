@@ -52,7 +52,7 @@ namespace TreeClimb
             }
         }
 
-        void RefreshBark(float y, float half, float offset)
+        void RefreshBark(float logicalCenterY, float halfViewHeight, float previewOffset)
         {
             int quality = SceneryQuality;
             var config = sceneryProfile && quality > 0 ? sceneryProfile.barkVariation : null;
@@ -64,71 +64,80 @@ namespace TreeClimb
                 if (varying)
                 {
                     bark.EnableKeyword("CLIMB_BARK_BLEND");
-                    var baseTex = sceneryProfile && sceneryProfile.barkTexture ? sceneryProfile.barkTexture : Texture2D.grayTexture;
-                    bark.SetTexture(BaseBarkTex, baseTex);
+                    var baseTexture = sceneryProfile && sceneryProfile.barkTexture ? sceneryProfile.barkTexture : Texture2D.grayTexture;
+                    bark.SetTexture(BaseBarkTex, baseTexture);
                     bark.SetVector(BlendParamsId, config.BlendParameters());
                 }
-                else bark.DisableKeyword("CLIMB_BARK_BLEND");
+                else
+                {
+                    bark.DisableKeyword("CLIMB_BARK_BLEND");
+                }
             }
             if (varying)
             {
                 block ??= new MaterialPropertyBlock();
-                float step = trunk.RowHeight;
-                int first = config.Band(y - half, step), last = config.Band(y + half, step);
-                EnsureStrips(last - first + 1);
-                for (int i = first; i <= last; i++)
+                float rowHeight = trunk.RowHeight;
+                int firstBand = config.Band(logicalCenterY - halfViewHeight, rowHeight);
+                int lastBand = config.Band(logicalCenterY + halfViewHeight, rowHeight);
+                EnsureStrips(lastBand - firstBand + 1);
+                for (int bandIndex = firstBand; bandIndex <= lastBand; bandIndex++)
                 {
-                    var slot = strips[(i % strips.Count + strips.Count) % strips.Count];
-                    if (dirty || slot.index != i)
+                    var slot = strips[(bandIndex % strips.Count + strips.Count) % strips.Count];
+                    if (dirty || slot.index != bandIndex)
                     {
-                        BuildBand(slot, config, i, step);
-                        slot.index = i;
+                        BuildBand(slot, config, bandIndex, rowHeight);
+                        slot.index = bandIndex;
                     }
-                    if (dirty || lastOffset != offset || !slot.renderer.enabled)
-                        slot.renderer.transform.localPosition = new Vector3(0, -offset, 1);
+                    if (dirty || lastOffset != previewOffset || !slot.renderer.enabled)
+                        slot.renderer.transform.localPosition = new Vector3(0, -previewOffset, 1);
                 }
                 foreach (var strip in strips)
                 {
-                    bool show = strip.index >= first && strip.index <= last;
-                    if (strip.renderer.enabled != show) strip.renderer.enabled = show;
+                    bool shouldShow = strip.index >= firstBand && strip.index <= lastBand;
+                    if (strip.renderer.enabled != shouldShow) strip.renderer.enabled = shouldShow;
                 }
             }
             else
             {
                 // In the legacy Inspector preview only the forest used to follow the offset.
                 // Details need the exact same logical rows as the bark underneath them.
-                float shift = config != null && config.details ? offset : 0;
-                RefreshOriginal(y - offset + shift, half, shift);
+                float barkOffset = config != null && config.details ? previewOffset : 0;
+                RefreshOriginal(logicalCenterY - previewOffset + barkOffset, halfViewHeight, barkOffset);
             }
-            RefreshDetails(config, quality, y, half, offset);
-            lastOffset = offset;
+            RefreshDetails(config, quality, logicalCenterY, halfViewHeight, previewOffset);
+            lastOffset = previewOffset;
         }
 
-        void BuildBand(Strip strip, BarkVariation config, int n, float step)
+        void BuildBand(Strip strip, BarkVariation config, int bandIndex, float rowHeight)
         {
-            int first = config.StartRow(n, step), last = config.StartRow(n + 1, step);
+            int firstRow = config.StartRow(bandIndex, rowHeight);
+            int lastRow = config.StartRow(bandIndex + 1, rowHeight);
             bandVertices.Clear();
             bandUV.Clear();
             bandColours.Clear();
             bandIndices.Clear();
-            float repeat = Mathf.Max(2, EffectiveBarkRepeatHeight);
-            for (int row = first; row <= last; row++)
+            float repeatHeight = Mathf.Max(2, EffectiveBarkRepeatHeight);
+            for (int row = firstRow; row <= lastRow; row++)
             {
-                float y = row * step;
+                float worldY = row * rowHeight;
                 Vector2 edges = trunk.Row(row);
-                int v = bandVertices.Count;
-                bandVertices.Add(new Vector3(edges.x, y));
-                bandVertices.Add(new Vector3(edges.y, y));
-                bandUV.Add(new Vector2(0, y / repeat));
-                bandUV.Add(new Vector2(1, y / repeat));
-                var region = config.Region(y);
-                Color colour = region.Tint;
-                colour.a = Mathf.Clamp(region.Grain, 0, 2);
-                bandColours.Add(colour);
-                bandColours.Add(colour);
-                if (row == last) continue;
-                bandIndices.Add(v); bandIndices.Add(v+2); bandIndices.Add(v+1);
-                bandIndices.Add(v+1); bandIndices.Add(v+2); bandIndices.Add(v+3);
+                int vertexStart = bandVertices.Count;
+                bandVertices.Add(new Vector3(edges.x, worldY));
+                bandVertices.Add(new Vector3(edges.y, worldY));
+                bandUV.Add(new Vector2(0, worldY / repeatHeight));
+                bandUV.Add(new Vector2(1, worldY / repeatHeight));
+                var region = config.Region(worldY);
+                Color vertexColour = region.Tint;
+                vertexColour.a = Mathf.Clamp(region.Grain, 0, 2);
+                bandColours.Add(vertexColour);
+                bandColours.Add(vertexColour);
+                if (row == lastRow) continue;
+                bandIndices.Add(vertexStart);
+                bandIndices.Add(vertexStart + 2);
+                bandIndices.Add(vertexStart + 1);
+                bandIndices.Add(vertexStart + 1);
+                bandIndices.Add(vertexStart + 2);
+                bandIndices.Add(vertexStart + 3);
             }
             Mesh mesh = strip.mesh;
             mesh.Clear();
@@ -137,19 +146,20 @@ namespace TreeClimb
             mesh.SetColors(bandColours);
             mesh.SetTriangles(bandIndices, 0);
 
-            var a = config.Evaluate(n - 1, step);
-            var b = config.Evaluate(n, step);
-            a.uv.w = config.BandMidpoint(n - 1, step) / repeat;
-            b.uv.w = config.BandMidpoint(n, step) / repeat;
+            // Band N transitions from previous band (N - 1) into current band (N) over BlendLength.
+            var previousSample = config.Evaluate(bandIndex - 1, rowHeight);
+            var currentSample = config.Evaluate(bandIndex, rowHeight);
+            previousSample.uv.w = config.BandMidpoint(bandIndex - 1, rowHeight) / repeatHeight;
+            currentSample.uv.w = config.BandMidpoint(bandIndex, rowHeight) / repeatHeight;
             block.Clear();
-            var fallback = sceneryProfile.barkTexture ? sceneryProfile.barkTexture : Texture2D.grayTexture;
-            block.SetTexture(MainTexId, a.tile?.texture ?? fallback);
-            block.SetTexture(NextTex, b.tile?.texture ?? fallback);
-            block.SetVector(UvA, a.uv);
-            block.SetVector(UvB, b.uv);
-            block.SetVector(TintA, a.tint);
-            block.SetVector(TintB, b.tint);
-            block.SetVector(FadeId, new Vector4(first * step, 1 / config.BlendLength(n, step), 0, 0));
+            var fallbackTexture = sceneryProfile.barkTexture ? sceneryProfile.barkTexture : Texture2D.grayTexture;
+            block.SetTexture(MainTexId, previousSample.tile?.texture ?? fallbackTexture);
+            block.SetTexture(NextTex, currentSample.tile?.texture ?? fallbackTexture);
+            block.SetVector(UvA, previousSample.uv);
+            block.SetVector(UvB, currentSample.uv);
+            block.SetVector(TintA, previousSample.tint);
+            block.SetVector(TintB, currentSample.tint);
+            block.SetVector(FadeId, new Vector4(firstRow * rowHeight, 1 / config.BlendLength(bandIndex, rowHeight), 0, 0));
             strip.renderer.SetPropertyBlock(block);
         }
 
@@ -195,61 +205,61 @@ namespace TreeClimb
             }
         }
 
-        void RefreshDetails(BarkVariation config, int quality, float y, float half, float offset)
+        void RefreshDetails(BarkVariation config, int quality, float logicalCenterY, float halfViewHeight, float previewOffset)
         {
-            if (!dirty && lastDetailY == y && lastHalf == half && lastOffset == offset) return;
-            lastDetailY = y;
-            lastHalf = half;
-            bool show = config != null && config.details && config.overlays != null && config.overlays.Length > 0;
+            if (!dirty && lastDetailY == logicalCenterY && lastHalf == halfViewHeight && lastOffset == previewOffset) return;
+            lastDetailY = logicalCenterY;
+            lastHalf = halfViewHeight;
+            bool showDetails = config != null && config.details && config.overlays != null && config.overlays.Length > 0;
 #if UNITY_EDITOR
-            if (!Application.isPlaying && hidePreviewDetails) show = false;
+            if (!Application.isPlaying && hidePreviewDetails) showDetails = false;
 #endif
             ActiveBarkDetails = 0;
-            int capacity = show ? Mathf.Clamp(config.maxVisible, 1, quality == 1 ? 8 : 48) : 0;
+            int capacity = showDetails ? Mathf.Clamp(config.maxVisible, 1, quality == 1 ? 8 : 48) : 0;
             // Keep a world-anchored subset even when zoomed out beyond the budget.
-            if (show)
+            if (showDetails)
             {
                 float pitch = config.Pitch;
-                int stride = Mathf.Max(1, Mathf.CeilToInt((2 * half / pitch + 1) / capacity));
+                int stride = Mathf.Max(1, Mathf.CeilToInt((2 * halfViewHeight / pitch + 1) / capacity));
                 float span = pitch * stride;
-                int first = Mathf.FloorToInt((y - half) / span);
-                int last = Mathf.FloorToInt((y + half) / span);
-                first = Mathf.Max(first, last - capacity + 1);
-                int count = last - first + 1;
-                EnsureDetails(count);
-                for (int i = first; i < first + count; i++)
+                int firstSlot = Mathf.FloorToInt((logicalCenterY - halfViewHeight) / span);
+                int lastSlot = Mathf.FloorToInt((logicalCenterY + halfViewHeight) / span);
+                firstSlot = Mathf.Max(firstSlot, lastSlot - capacity + 1);
+                int visibleCount = lastSlot - firstSlot + 1;
+                EnsureDetails(visibleCount);
+                for (int i = firstSlot; i < firstSlot + visibleCount; i++)
                 {
-                    var slot = detailPool[(i % count + count) % count];
-                    int index = i * stride;
-                    bool moved = dirty || slot.index != index || lastOffset != offset;
-                    if (moved)
+                    var slot = detailPool[(i % visibleCount + visibleCount) % visibleCount];
+                    int worldSlotIndex = i * stride;
+                    bool needsRebuild = dirty || slot.index != worldSlotIndex || lastOffset != previewOffset;
+                    if (needsRebuild)
                     {
-                        slot.index = index;
-                        slot.valid = config.Place(index, trunk, out slot.placement);
+                        slot.index = worldSlotIndex;
+                        slot.valid = config.Place(worldSlotIndex, trunk, out slot.placement);
                         if (slot.valid)
                         {
-                            var p = slot.placement;
-                            slot.node.localPosition = new Vector3(p.position.x, p.position.y - offset, .99f);
-                            slot.node.localRotation = Quaternion.Euler(0, 0, p.angle);
-                            slot.node.localScale = new Vector3(p.size.x, p.size.y, 1);
+                            var placed = slot.placement;
+                            slot.node.localPosition = new Vector3(placed.position.x, placed.position.y - previewOffset, .99f);
+                            slot.node.localRotation = Quaternion.Euler(0, 0, placed.angle);
+                            slot.node.localScale = new Vector3(placed.size.x, placed.size.y, 1);
                         }
                     }
                     var placement = slot.placement;
-                    float inside = half - Mathf.Abs(y - placement.position.y);
-                    bool visible = slot.valid && inside > -placement.radiusY;
-                    if (slot.renderer.enabled != visible) slot.renderer.enabled = visible;
-                    if (visible) ActiveBarkDetails++;
-                    if (!slot.valid || (!visible && !moved)) continue;
-                    if (!moved && config.fadeDistance <= 0 && slot.renderer.HasPropertyBlock()) continue;
+                    float marginInsideView = halfViewHeight - Mathf.Abs(logicalCenterY - placement.position.y);
+                    bool isVisible = slot.valid && marginInsideView > -placement.radiusY;
+                    if (slot.renderer.enabled != isVisible) slot.renderer.enabled = isVisible;
+                    if (isVisible) ActiveBarkDetails++;
+                    if (!slot.valid || (!isVisible && !needsRebuild)) continue;
+                    if (!needsRebuild && config.fadeDistance <= 0 && slot.renderer.HasPropertyBlock()) continue;
                     Color tint = placement.colour;
                     if (config.fadeDistance > 0)
-                        tint.a *= Mathf.SmoothStep(0, 1, (inside + placement.radiusY) / config.fadeDistance);
+                        tint.a *= Mathf.SmoothStep(0, 1, (marginInsideView + placement.radiusY) / config.fadeDistance);
                     block.Clear();
                     block.SetTexture(MainTexId, placement.art.texture);
                     block.SetVector(TintA, tint);
                     slot.renderer.SetPropertyBlock(block);
                 }
-                capacity = count;
+                capacity = visibleCount;
             }
             for (int i = capacity; i < detailPool.Count; i++)
             {

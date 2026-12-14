@@ -6,9 +6,17 @@ namespace TreeClimb
 {
     public enum PlatformerControlMode { Keyboard, DeviceTilt, TouchButtons }
 
+    /// <summary>
+    /// Controls player horizontal steering (keyboard, touch, tilt, or automated agent),
+    /// screen wrapping, vertical bouncing, powerup flight/protection, and enemy knockback.
+    /// Captures pre-solver step bounds and velocity in FixedUpdate so landing and stomp checks
+    /// remain deterministic regardless of Physics2D contact resolution order.
+    /// </summary>
     [RequireComponent(typeof(Rigidbody2D), typeof(BoxCollider2D))]
     public class PlayerController : MonoBehaviour
     {
+        // --- Serialized Configuration ---
+
         [Min(0.1f)] public float moveSpeed = 6f;
         [Min(0.1f)] public float acceleration = 40f;
         [Min(0.1f)] public float deceleration = 48f;
@@ -26,13 +34,26 @@ namespace TreeClimb
         [Min(0f), Tooltip("Response per second; 0 disables smoothing.")]
         public float tiltSmoothing = 10f;
 
-        internal ClimbFeedback Feedback { get; set; }
+        [Header("Powerups")]
+        [Min(1f), Tooltip("Spring takeoff speed relative to a normal bounce. Height scales with its square.")]
+        public float springSpeedMultiplier = 1.35f;
+        [Min(0.1f)] public float rocketSpeed = 12f;
+        [Min(0.1f)] public float rocketDuration = 1.65f;
+        [Range(0f, 2f)] public float rocketSteeringMultiplier = 1f;
+        [Min(0f)] public float rocketExitProtection = 0.4f;
+
+        // --- Events ---
+
         public event System.Action<Vector2, float> BranchBounced;
         public event System.Action<Collider2D, Vector2, float, bool> PlatformBounced;
         public event System.Action<Vector2> SpringActivated;
         public event System.Action<ClimbPowerup, Vector2> PowerupActivated;
         public event System.Action<PlatformEnemy, Vector2, int> EnemyStomped;
         public event System.Action<PlatformEnemy, Vector2> EnemyKnockedBack;
+
+        // --- Public & Internal Properties ---
+
+        internal ClimbFeedback Feedback { get; set; }
         public IClimbInputSource ExternalInputSource { get; private set; }
         public Rigidbody2D Body { get; private set; }
         public BoxCollider2D PlayerShape => playerShape != null ? playerShape : (playerShape = GetComponent<BoxCollider2D>());
@@ -44,51 +65,8 @@ namespace TreeClimb
         public bool IsAlive { get; private set; }
         public bool HasBoost { get; private set; }
         public bool IsPaused { get; private set; }
-        [Header("Powerups")]
-        [Min(1f), Tooltip("Spring takeoff speed relative to a normal bounce. Height scales with its square.")]
-        public float springSpeedMultiplier = 1.35f;
-        [Min(0.1f)] public float rocketSpeed = 12f;
-        [Min(0.1f)] public float rocketDuration = 1.65f;
-        [Range(0f, 2f)] public float rocketSteeringMultiplier = 1f;
-        [Min(0f)] public float rocketExitProtection = 0.4f;
         public bool IsFlying => flightRemaining > 0f;
         public bool ProtectedFromEnemies => IsFlying || protectionRemaining > 0f;
-        float flightRemaining, protectionRemaining;
-        PlatformGenerator flightGenerator;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-        internal bool DebugFlying { get; private set; }
-        float debugTargetY, debugClimbSpeed;
-
-        internal void StartDebugSkip(float peak, float height, float duration, PlatformGenerator generator)
-        {
-            debugTargetY = (DebugFlying ? debugTargetY : Mathf.Max(peak, HighestY, Body.position.y)) + height;
-            debugClimbSpeed = (DebugFlying ? height : debugTargetY - Body.position.y) / duration;
-            DebugFlying = true;
-            flightGenerator = generator;
-            flightRemaining = duration;
-            knockbackUntil = 0f;
-            Feedback?.RocketStart();
-            ShowPowerup(ref powerupVisual, generator.DebugRocketSprite, Vector3.down, "Active rocket");
-        }
-
-        void AlignForLanding()
-        {
-            float highest = float.NegativeInfinity;
-            float x = Body.position.x;
-            foreach (Transform branch in flightGenerator.Platforms)
-            {
-                if (!branch || !branch.TryGetComponent<BoxCollider2D>(out var surface) || !surface.isActiveAndEnabled) continue;
-                Bounds bounds = surface.bounds;
-                if (bounds.max.y >= playerShape.bounds.min.y - .05f || bounds.max.y <= highest) continue;
-                highest = bounds.max.y;
-                x = bounds.center.x;
-            }
-            Teleport(new Vector2(Mathf.Clamp(x, -horizontalLimit, horizontalLimit), Body.position.y));
-        }
-#endif
-        SpriteRenderer powerupVisual, freezeVisual;
-        Vector2 pausedVelocity;
-        float pausedAngularVelocity, pausedAt;
         public float HighestY { get; private set; }
         public float LastBounceSpeed { get; private set; }
         public bool LastBouncedWasBreakable { get; private set; }
@@ -101,22 +79,47 @@ namespace TreeClimb
         public float JumpHeight => bounceSpeed * bounceSpeed / (2f * Gravity);
         public float Gravity => Mathf.Max(0.1f, Mathf.Abs(Physics2D.gravity.y) * gravityScale);
         public bool TiltAvailable => GravitySensor.current != null || Accelerometer.current != null;
-        float horizontalInput, smoothedTilt, neutralTilt;
-        float verticalSpeedBeforePhysics, knockbackUntil, enemyKnockbackCooldownUntil;
+        public Bounds StepStartBounds { get; private set; }
+        public Vector2 StepVelocity { get; private set; }
+        public float StepTime { get; private set; } = float.NegativeInfinity;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal bool DebugFlying { get; private set; }
+#endif
+
+        // --- Runtime State ---
+
+        static readonly ContactFilter2D defenceFilter = new ContactFilter2D { useTriggers = true };
         readonly HashSet<Collider2D> bouncedContacts = new HashSet<Collider2D>();
-        BoxCollider2D playerShape;
         readonly List<Collider2D> defenceOverlaps = new List<Collider2D>(8);
         readonly List<PlatformEnemy> contactEnemies = new List<PlatformEnemy>(2);
-        static readonly ContactFilter2D defenceFilter = new ContactFilter2D { useTriggers = true };
+
+        BoxCollider2D playerShape;
+        PlatformGenerator flightGenerator;
+        SpriteRenderer powerupVisual;
+        SpriteRenderer freezeVisual;
+        Sensor ownedSensor;
+
+        Vector2 pausedVelocity;
+        float pausedAngularVelocity;
+        float pausedAt;
+        float flightRemaining;
+        float protectionRemaining;
+        float horizontalInput;
+        float smoothedTilt;
+        float neutralTilt;
+        float verticalSpeedBeforePhysics;
+        float knockbackUntil;
+        float enemyKnockbackCooldownUntil;
         float feetBeforePhysics;
         float lastBounceFixedTime = float.NegativeInfinity;
         float lastStompFixedTime = float.NegativeInfinity;
         bool boostBeforeBounce;
-        public Bounds StepStartBounds { get; private set; }
-        public Vector2 StepVelocity { get; private set; }
-        public float StepTime { get; private set; } = float.NegativeInfinity;
-        bool touchLeft, touchRight;
-        Sensor ownedSensor;
+        bool touchLeft;
+        bool touchRight;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        float debugTargetY;
+        float debugClimbSpeed;
+#endif
 
         void Awake()
         {
@@ -259,29 +262,29 @@ namespace TreeClimb
             if (!IsAlive || IsPaused) return;
             HighestY = Mathf.Max(HighestY, Body.position.y);
             var velocity = Body.linearVelocity;
-            float delta = Time.fixedDeltaTime;
+            float deltaTime = Time.fixedDeltaTime;
             if (IsFlying)
             {
                 Body.gravityScale = 0f;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 if (DebugFlying)
                 {
-                    float remaining = debugTargetY - Body.position.y;
-                    velocity.y = Mathf.Min(debugClimbSpeed, Mathf.Max(0f, remaining) / delta);
-                    flightRemaining = 2f * delta;
-                    if (remaining <= .001f)
+                    float remainingHeight = debugTargetY - Body.position.y;
+                    velocity.y = Mathf.Min(debugClimbSpeed, Mathf.Max(0f, remainingHeight) / deltaTime);
+                    flightRemaining = 2f * deltaTime;
+                    if (remainingHeight <= .001f)
                     {
                         AlignForLanding();
                         velocity.x = 0f;
                         DebugFlying = false;
-                        flightRemaining = delta;
+                        flightRemaining = deltaTime;
                     }
                 }
                 else
 #endif
-                velocity.y = Mathf.MoveTowards(Mathf.Max(0f, velocity.y), rocketSpeed, rocketSpeed * 6f * delta);
-                flightGenerator.EnsureFlightCoverage(Body.position.y + velocity.y * delta);
-                flightRemaining = Mathf.Max(0f, flightRemaining - delta);
+                velocity.y = Mathf.MoveTowards(Mathf.Max(0f, velocity.y), rocketSpeed, rocketSpeed * 6f * deltaTime);
+                flightGenerator.EnsureFlightCoverage(Body.position.y + velocity.y * deltaTime);
+                flightRemaining = Mathf.Max(0f, flightRemaining - deltaTime);
                 if (!IsFlying)
                 {
                     protectionRemaining = rocketExitProtection;
@@ -292,14 +295,14 @@ namespace TreeClimb
             else
             {
                 Body.gravityScale = gravityScale;
-                protectionRemaining = Mathf.Max(0f, protectionRemaining - delta);
+                protectionRemaining = Mathf.Max(0f, protectionRemaining - deltaTime);
             }
             if (powerupVisual != null) powerupVisual.enabled = IsFlying;
             if (ExternalInputSource != null)
-                horizontalInput = Mathf.Clamp(ExternalInputSource.SampleHorizontalInput(this, delta), -1f, 1f);
-            float steering = IsFlying ? rocketSteeringMultiplier : 1f;
+                horizontalInput = Mathf.Clamp(ExternalInputSource.SampleHorizontalInput(this, deltaTime), -1f, 1f);
+            float steeringMultiplier = IsFlying ? rocketSteeringMultiplier : 1f;
             if (Time.fixedTime >= knockbackUntil)
-                velocity.x = Mathf.MoveTowards(velocity.x, horizontalInput * moveSpeed * steering + windStrength,
+                velocity.x = Mathf.MoveTowards(velocity.x, horizontalInput * moveSpeed * steeringMultiplier + windStrength,
                     (Mathf.Abs(horizontalInput) < 0.001f ? deceleration : acceleration) * Time.fixedDeltaTime);
             if (Mathf.Abs(Body.position.x) > horizontalLimit)
             {
@@ -312,6 +315,8 @@ namespace TreeClimb
                 }
             }
             Body.linearVelocity = velocity;
+            // Snapshot pre-solver vertical speed and collider bounds so TryBounce and CrossesTop
+            // inspect incoming motion before Unity's Physics2D solver modifies velocity.
             verticalSpeedBeforePhysics = velocity.y;
             if (playerShape == null) playerShape = GetComponent<BoxCollider2D>();
             Vector3 scale = transform.lossyScale;
@@ -423,15 +428,44 @@ namespace TreeClimb
         internal bool CrossesTop(Bounds target, Vector2 targetVelocity)
         {
             if (StepTime != Time.fixedTime || StepVelocity.y >= 0f) return false;
-            Vector2 travel = (StepVelocity - targetVelocity) * Time.fixedDeltaTime;
-            float gap = StepStartBounds.min.y - target.max.y;
+            Vector2 relativeTravel = (StepVelocity - targetVelocity) * Time.fixedDeltaTime;
+            float verticalGap = StepStartBounds.min.y - target.max.y;
             float tolerance = Physics2D.defaultContactOffset * 2f;
-            if (travel.y >= 0f || gap < -tolerance || gap > -travel.y + 0.001f) return false;
-            float dx = travel.x * Mathf.Clamp01(gap / -travel.y);
+            if (relativeTravel.y >= 0f || verticalGap < -tolerance || verticalGap > -relativeTravel.y + 0.001f) return false;
+            float horizontalTravelAtCrossing = relativeTravel.x * Mathf.Clamp01(verticalGap / -relativeTravel.y);
             float inset = StepStartBounds.size.x * 0.1f;
-            return Mathf.Min(StepStartBounds.max.x - inset + dx, target.max.x) -
-                Mathf.Max(StepStartBounds.min.x + inset + dx, target.min.x) > tolerance;
+            return Mathf.Min(StepStartBounds.max.x - inset + horizontalTravelAtCrossing, target.max.x) -
+                Mathf.Max(StepStartBounds.min.x + inset + horizontalTravelAtCrossing, target.min.x) > tolerance;
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal void StartDebugSkip(float peak, float height, float duration, PlatformGenerator generator)
+        {
+            debugTargetY = (DebugFlying ? debugTargetY : Mathf.Max(peak, HighestY, Body.position.y)) + height;
+            debugClimbSpeed = (DebugFlying ? height : debugTargetY - Body.position.y) / duration;
+            DebugFlying = true;
+            flightGenerator = generator;
+            flightRemaining = duration;
+            knockbackUntil = 0f;
+            Feedback?.RocketStart();
+            ShowPowerup(ref powerupVisual, generator.DebugRocketSprite, Vector3.down, "Active rocket");
+        }
+
+        void AlignForLanding()
+        {
+            float highestBranchTop = float.NegativeInfinity;
+            float landingX = Body.position.x;
+            foreach (Transform branch in flightGenerator.Platforms)
+            {
+                if (!branch || !branch.TryGetComponent<BoxCollider2D>(out var surface) || !surface.isActiveAndEnabled) continue;
+                Bounds bounds = surface.bounds;
+                if (bounds.max.y >= playerShape.bounds.min.y - .05f || bounds.max.y <= highestBranchTop) continue;
+                highestBranchTop = bounds.max.y;
+                landingX = bounds.center.x;
+            }
+            Teleport(new Vector2(Mathf.Clamp(landingX, -horizontalLimit, horizontalLimit), Body.position.y));
+        }
+#endif
         internal void StartRocket(Sprite sprite, PlatformGenerator generator)
         {
             flightGenerator = generator;

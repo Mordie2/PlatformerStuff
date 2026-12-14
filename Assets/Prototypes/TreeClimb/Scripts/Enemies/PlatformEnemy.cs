@@ -5,6 +5,11 @@ namespace TreeClimb
 {
     public enum PlatformEnemyType { Static, Moving, Shooting }
 
+    /// <summary>
+    /// Controls static, moving, and shooting enemies mounted on branches.
+    /// Executes at order -40 (after GameManager freeze ticks, before PlatformEnemyShooter).
+    /// Increments Generation on spawn, death, and disable so pooled projectiles can detect stale owners.
+    /// </summary>
     [DefaultExecutionOrder(-40)]
     [DisallowMultipleComponent, RequireComponent(typeof(BoxCollider2D))]
     public class PlatformEnemy : MonoBehaviour
@@ -74,18 +79,21 @@ namespace TreeClimb
         }
         public Vector2 PredictPositionAfter(float seconds)
         {
-            Vector2 cur = CurrentPhysicsBounds.center;
-            if (!IsAlive || IsFrozen || seconds <= 0f) return cur;
-            Vector2 deltaPlat = platformMover != null ? (platformMover.PredictPositionAfter(seconds) - platformMover.Body.position) : Vector2.zero;
-            if (Type != PlatformEnemyType.Moving || transform.parent == null) return cur + deltaPlat;
+            Vector2 currentCenter = CurrentPhysicsBounds.center;
+            if (!IsAlive || IsFrozen || seconds <= 0f) return currentCenter;
+            Vector2 platformDelta = platformMover != null
+                ? (platformMover.PredictPositionAfter(seconds) - platformMover.Body.position)
+                : Vector2.zero;
+            if (Type != PlatformEnemyType.Moving || transform.parent == null) return currentCenter + platformDelta;
             float range = ActualTravelRange;
-            if (range <= 0f) return cur + deltaPlat;
-            float speed = Mathf.Min(movementSpeed, Mathf.Min(StepStartBounds.size.x, StepStartBounds.size.y) * 0.5f / Time.fixedDeltaTime);
-            float futurePhase = Mathf.Repeat(phase + speed * seconds, range * 2f);
+            if (range <= 0f) return currentCenter + platformDelta;
+            float clampedSpeed = Mathf.Min(movementSpeed, Mathf.Min(StepStartBounds.size.x, StepStartBounds.size.y) * 0.5f / Time.fixedDeltaTime);
+            float futurePhase = Mathf.Repeat(phase + clampedSpeed * seconds, range * 2f);
             float offset = movementAxis == PlatformerMovementAxis.Horizontal
                 ? Mathf.PingPong(futurePhase + range * 0.5f, range) - range * 0.5f
                 : Mathf.PingPong(futurePhase, range);
             Vector3 worldOffset = (movementAxis == PlatformerMovementAxis.Horizontal ? Vector3.right : Vector3.up) * offset;
+            // TransformPoint uses the parent's current-step position, so add the parent's predicted future delta below.
             Vector2 predictedCenter = transform.parent.TransformPoint(originLocal + transform.parent.InverseTransformVector(worldOffset));
             if (shape != null) predictedCenter += (Vector2)transform.TransformVector(shape.offset);
             if (platformMover != null) predictedCenter += platformMover.PredictPositionAfter(seconds) - (platformMover.Body != null ? platformMover.Body.position : (Vector2)platformMover.transform.position);
@@ -134,16 +142,21 @@ namespace TreeClimb
         public void ConfigureMoving(PlatformerMovementAxis axis, float speed, float horizontal, float vertical, float bounce, int reward)
         {
             enemyType = PlatformEnemyType.Moving;
-            movementAxis = axis; movementSpeed = Mathf.Max(0f, speed);
-            horizontalTravelRange = Mathf.Max(0f, horizontal); verticalTravelRange = Mathf.Max(0f, vertical);
-            stompBounceStrength = Mathf.Max(0.1f, bounce); killScoreReward = Mathf.Max(0, reward);
+            movementAxis = axis;
+            movementSpeed = Mathf.Max(0f, speed);
+            horizontalTravelRange = Mathf.Max(0f, horizontal);
+            verticalTravelRange = Mathf.Max(0f, vertical);
+            stompBounceStrength = Mathf.Max(0.1f, bounce);
+            killScoreReward = Mathf.Max(0, reward);
             allocatedTravel = axis == PlatformerMovementAxis.Horizontal ? horizontalTravelRange : verticalTravelRange;
             CaptureOrigin();
         }
+
         public void ConfigureShooting(float bounce, int reward)
         {
             enemyType = PlatformEnemyType.Shooting;
-            stompBounceStrength = Mathf.Max(0.1f, bounce); killScoreReward = Mathf.Max(0, reward);
+            stompBounceStrength = Mathf.Max(0.1f, bounce);
+            killScoreReward = Mathf.Max(0, reward);
             CaptureOrigin();
         }
         internal Bounds CurrentPhysicsBounds => PhysicsBounds();
@@ -158,7 +171,9 @@ namespace TreeClimb
             using (ClimbProfilerMarkers.EnemyUpdate.Auto())
             {
                 if (!initialized) CaptureOrigin();
-                StepStartBounds = PhysicsBounds(); StepTime = Time.fixedTime; StepVelocity = Vector2.zero;
+                StepStartBounds = PhysicsBounds();
+                StepTime = Time.fixedTime;
+                StepVelocity = Vector2.zero;
                 if (!IsAlive || (generator != null && !generator.IsRunning)) return;
                 if (generator != null) generator.TryFreezeEnemy(this);
                 if (IsFrozen)
@@ -166,36 +181,42 @@ namespace TreeClimb
                     StepVelocity = platformMover != null ? platformMover.StepVelocity : Vector2.zero;
                     return;
                 }
-                Vector3 previous = transform.localPosition;
+                Vector3 previousLocalPosition = transform.localPosition;
                 ActualTravelRange = 0f;
                 if (Type == PlatformEnemyType.Moving && transform.parent != null)
                 {
                     float range = Mathf.Min(allocatedTravel, movementAxis == PlatformerMovementAxis.Horizontal ? horizontalTravelRange : verticalTravelRange);
                     if (supportCollider != null && movementAxis == PlatformerMovementAxis.Horizontal)
                     {
-                        float centerX = transform.parent.TransformPoint(supportCollider.offset).x;
-                        float originX = transform.parent.TransformPoint(originLocal).x;
-                        float spare = supportCollider.size.x * Mathf.Abs(transform.parent.lossyScale.x) * 0.5f - StepStartBounds.extents.x - Mathf.Abs(originX - centerX);
-                        range = Mathf.Min(range, Mathf.Max(0f, spare * 2f));
+                        float supportCenterX = transform.parent.TransformPoint(supportCollider.offset).x;
+                        float originWorldX = transform.parent.TransformPoint(originLocal).x;
+                        float spareHalfWidth = supportCollider.size.x * Mathf.Abs(transform.parent.lossyScale.x) * 0.5f -
+                            StepStartBounds.extents.x - Mathf.Abs(originWorldX - supportCenterX);
+                        range = Mathf.Min(range, Mathf.Max(0f, spareHalfWidth * 2f));
                     }
                     ActualTravelRange = Mathf.Max(0f, range);
                     if (range > 0f)
                     {
                         // Bound per-step motion for trigger overlap at the supported gameplay speeds.
-                        float speed = Mathf.Min(movementSpeed, Mathf.Min(StepStartBounds.size.x, StepStartBounds.size.y) * 0.5f / Time.fixedDeltaTime);
+                        float clampedSpeed = Mathf.Min(movementSpeed, Mathf.Min(StepStartBounds.size.x, StepStartBounds.size.y) * 0.5f / Time.fixedDeltaTime);
                         if (!firstStepApplied)
                         {
+                            // Align phase for enemies spawned mid-frame during multi-step (2x..8x) simulation.
                             firstStepApplied = true;
                             int missedTicks = Mathf.Clamp(Mathf.RoundToInt((Time.fixedTime - configuredFixedTime) / Time.fixedDeltaTime) - 1, 0, 16);
-                            if (missedTicks > 0) phase += missedTicks * speed * Time.fixedDeltaTime;
+                            if (missedTicks > 0) phase += missedTicks * clampedSpeed * Time.fixedDeltaTime;
                         }
-                        phase = Mathf.Repeat(phase + speed * Time.fixedDeltaTime, range * 2f);
-                        float offset = movementAxis == PlatformerMovementAxis.Horizontal ? Mathf.PingPong(phase + range * 0.5f, range) - range * 0.5f : Mathf.PingPong(phase, range);
+                        phase = Mathf.Repeat(phase + clampedSpeed * Time.fixedDeltaTime, range * 2f);
+                        float offset = movementAxis == PlatformerMovementAxis.Horizontal
+                            ? Mathf.PingPong(phase + range * 0.5f, range) - range * 0.5f
+                            : Mathf.PingPong(phase, range);
                         Vector3 worldOffset = (movementAxis == PlatformerMovementAxis.Horizontal ? Vector3.right : Vector3.up) * offset;
                         transform.localPosition = originLocal + transform.parent.InverseTransformVector(worldOffset);
                     }
                 }
-                Vector2 ownVelocity = transform.parent != null ? (Vector2)transform.parent.TransformVector(transform.localPosition - previous) / Time.fixedDeltaTime : Vector2.zero;
+                Vector2 ownVelocity = transform.parent != null
+                    ? (Vector2)transform.parent.TransformVector(transform.localPosition - previousLocalPosition) / Time.fixedDeltaTime
+                    : Vector2.zero;
                 if (art != null && Type == PlatformEnemyType.Moving && movementAxis == PlatformerMovementAxis.Horizontal && Mathf.Abs(ownVelocity.x) > 0.001f)
                     art.flipX = ownVelocity.x > 0f; // The authored bee faces left.
                 StepVelocity = ownVelocity + (platformMover != null ? platformMover.StepVelocity : Vector2.zero);

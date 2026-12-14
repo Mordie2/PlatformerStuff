@@ -3,6 +3,10 @@ using UnityEngine;
 
 namespace TreeClimb
 {
+    /// <summary>
+    /// Bounded stack pool for EnemyProjectile instances (default capacity 24).
+    /// Excess projectiles returned past capacity are destroyed rather than growing unboundedly.
+    /// </summary>
     public sealed class EnemyProjectilePool
     {
         public const int DefaultMaxCapacity = 24;
@@ -39,9 +43,9 @@ namespace TreeClimb
             if (instance != null)
             {
                 ReusedCount++;
-                Transform t = instance.transform;
-                if (t.parent != parent) t.SetParent(parent, false);
-                t.SetPositionAndRotation(position, Quaternion.identity);
+                Transform projectileTransform = instance.transform;
+                if (projectileTransform.parent != parent) projectileTransform.SetParent(parent, false);
+                projectileTransform.SetPositionAndRotation(position, Quaternion.identity);
                 instance.gameObject.SetActive(true);
             }
             else

@@ -6,6 +6,11 @@ namespace TreeClimb
 
     public enum PlatformerMovementAxis { Horizontal, Vertical }
 
+    /// <summary>
+    /// Kinematic horizontally or vertically oscillating platform with smooth horizontal turnaround ramps
+    /// and optional vertical landing-window dwell. Runs at execution order -50 so StepStartTop and
+    /// StepVelocity are ready before PlayerController and PlatformEnemy resolve contacts.
+    /// </summary>
     [DefaultExecutionOrder(-50)]
     [RequireComponent(typeof(Rigidbody2D), typeof(BoxCollider2D), typeof(PlatformEffector2D))]
     public class PlatformerMovingPlatform : MonoBehaviour
@@ -82,11 +87,11 @@ namespace TreeClimb
                 float ramp = TurnDistance;
                 float leg = 2f * (distance + ramp);
                 float futurePhase = Mathf.Repeat(phase + speed * seconds, 2f * leg);
-                float t = Mathf.PingPong(futurePhase, leg);
-                float remaining = leg - t;
-                offset = t < 2f * ramp ? t * t / (4f * ramp) - distance :
-                    remaining < 2f * ramp ? distance - remaining * remaining / (4f * ramp) :
-                    t - ramp - distance;
+                float distanceAlongLeg = Mathf.PingPong(futurePhase, leg);
+                float remainingInLeg = leg - distanceAlongLeg;
+                offset = distanceAlongLeg < 2f * ramp ? distanceAlongLeg * distanceAlongLeg / (4f * ramp) - distance :
+                    remainingInLeg < 2f * ramp ? distance - remainingInLeg * remainingInLeg / (4f * ramp) :
+                    distanceAlongLeg - ramp - distance;
             }
             else
             {
@@ -159,6 +164,7 @@ namespace TreeClimb
                 float speed = ActualSpeed;
                 if (!firstStepApplied)
                 {
+                    // Align phase for platforms spawned mid-frame during multi-step (2x..8x) simulation.
                     firstStepApplied = true;
                     int missedTicks = Mathf.Clamp(Mathf.RoundToInt((Time.fixedTime - configuredFixedTime) / Time.fixedDeltaTime) - 1, 0, 16);
                     if (missedTicks > 0) phase += missedTicks * speed * Time.fixedDeltaTime;
@@ -170,11 +176,11 @@ namespace TreeClimb
                     float ramp = TurnDistance;
                     float leg = 2f * (distance + ramp);
                     phase = Mathf.Repeat(phase + speed * Time.fixedDeltaTime, 2f * leg);
-                    float t = Mathf.PingPong(phase, leg);
-                    float remaining = leg - t;
-                    offset = t < 2f * ramp ? t * t / (4f * ramp) - distance :
-                        remaining < 2f * ramp ? distance - remaining * remaining / (4f * ramp) :
-                        t - ramp - distance;
+                    float distanceAlongLeg = Mathf.PingPong(phase, leg);
+                    float remainingInLeg = leg - distanceAlongLeg;
+                    offset = distanceAlongLeg < 2f * ramp ? distanceAlongLeg * distanceAlongLeg / (4f * ramp) - distance :
+                        remainingInLeg < 2f * ramp ? distance - remainingInLeg * remainingInLeg / (4f * ramp) :
+                        distanceAlongLeg - ramp - distance;
                 }
                 else
                 {

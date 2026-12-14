@@ -18,7 +18,7 @@ Primary working root for the endless vertical climbing prototype (`Unity 6000.3.
 ## Quick Verification Commands
 
 - **Fast C# 9.0 compile check** (when Unity Editor holds `Temp/UnityLockfile`):
-  Run `csc.dll` by enumerating all current `.cs` files under `Scripts/` and `Editor/` (`67` runtime and `42` editor scripts after adding `Editor/ArtistTools/`).
+  Run `dotnet build Assembly-CSharp-Editor.csproj --no-restore -v:minimal` (or `csc.dll` enumerating all `.cs` files under `Scripts/` and `Editor/` — currently `69` runtime and `45` editor scripts). Coding style is enforced by the root `.editorconfig`.
 - **Unity batchmode verification** (run against a temporary clone if Unity Editor is open on the main repo; Play Mode invocations must omit `-quit` and rely on `EditorApplication.Exit`):
   1. Pattern unit & 7,680-slot determinism suite: `TreeClimb.Editor.PlatformerPatternVerification.RunBatchVerification`
   2. Play Mode generation, skip, & practice suite: `TreeClimb.Editor.PlatformerPatternVerification.RunBatchPlayModeVerification`
@@ -34,6 +34,7 @@ Keep bark selection and placement independent of gameplay RNG. Use logical rows 
 
 ## Deep-Dive References
 
+- Developer onboarding, systems overview & conventions: [DEVELOPER_GUIDE.md](Documentation/DEVELOPER_GUIDE.md)
 - Bark textures, overlays and regions: [BARK_ARTWORK_GUIDE.md](Documentation/BARK_ARTWORK_GUIDE.md)
 
 - Artist onboarding & safe artwork replacement guide: [ARTIST_QUICK_START.md](Documentation/ARTIST_QUICK_START.md)

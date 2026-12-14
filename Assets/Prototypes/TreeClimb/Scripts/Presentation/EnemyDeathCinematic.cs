@@ -5,6 +5,11 @@ using UnityEngine.UI;
 
 namespace TreeClimb
 {
+    /// <summary>
+    /// Runs the 4-phase unscaled-time death presentation sequence (Impact -> Enemy Reveal ->
+    /// Close-up & Cause Banner -> Results Transition) without modifying Time.timeScale.
+    /// Automatically bypassed in automated/batch/replay runs unless explicitly enabled.
+    /// </summary>
     [Serializable]
     public sealed class EnemyDeathCinematic
     {

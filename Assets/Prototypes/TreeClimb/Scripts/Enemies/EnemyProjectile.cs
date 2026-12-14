@@ -2,6 +2,11 @@ using UnityEngine;
 
 namespace TreeClimb
 {
+    /// <summary>
+    /// Pooled kinematic projectile fired by PlatformEnemyShooter.
+    /// Binds to its owner's PlatformEnemy.Generation token so projectiles automatically despawn
+    /// if their shooter is stomped, disabled, or recycled.
+    /// </summary>
     [DisallowMultipleComponent, RequireComponent(typeof(Rigidbody2D), typeof(BoxCollider2D))]
     public class EnemyProjectile : MonoBehaviour
     {
@@ -28,9 +33,14 @@ namespace TreeClimb
         internal void AssignPool(EnemyProjectilePool ownerPool) => pool = ownerPool;
         public void Configure(PlatformEnemyShooter source, PlatformEnemy enemy, PlatformGenerator run, Vector2 velocity, float lifetime, float size)
         {
-            shooter = source; owner = enemy; generator = run; Velocity = velocity;
+            shooter = source;
+            owner = enemy;
+            generator = run;
+            Velocity = velocity;
             ownerGeneration = enemy != null ? enemy.Generation : 0;
-            remaining = Mathf.Max(0.1f, lifetime); spent = false; initialized = true;
+            remaining = Mathf.Max(0.1f, lifetime);
+            spent = false;
+            initialized = true;
             transform.localScale = Vector3.one * Mathf.Max(0.05f, size);
             Body.linearVelocity = Vector2.zero;
             Body.position = transform.position;

@@ -3,6 +3,12 @@ using UnityEngine;
 
 namespace TreeClimb
 {
+    /// <summary>
+    /// Streams procedural vertical branches, moving/breakable variants, enemies, pickups,
+    /// and EncounterDirector/PatternPlanner sequences ahead of the player and camera.
+    /// Owns EnemyProjectilePool, active Freeze state, LiveBranchEntry overlap caches,
+    /// and deterministic PRNG streams isolated from preview tools.
+    /// </summary>
     public class PlatformGenerator : MonoBehaviour
     {
         public PlayerController player;
