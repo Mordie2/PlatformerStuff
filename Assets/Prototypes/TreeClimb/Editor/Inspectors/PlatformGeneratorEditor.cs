@@ -245,8 +245,8 @@ namespace TreeClimb.Editor
             {
                 var mover = (PlatformerMovingPlatform)target;
                 EditorGUILayout.LabelField("Reachability mode", mover.Mode.ToString());
-                EditorGUILayout.LabelField("Range · requested / actual (u)", $"{mover.RequestedRange:F2} / {mover.ActualTravelRange:F2}");
-                EditorGUILayout.LabelField("Speed · requested / actual (u/s)", $"{mover.RequestedSpeed:F2} / {mover.ActualSpeed:F2}");
+                EditorGUILayout.LabelField("Range Â· requested / actual (u)", $"{mover.RequestedRange:F2} / {mover.ActualTravelRange:F2}");
+                EditorGUILayout.LabelField("Speed Â· requested / actual (u/s)", $"{mover.RequestedSpeed:F2} / {mover.ActualSpeed:F2}");
                 EditorGUILayout.LabelField("Full cycle (s)", mover.CycleSeconds.ToString("F2"));
                 EditorGUILayout.LabelField("Range constraint", mover.RangeConstraint);
                 EditorGUILayout.HelpBox("This branch keeps the travel reserved when it spawned. To enlarge its reserved range, edit the generator and Replay.", MessageType.Info);

@@ -159,7 +159,7 @@ namespace TreeClimb.Editor
         {
             audioProfiles.Clear();
 
-            string[] guids = AssetDatabase.FindAssets("t:ClimbAudioProfile", new[] { Root });
+            string[] guids = AssetDatabase.FindAssets("t:ClimbAudioProfile", new[] { Root, Local });
 
             for (int i = 0; i < guids.Length; i++)
             {
@@ -652,6 +652,14 @@ namespace TreeClimb.Editor
                 {
                     return;
                 }
+            }
+
+            if (!Application.isPlaying && nextProfile != null &&
+                AssetDatabase.GetAssetPath(nextProfile).StartsWith("Assets/") &&
+                audioController.gameObject.scene.path.StartsWith(Root + "/"))
+            {
+                EditorUtility.DisplayDialog("Local audio", "Enter Play Mode to audition local profiles.", "OK");
+                return;
             }
 
             if (audioController.audioProfile == nextProfile)

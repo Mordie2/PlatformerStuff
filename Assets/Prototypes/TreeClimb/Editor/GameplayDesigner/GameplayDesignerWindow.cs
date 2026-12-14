@@ -9,7 +9,7 @@ namespace TreeClimb.Editor
 {
     public sealed class GameplayDesignerWindow : EditorWindow
     {
-        const string DefaultPath = "Assets/Prototypes/TreeClimb/Configuration/Gameplay/DefaultGameplay.asset";
+        const string DefaultPath = "Packages/com.treeclimb.runtime/Runtime/Configuration/Gameplay/DefaultGameplay.asset";
         static readonly string[] Tabs = { "Overview", "Platforms", "Enemies", "Powerups", "Patterns", "Player", "Progression", "Rewards", "Advanced" };
         static readonly string[] PlatformNames = { "Static", "Moving", "Breakable" };
         static readonly string[] EnemyNames = { "Static", "Moving", "Shooting" };

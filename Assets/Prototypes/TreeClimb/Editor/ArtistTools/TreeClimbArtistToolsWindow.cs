@@ -13,8 +13,9 @@ namespace TreeClimb.Editor
 {
     public sealed partial class TreeClimbArtistToolsWindow : EditorWindow
     {
-        const string Root = "Assets/Prototypes/TreeClimb";
-        const string QuickStartDocPath = Root + "/Documentation/ARTIST_QUICK_START.md";
+        const string Root = "Packages/com.treeclimb.runtime/Runtime";
+        const string Local = "Assets/Prototypes/TreeClimb";
+        const string QuickStartDocPath = Local + "/Documentation/ARTIST_QUICK_START.md";
         enum AssetTag { Standard, Placeholder, Alternative, Technical }
 
         struct ArtItem
@@ -212,7 +213,7 @@ namespace TreeClimb.Editor
             new ArtItem
             {
                 label = "Numans Regular",
-                assetPath = Root + "/Art/UI/Numans-Regular.ttf",
+                assetPath = Local + "/Art/UI/Numans-Regular.ttf",
                 consumerPath = Root + "/Art/UI",
                 consumerButton = "UI Folder",
                 note = "Alternative typeface. Keep the licence with the source file.",
@@ -369,7 +370,7 @@ namespace TreeClimb.Editor
             {
                 assets.Clear();
                 profiles.Clear();
-                foreach (string guid in AssetDatabase.FindAssets("t:SceneryProfile", new[] { Root }))
+                foreach (string guid in AssetDatabase.FindAssets("t:SceneryProfile", new[] { Root, Local }))
                 {
                     var profile = AssetDatabase.LoadAssetAtPath<SceneryProfile>(AssetDatabase.GUIDToAssetPath(guid));
                     if (profile) profiles.Add(profile);
@@ -597,7 +598,7 @@ namespace TreeClimb.Editor
 
         void DrawFolders()
         {
-            Grid(Folders.Length, 200, 3, i => Link(Folders[i], Asset(Root + "/" + Folders[i])));
+            Grid(Folders.Length, 200, 3, i => Link(Folders[i], Asset((Folders[i] == "Configuration/LegacyPresets" ? Local : Root) + "/" + Folders[i])));
         }
 
         static string State(bool on) => on ? "On" : "Off";
@@ -761,7 +762,7 @@ namespace TreeClimb.Editor
             }
         }
 
-        const string BarkDoc = Root + "/Documentation/BARK_ARTWORK_GUIDE.md";
+        const string BarkDoc = Local + "/Documentation/BARK_ARTWORK_GUIDE.md";
         static readonly (string file, string label, string description)[] Documents =
         {
             ("ARTIST_QUICK_START.md", "Artist Quick Start", "First steps, sprite replacement, portrait testing and Git safety."),
@@ -778,7 +779,7 @@ namespace TreeClimb.Editor
             Title("Artist guides");
             foreach (var doc in Documents)
             {
-                string path = Root + "/Documentation/" + doc.file;
+                string path = Local + "/Documentation/" + doc.file;
                 var asset = Asset(path);
                 using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
                 {

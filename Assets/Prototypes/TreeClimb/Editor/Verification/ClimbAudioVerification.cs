@@ -202,6 +202,7 @@ namespace TreeClimb.Editor
 
         // --- Play Mode Verification (Playback Features + Live Gameplay Event Audit) ---
 
+        [MenuItem("Tree Climb/Verification/Audio/Verify Playback in Play Mode")]
         public static void RunBatchPlayModeVerification()
         {
             if (EditorSceneManager.GetActiveScene().path != PrototypeSetup.ScenePath)

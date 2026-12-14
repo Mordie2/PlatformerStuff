@@ -727,7 +727,7 @@ namespace TreeClimb.Editor
                 // Verify Artist Tools discovery finds both DefaultAudioProfile and AgentSoundDesign
                 string[] profileGuids = AssetDatabase.FindAssets(
                     "t:ClimbAudioProfile",
-                    new[] { ClimbAudioAssetUtility.TreeClimbRoot }
+                    new[] { ClimbAudioAssetUtility.TreeClimbRoot, "Packages/com.treeclimb.runtime/Runtime" }
                 );
                 Check(profileGuids.Length >= 2,
                     "Artist Tools profile discovery finds both DefaultAudioProfile and AgentSoundDesign (" + profileGuids.Length + " profiles)");

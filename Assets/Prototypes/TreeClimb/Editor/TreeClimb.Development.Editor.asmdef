@@ -1,0 +1,16 @@
+{
+  "name": "TreeClimb.Development.Editor",
+  "rootNamespace": "TreeClimb",
+  "references": [
+    "TreeClimb.Runtime",
+    "TreeClimb.Runtime.Editor",
+    "TreeClimb.Development",
+    "Unity.InputSystem",
+    "Unity.RenderPipelines.Universal.Runtime",
+    "Unity.RenderPipelines.Core.Runtime",
+    "UnityEngine.UI"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ]
+}

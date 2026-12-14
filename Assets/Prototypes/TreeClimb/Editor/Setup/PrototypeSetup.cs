@@ -6,7 +6,7 @@ namespace TreeClimb.Editor
 {
     public static class PrototypeSetup
     {
-        public const string ScenePath = "Assets/Prototypes/TreeClimb/Scenes/TreeClimb.unity";
+        public const string ScenePath = "Packages/com.treeclimb.runtime/Runtime/Scenes/TreeClimb.unity";
         [MenuItem("Tree Climb/Open TreeClimb Scene %#t", false, 10)]
         public static void CreateOrOpen()
         {

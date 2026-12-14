@@ -19,10 +19,10 @@ namespace TreeClimb.Editor
     {
         public const string TreeClimbRoot = "Assets/Prototypes/TreeClimb";
         public const string AudioRootFolder = TreeClimbRoot + "/Audio";
-        public const string MixerFolder = AudioRootFolder + "/Mixers";
+        public const string MixerFolder = "Packages/com.treeclimb.runtime/Runtime/Audio/Mixers";
         public const string DefaultMixerPath = MixerFolder + "/TreeClimbAudioMixer.mixer";
         public const string ProfileFolder = TreeClimbRoot + "/Configuration/Audio";
-        public const string DefaultProfilePath = ProfileFolder + "/DefaultAudioProfile.asset";
+        public const string DefaultProfilePath = "Packages/com.treeclimb.runtime/Runtime/Configuration/Audio/DefaultAudioProfile.asset";
         public const string AudioGuidePath = TreeClimbRoot + "/Documentation/AUDIO_GUIDE.md";
 
         static readonly HashSet<string> SupportedAudioExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -386,7 +386,7 @@ namespace TreeClimb.Editor
 
             string sourcePath = AssetDatabase.GetAssetPath(source);
             string suggestedName = source.name + " Copy";
-            string startDir = !string.IsNullOrEmpty(sourcePath)
+            string startDir = !string.IsNullOrEmpty(sourcePath) && sourcePath.StartsWith("Assets/")
                 ? Path.GetDirectoryName(sourcePath)
                 : ProfileFolder;
 

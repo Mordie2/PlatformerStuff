@@ -13,7 +13,7 @@ namespace TreeClimb.Editor
     [InitializeOnLoad]
     public static class PlatformerPatternVerification
     {
-        const string DefaultProfilePath = "Assets/Prototypes/TreeClimb/Configuration/Gameplay/DefaultGameplay.asset";
+        const string DefaultProfilePath = "Packages/com.treeclimb.runtime/Runtime/Configuration/Gameplay/DefaultGameplay.asset";
         const string SandboxProfilePath = "Assets/Prototypes/TreeClimb/Configuration/Gameplay/SandboxGameplay.asset";
         const string TestProfilePath = "Assets/Prototypes/TreeClimb/Configuration/Gameplay/Test.asset";
         const string ReportPath = "Logs/PatternVerificationReport.txt";

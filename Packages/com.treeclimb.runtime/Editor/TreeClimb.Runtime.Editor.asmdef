@@ -1,0 +1,10 @@
+{
+  "name": "TreeClimb.Runtime.Editor",
+  "rootNamespace": "TreeClimb",
+  "references": [
+    "TreeClimb.Runtime"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ]
+}

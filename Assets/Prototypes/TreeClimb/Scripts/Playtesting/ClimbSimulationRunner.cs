@@ -42,8 +42,13 @@ namespace TreeClimb
     }
 
     [DefaultExecutionOrder(50)]
-    public sealed class ClimbSimulationRunner : MonoBehaviour
+    public sealed class ClimbSimulationRunner : MonoBehaviour, IClimbSimulationHook
     {
+        bool IClimbSimulationHook.IsSimulationActive => Mode != SimulationRunMode.Idle;
+        bool IClimbSimulationHook.IsBatchExperiment => Mode == SimulationRunMode.BatchExperiment;
+        bool IClimbSimulationHook.IsReplayActive => Replay.IsInputReplayActive || Replay.IsRecordedPlaybackActive;
+        bool IClimbSimulationHook.IsInteractiveSpectator => InteractiveSpectator;
+
         GameManager gameManager;
         PlayerController player;
         PlatformGenerator generator;
@@ -138,9 +143,9 @@ namespace TreeClimb
             if (gm == null) return;
             if (gameManager == gm && agent != null) return;
 
-            if (gameManager != null && gameManager.SimulationRunner == this) gameManager.SimulationRunner = null;
+            if (gameManager != null && ReferenceEquals(gameManager.SimulationHook, this)) gameManager.SimulationHook = null;
             gameManager = gm;
-            gm.SimulationRunner = this;
+            gm.SimulationHook = this;
             player = gm.player;
             generator = gm.platformGenerator;
             cameraController = gm.viewCamera != null ? gm.viewCamera.GetComponent<CameraController>() : null;

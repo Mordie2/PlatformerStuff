@@ -11,7 +11,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a560debb3c192954595bac0fa5457f9d, type: 3}
   m_Name: Height-Based Bark Demo
-  m_EditorClassIdentifier: Assembly-CSharp::TreeClimb.SceneryProfile
+  m_EditorClassIdentifier: TreeClimb.Runtime::TreeClimb.SceneryProfile
   atmosphere:
     gradients:
       enabled: 1
