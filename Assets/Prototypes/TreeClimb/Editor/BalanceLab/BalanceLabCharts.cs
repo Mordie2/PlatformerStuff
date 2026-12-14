@@ -16,7 +16,6 @@ namespace TreeClimb.Editor
     public static class BalanceLabCharts
     {
         static readonly Color PanelBg = new Color(0.14f, 0.15f, 0.17f, 1f);
-        static readonly Color AxisColor = new Color(0.55f, 0.58f, 0.62f, 0.7f);
         static readonly Color GridColor = new Color(0.28f, 0.30f, 0.34f, 0.4f);
 
         public static void DrawEmptyState(string title, string message)

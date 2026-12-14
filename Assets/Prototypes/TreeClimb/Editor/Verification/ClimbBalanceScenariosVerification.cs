@@ -532,7 +532,6 @@ namespace TreeClimb.Editor
 
             // 7b. Actual Sky shooter spawns once generator reaches Sky altitude >= ShooterUnlockY at high score
             float jumpToY = snap.shooterUnlockY + 40f;
-            int prevSh = gen.NaturalShootersGenerated;
             gm.player.ResetRun(new Vector2(0f, jumpToY), true);
             for (int i = 0; i < 120 && gen.NaturalShootersGenerated == 0; i++)
             {

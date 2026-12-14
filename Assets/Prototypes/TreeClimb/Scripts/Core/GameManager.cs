@@ -236,7 +236,6 @@ namespace TreeClimb
                 recentBreakable,
                 player != null ? player.LastBouncedBreakablePos : Vector2.zero);
 
-            bool enemyDeath = EnemyDeathCinematic.IsEnemyDeath(origin);
             bool replaying = SimulationRunner != null &&
                 (SimulationRunner.Replay.IsInputReplayActive || SimulationRunner.Replay.IsRecordedPlaybackActive);
             bool automated = forcedPracticeRun || player.ExternalInputSource != null;
