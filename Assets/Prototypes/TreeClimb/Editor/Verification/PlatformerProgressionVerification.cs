@@ -9,7 +9,7 @@ namespace TreeClimb.Editor
 {
     public static class PlatformerProgressionVerification
     {
-        [MenuItem("Tree Climb/Verify Progression and Pause")]
+        [MenuItem("Tree Climb/Verification/Gameplay/Verify Progression and Pause", false, 330)]
         public static void Run()
         {
             if (EditorApplication.isPlaying) return;

@@ -56,16 +56,16 @@ namespace TreeClimb.Editor
             EditorApplication.playModeStateChanged += OnPlayModeChanged;
         }
 
-        [MenuItem("Tree Climb/Playtesting/Run Balance & Presentation Verification (Fast)")]
+        [MenuItem("Tree Climb/Playtesting/Run Balance & Presentation Verification (Fast)", false, 120)]
         public static void RunBalanceVerification() => StartMode("Verify");
 
-        [MenuItem("Tree Climb/Playtesting/Run True Original Baseline (20 Seeds)")]
+        [MenuItem("Tree Climb/Playtesting/Benchmarks/Run True Original Baseline (20 Seeds)", false, 160)]
         public static void RunBaselineExperiment() => StartMode("Baseline");
 
-        [MenuItem("Tree Climb/Playtesting/Run Candidate Balance Comparison")]
+        [MenuItem("Tree Climb/Playtesting/Benchmarks/Run Candidate Balance Comparison", false, 170)]
         public static void RunCandidateExperiments() => StartMode("Candidates");
 
-        [MenuItem("Tree Climb/Playtesting/Run Final Unseen-Seed Validation (30 Seeds)")]
+        [MenuItem("Tree Climb/Playtesting/Benchmarks/Run Final Unseen-Seed Validation (30 Seeds)", false, 180)]
         public static void RunFinalValidation() => StartMode("FinalValidation");
 
         static void StartMode(string mode)
@@ -218,10 +218,10 @@ namespace TreeClimb.Editor
             runner.CompactAnalyticsMode = true;
             runner.MaxRetainedRecordings = 0;
 
-            var baseGp = AssetDatabase.LoadAssetAtPath<GameplayProfile>("Assets/Prototypes/TreeClimb/Gameplay/BaselineOriginalGameplay.asset");
-            var candB = AssetDatabase.LoadAssetAtPath<GameplayProfile>("Assets/Prototypes/TreeClimb/Gameplay/Candidates/CandidateB_StrictEarlyFairness.asset");
-            var candC = AssetDatabase.LoadAssetAtPath<GameplayProfile>("Assets/Prototypes/TreeClimb/Gameplay/Candidates/CandidateC_GradualFairness.asset");
-            var candD = AssetDatabase.LoadAssetAtPath<GameplayProfile>("Assets/Prototypes/TreeClimb/Gameplay/Candidates/CandidateD_ConservativeBreakables.asset");
+            var baseGp = AssetDatabase.LoadAssetAtPath<GameplayProfile>("Assets/Prototypes/TreeClimb/Configuration/Gameplay/BaselineOriginalGameplay.asset");
+            var candB = AssetDatabase.LoadAssetAtPath<GameplayProfile>("Assets/Prototypes/TreeClimb/Configuration/Gameplay/Candidates/CandidateB_StrictEarlyFairness.asset");
+            var candC = AssetDatabase.LoadAssetAtPath<GameplayProfile>("Assets/Prototypes/TreeClimb/Configuration/Gameplay/Candidates/CandidateC_GradualFairness.asset");
+            var candD = AssetDatabase.LoadAssetAtPath<GameplayProfile>("Assets/Prototypes/TreeClimb/Configuration/Gameplay/Candidates/CandidateD_ConservativeBreakables.asset");
             var profiles = new[] { candB, candC, candD };
 
             var natScenario = ClimbScenarioCatalog.FindById("natural_full_run");
@@ -507,7 +507,7 @@ namespace TreeClimb.Editor
             runner.CompactAnalyticsMode = true;
             runner.MaxRetainedRecordings = 16;
 
-            var baselineGp = AssetDatabase.LoadAssetAtPath<GameplayProfile>("Assets/Prototypes/TreeClimb/Gameplay/BaselineOriginalGameplay.asset");
+            var baselineGp = AssetDatabase.LoadAssetAtPath<GameplayProfile>("Assets/Prototypes/TreeClimb/Configuration/Gameplay/BaselineOriginalGameplay.asset");
             if (baselineGp == null)
                 baselineGp = AssetDatabase.LoadAssetAtPath<GameplayProfile>(ClimbAgentProfileAssets.DefaultGameplayPath);
             var naturalScenario = ClimbScenarioCatalog.FindById("natural_full_run");

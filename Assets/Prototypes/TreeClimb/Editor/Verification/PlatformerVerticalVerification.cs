@@ -9,7 +9,7 @@ namespace TreeClimb.Editor
 {
     public static class PlatformerVerticalVerification
     {
-        [MenuItem("Tree Climb/Verify Vertical Bounce")]
+        [MenuItem("Tree Climb/Verification/Gameplay/Verify Vertical Bounce", false, 310)]
         public static void Run()
         {
             if (EditorApplication.isPlaying) return;

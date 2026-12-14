@@ -9,7 +9,7 @@ namespace TreeClimb.Editor
 {
     public static class EnemyDifficultyBuildVerification
     {
-        [MenuItem("Tree Climb/Verify Difficulty Release Isolation")]
+        [MenuItem("Tree Climb/Verification/Build & Release/Verify Difficulty Release Isolation", false, 420)]
         public static void Run()
         {
             if (EditorApplication.isPlaying) return;

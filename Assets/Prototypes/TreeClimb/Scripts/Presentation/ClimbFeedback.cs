@@ -12,8 +12,10 @@ namespace TreeClimb
         [Serializable]
         class Flecks
         {
+            [Tooltip("ParticleSystem prefab from Prefabs/VFX/ spawned as a shared world-space emitter.")]
             public ParticleSystem prefab;
-            [Range(0f, 3f)] public float intensity = 1f;
+            [Range(0f, 3f), Tooltip("Particle emission count multiplier (0 disables this effect without removing the prefab).")]
+            public float intensity = 1f;
             ParticleSystem emitter;
             float fraction;
 
@@ -75,25 +77,37 @@ namespace TreeClimb
         [SerializeField] Flecks splinters = new Flecks(), spring = new Flecks();
         [SerializeField] Flecks rocket = new Flecks(), slipstream = new Flecks(), frost = new Flecks();
         [SerializeField] Flecks stomp = new Flecks(), muzzle = new Flecks();
-        [Header("Death Presentation Particles")]
+        [Header("Death Presentation Particles (Unscaled Time)")]
+        [Tooltip("Optional unscaled particle burst for BeeSting deaths (Prefabs/VFX/DeathBeeSting.prefab).")]
         [SerializeField] Flecks deathBee = new Flecks();
+        [Tooltip("Optional unscaled particle burst for Wasp contact/projectile deaths (Prefabs/VFX/DeathWaspBurst.prefab).")]
         [SerializeField] Flecks deathWasp = new Flecks();
+        [Tooltip("Optional unscaled particle burst for lethal Caterpillar deaths (Prefabs/VFX/DeathCaterpillarLeaves.prefab).")]
         [SerializeField] Flecks deathCaterpillar = new Flecks();
+        [Tooltip("Optional unscaled particle burst for Fall deaths (Prefabs/VFX/DeathFallLeaves.prefab).")]
         [SerializeField] Flecks deathFallLeaves = new Flecks();
-        [Header("Motion")]
+        [Header("Visual Motion & Squash/Stretch")]
+        [Tooltip("Child SpriteRenderer of the Player used for cosmetic squash-and-stretch (never alters collider).")]
         [SerializeField] SpriteRenderer playerArt;
-        [Range(0f, 2f)] public float squashAndStretch = 1f;
-        [Min(.05f)] public float animationDuration = .19f;
+        [Range(0f, 2f), Tooltip("Strength of cosmetic squash-and-stretch on bounce and landing (0 disables).")]
+        public float squashAndStretch = 1f;
+        [Min(.05f), Tooltip("Duration in seconds of each squash-and-stretch bounce animation.")]
+        public float animationDuration = .19f;
+        [Tooltip("Cosmetically flexes branch sprites downward when the player lands.")]
         public bool bendBranches = true;
+        [Tooltip("Pulses shooting enemies visually before they fire.")]
         public bool pulseShooters = true;
-        [Header("Freeze wave")]
+        [Header("Freeze Wave Visual")]
         public bool showFreezeRing = true;
+        [Tooltip("Material used by the expanding Freeze shockwave ring.")]
         [SerializeField] Material ringMaterial;
-        [Header("Enemy score")]
+        [Header("Floating Enemy Score")]
         public bool showEnemyScore = true;
+        [Tooltip("Font used for floating +50/+100 stomp score popups (Art/UI/Nunito-ExtraBold.ttf).")]
         [SerializeField] Font scoreFont;
-        [Min(.1f)] public float floatingScoreDuration = .64f;
-        [Header("Camera")]
+        [Min(.1f), Tooltip("Lifetime in seconds of floating score popups.")]
+        public float floatingScoreDuration = .64f;
+        [Header("Camera Feedback")]
         public bool cameraShake = true;
         [Range(0f, .12f), Tooltip("Maximum render offset in world units.")] public float shakeIntensity = .055f;
 

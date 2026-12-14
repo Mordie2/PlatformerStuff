@@ -38,9 +38,14 @@ namespace TreeClimb.Editor
             EditorApplication.playModeStateChanged += OnPlayMode;
         }
 
-        [MenuItem("Tree Climb/Apply Recommended Android Texture Settings")]
+        [MenuItem("Tree Climb/Build/Apply Recommended Android Texture Settings", false, 210)]
         public static void ApplyRecommendedAndroidTextureSettings()
         {
+            if (!Application.isBatchMode && !EditorUtility.DisplayDialog(
+                "Apply Recommended Android Texture Settings",
+                "Reimports TreeClimb textures with Android ASTC_6x6 overrides and role-based maxTextureSize caps (1024/512/256) and modifies texture .meta files.\n\nContinue?",
+                "Apply Overrides", "Cancel"))
+                return;
             bool ok = ApplyAndroidTextureOverridesInternal(out string summary);
             Directory.CreateDirectory("Logs");
             File.WriteAllText(TextureReportPath, summary);
@@ -203,7 +208,7 @@ namespace TreeClimb.Editor
 
         static void RunPlannerBenchmark()
         {
-            var profile = AssetDatabase.LoadAssetAtPath<GameplayProfile>("Assets/Prototypes/TreeClimb/Gameplay/DefaultGameplay.asset");
+            var profile = AssetDatabase.LoadAssetAtPath<GameplayProfile>("Assets/Prototypes/TreeClimb/Configuration/Gameplay/DefaultGameplay.asset");
             var trunk = new TrunkProfile();
             var director = new EncounterDirector();
             var planner = new PatternPlanner();
@@ -383,7 +388,7 @@ namespace TreeClimb.Editor
                 foreach (var tr in go.GetComponentsInChildren<Transform>(true))
                     missingPrefabs += GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(tr.gameObject);
             }
-            var defProf = AssetDatabase.LoadAssetAtPath<GameplayProfile>("Assets/Prototypes/TreeClimb/Gameplay/DefaultGameplay.asset");
+            var defProf = AssetDatabase.LoadAssetAtPath<GameplayProfile>("Assets/Prototypes/TreeClimb/Configuration/Gameplay/DefaultGameplay.asset");
             report.AppendLine($"  Missing Scripts -> Scene: {missingScene} | Prefabs ({prefabGuids.Length}): {missingPrefabs} | DefaultProfile: {(defProf != null ? "OK" : "MISSING")}");
             report.AppendLine();
         }

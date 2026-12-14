@@ -6,8 +6,8 @@ namespace TreeClimb.Editor
 {
     public static class PrototypeSetup
     {
-        public const string ScenePath = "Assets/Prototypes/TreeClimb/TreeClimb.unity";
-        [MenuItem("Tree Climb/Create or Open Prototype %#t")]
+        public const string ScenePath = "Assets/Prototypes/TreeClimb/Scenes/TreeClimb.unity";
+        [MenuItem("Tree Climb/Open TreeClimb Scene %#t", false, 10)]
         public static void CreateOrOpen()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;

@@ -9,7 +9,7 @@ namespace TreeClimb.Editor
 {
     public sealed class GameplayDesignerWindow : EditorWindow
     {
-        const string DefaultPath = "Assets/Prototypes/TreeClimb/Gameplay/DefaultGameplay.asset";
+        const string DefaultPath = "Assets/Prototypes/TreeClimb/Configuration/Gameplay/DefaultGameplay.asset";
         static readonly string[] Tabs = { "Overview", "Platforms", "Enemies", "Powerups", "Patterns", "Player", "Progression", "Rewards", "Advanced" };
         static readonly string[] PlatformNames = { "Static", "Moving", "Breakable" };
         static readonly string[] EnemyNames = { "Static", "Moving", "Shooting" };
@@ -25,7 +25,7 @@ namespace TreeClimb.Editor
         GameplayProfile Target => Application.isPlaying ? draft : selected;
         GameplayProfile Default => AssetDatabase.LoadAssetAtPath<GameplayProfile>(DefaultPath);
 
-        [MenuItem("Tree Climb/Gameplay Designer")]
+        [MenuItem("Tree Climb/Gameplay Designer", false, 40)]
         public static void Open()
         {
             var window = GetWindow<GameplayDesignerWindow>("Gameplay Designer");
@@ -71,7 +71,14 @@ namespace TreeClimb.Editor
         {
             if (manager == null) manager = FindFirstObjectByType<GameManager>();
             if (selected == null) selected = manager != null && manager.gameplayProfile != null ? manager.gameplayProfile : Default;
-            EditorGUILayout.LabelField("Gameplay Designer", EditorStyles.boldLabel);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                EditorGUILayout.LabelField("Gameplay Designer", EditorStyles.boldLabel);
+                if (GUILayout.Button(new GUIContent("Scenery View", "Open live environment & atmosphere designer"), EditorStyles.miniButton, GUILayout.Width(92)))
+                    SceneryViewWindow.Open();
+                if (GUILayout.Button(new GUIContent("Artist Tools", "Open Artist Tools asset navigation hub"), EditorStyles.miniButton, GUILayout.Width(82)))
+                    TreeClimbArtistToolsWindow.Open();
+            }
             manager = (GameManager)EditorGUILayout.ObjectField("Scene game manager", manager, typeof(GameManager), true);
             var choice = (GameplayProfile)EditorGUILayout.ObjectField("Profile", selected, typeof(GameplayProfile), false);
             if (choice != selected) SelectProfile(choice);
@@ -141,8 +148,15 @@ namespace TreeClimb.Editor
                     }
                 }
             }
-            EditorGUILayout.HelpBox(play ? "Temporary Play Mode draft. Restart with draft applies edits for a practice run. Save draft as… keeps a separate asset." :
-                "Editing the selected asset. The scene uses its assigned profile at the start of each run.", MessageType.Info);
+            string selectedPath = selected != null ? AssetDatabase.GetAssetPath(selected) : string.Empty;
+            bool isProduction = string.Equals(selectedPath, DefaultPath, StringComparison.OrdinalIgnoreCase);
+            bool isSceneActive = manager != null && selected != null && manager.gameplayProfile == selected;
+            string roleNote = play
+                ? "Temporary Play Mode draft. Restart with draft applies edits for a practice run. Save draft as… keeps a separate asset."
+                : isProduction
+                    ? (isSceneActive ? "[PRODUCTION PROFILE — Active in Scene] Changes here affect the live game. Coordinate gameplay tuning edits with a developer." : "[PRODUCTION PROFILE] Standard game tuning asset.")
+                    : "[SANDBOX / EXPERIMENTAL / REFERENCE PROFILE] Safe for testing or comparison; does not affect the live scene unless assigned.";
+            EditorGUILayout.HelpBox(roleNote, isProduction && !play ? MessageType.Warning : MessageType.Info);
         }
         void Capture()
         {
@@ -161,7 +175,7 @@ namespace TreeClimb.Editor
         void SaveCopy(GameplayProfile source, string suggested)
         {
             if (source == null) return;
-            string path = EditorUtility.SaveFilePanelInProject("Create gameplay profile", suggested, "asset", "Choose a new asset name.");
+            string path = EditorUtility.SaveFilePanelInProject("Create gameplay profile", suggested, "asset", "Choose a new asset name.", "Assets/Prototypes/TreeClimb/Configuration/Gameplay");
             if (string.IsNullOrEmpty(path)) return;
             if (AssetDatabase.LoadMainAssetAtPath(path) != null)
             {

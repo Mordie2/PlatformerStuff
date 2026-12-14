@@ -289,7 +289,8 @@ public class ClimbEnvironmentEditor : Editor
             "Create Scenery Profile",
             suggestedName,
             "asset",
-            "Choose a location for the scenery profile."
+            "Choose a location for the scenery profile.",
+            "Assets/Prototypes/TreeClimb/Configuration/Environment"
         );
 
         if (string.IsNullOrEmpty(path))

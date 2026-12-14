@@ -60,8 +60,12 @@ namespace TreeClimb
         readonly HashSet<PlatformEnemy> frozenEnemies = new HashSet<PlatformEnemy>();
         readonly List<PlatformEnemy> freezeTargets = new List<PlatformEnemy>();
         readonly List<EnemyProjectile> freezeShots = new List<EnemyProjectile>();
+        [Header("Powerup Sprites (Art/Powerups/)")]
+        [Tooltip("Sprite used for spawned Spring powerups. Preserve sprite bounds.size & pivot when replacing.")]
         [SerializeField] Sprite springPowerupSprite;
+        [Tooltip("Sprite used for spawned Freeze powerups. Preserve sprite bounds.size & pivot when replacing.")]
         [SerializeField] Sprite freezePowerupSprite;
+        [Tooltip("Sprite used for spawned Rocket powerups and active flight visual. Preserve sprite bounds.size & pivot when replacing.")]
         [SerializeField] Sprite rocketPowerupSprite;
         [Tooltip("Primary enemy generation configuration. Positive weights make a type eligible in that stage; zero excludes it.")]
         public List<EnemyDifficultyStage> enemyDifficultyStages = EnemyDifficultyStage.Defaults();
@@ -239,9 +243,14 @@ namespace TreeClimb
             if (verticalTravelRange < 0f) verticalTravelRange = Mathf.Max(0f, platformMovementDistance) * 2f;
         }
         [Min(0f)] public float platformBreakDelay = 0.12f;
+        [Header("Branch Sprites (Art/Platforms/)")]
+        [Tooltip("Sprite for standard static branches. Keep wood-socket pivot aligned with branchRoot and preserve sprite bounds ratio.")]
         [SerializeField] Sprite normalPlatformSprite;
+        [Tooltip("Sprite for moving branches. Keep socket pivot aligned with movingRoot.")]
         [SerializeField] Sprite movingPlatformSprite;
+        [Tooltip("Sprite for intact breakable branches before the player bounces on them.")]
         [SerializeField] Sprite weakPlatformSprite;
+        [Tooltip("Sprite shown briefly as a breakable branch snaps.")]
         [SerializeField] Sprite brokenPlatformSprite;
         [Range(0.2f, 0.9f)] public float jumpHeightSafety = 0.88f;
         [Range(0.2f, 0.9f), Tooltip("Preferred minimum spacing as a fraction of normal jump height; safety checks can reduce it.")]

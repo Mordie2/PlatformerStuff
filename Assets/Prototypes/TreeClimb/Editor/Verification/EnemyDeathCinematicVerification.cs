@@ -8,7 +8,7 @@ namespace TreeClimb.Editor
 {
     public static class EnemyDeathCinematicVerification
     {
-        [MenuItem("Tree Climb/Verify Enemy Death Cinematic")]
+        [MenuItem("Tree Climb/Verification/Enemies/Verify Enemy Death Cinematic", false, 380)]
         public static void RunDeathFocusVerification()
         {
             if (EditorApplication.isPlaying) return;

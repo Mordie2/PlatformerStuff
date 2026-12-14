@@ -43,25 +43,29 @@ namespace TreeClimb
     {
         [Tooltip("Single cloud on transparent background. Its aspect ratio is preserved.")]
         public Texture2D texture;
+        [Tooltip("Tint applied to cloud textures in this layer.")]
         public Color tint = Color.white;
-        [Range(0,1)] public float opacity = .52f;
-        [Range(0,1)] public float contrast = .42f;
-        [Min(.1f)] public float width = 8f;
-        [Range(.05f,1f)] public float density = .8f;
+        [Range(0,1), Tooltip("Maximum opacity of this cloud bank when fully faded in.")] public float opacity = .52f;
+        [Range(0,1), Tooltip("Light/dark shading contrast within each cloud.")] public float contrast = .42f;
+        [Min(.1f), Tooltip("Horizontal size of each cloud in world units.")] public float width = 8f;
+        [Range(.05f,1f), Tooltip("How densely clouds populate the sky band.")] public float density = .8f;
         [Tooltip("Horizontal wind in world units per second.")]
         public float horizontalSpeed = .22f;
-        [Range(0,1)] public float verticalParallax = .12f;
+        [Range(0,1), Tooltip("Vertical scroll speed relative to camera climb (lower = more distant).")] public float verticalParallax = .12f;
+        [Tooltip("Manual horizontal/vertical offset in world units.")]
         public Vector2 offset;
     }
 
     [Serializable]
     public class AtmosphericHaze : SceneryBand
     {
+        [Tooltip("Color tint of the drifting canopy mist/haze layer.")]
         public Color tint = new Color(.78f, .86f, .80f);
-        [Range(0,1)] public float opacity = .25f;
-        [Range(0,1)] public float density = .58f;
-        [Range(.01f,1)] public float softness = .8f;
-        [Min(.1f)] public float scale = 8f;
+        [Range(0,1), Tooltip("Maximum opacity of the atmospheric haze.")] public float opacity = .25f;
+        [Range(0,1), Tooltip("Visual thickness/coverage of the haze.")] public float density = .58f;
+        [Range(.01f,1), Tooltip("Edge softness of haze wisps.")] public float softness = .8f;
+        [Min(.1f), Tooltip("World-unit pattern scale of the haze.")] public float scale = 8f;
+        [Tooltip("Drift speed (X, Y) in world units per second.")]
         public Vector2 wind = new Vector2(.12f, .035f);
     }
 
@@ -70,10 +74,11 @@ namespace TreeClimb
     {
         [Tooltip("Optional repeating treetop strip. Use transparent artwork. Scale sets its width in world units.")]
         public Texture2D texture;
+        [Tooltip("Color tint multiplied over the distant canopy strip.")]
         public Color tint = new Color(.38f, .55f, .53f);
-        [Range(0,1)] public float opacity = .55f;
-        [Min(.1f)] public float scale = 10f;
-        [Range(0,1)] public float verticalParallax = .045f;
+        [Range(0,1), Tooltip("Maximum opacity of the distant treetop horizon.")] public float opacity = .55f;
+        [Min(.1f), Tooltip("Horizontal width of one canopy strip tile in world units.")] public float scale = 10f;
+        [Range(0,1), Tooltip("Vertical scroll speed relative to camera climb.")] public float verticalParallax = .045f;
         [Tooltip("Horizontal and vertical position in world units relative to the centre of the view at canopy start.")]
         public Vector2 offset = new Vector2(0, 1.5f);
     }

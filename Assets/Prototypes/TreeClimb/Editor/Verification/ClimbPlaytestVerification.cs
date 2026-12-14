@@ -31,7 +31,7 @@ namespace TreeClimb.Editor
             EditorApplication.playModeStateChanged += OnPlayModeChanged;
         }
 
-        [MenuItem("Tree Climb/Verify Playtesting System")]
+        [MenuItem("Tree Climb/Playtesting/Verify Playtesting System", false, 130)]
         public static void RunInteractiveMenu()
         {
             StartMode("Verify", false);
@@ -47,7 +47,7 @@ namespace TreeClimb.Editor
             StartMode("Demo", true);
         }
 
-        [MenuItem("Tree Climb/Playtesting/Verify Long Baseline (Before)")]
+        [MenuItem("Tree Climb/Playtesting/Benchmarks/Verify Long Baseline (Before)", false, 190)]
         public static void RunLongBaselineBenchmark()
         {
             StartMode("BaselineBefore", true);

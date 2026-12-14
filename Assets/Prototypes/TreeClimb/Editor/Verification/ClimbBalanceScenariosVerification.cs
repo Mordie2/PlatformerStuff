@@ -542,7 +542,7 @@ namespace TreeClimb.Editor
                 $"7. First natural sky shooter spawned in {gen.FirstNaturalShooterBiome} at alt={gen.FirstNaturalShooterAltitude:F1}m (>= {snap.shooterUnlockY:F0}m), viol={gen.EarlyShooterViolations}");
 
             // 9. Different SceneryProfile check (Init.asset has low canopy vs Test.asset)
-            var initScenery = AssetDatabase.LoadAssetAtPath<SceneryProfile>("Assets/Prototypes/TreeClimb/Environment/Profiles/Init.asset");
+            var initScenery = AssetDatabase.LoadAssetAtPath<SceneryProfile>("Assets/Prototypes/TreeClimb/Configuration/Environment/Init.asset");
             if (initScenery != null && gen.environment != null)
             {
                 var savedSc = gen.environment.sceneryProfile;

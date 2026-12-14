@@ -8,7 +8,7 @@ namespace TreeClimb.Editor
 {
     public static class PlatformerMovingEnemyVerification
     {
-        [MenuItem("Tree Climb/Verify Moving Enemies")]
+        [MenuItem("Tree Climb/Verification/Enemies/Verify Moving Enemies", false, 350)]
         public static void Run()
         {
             if (EditorApplication.isPlaying) return;

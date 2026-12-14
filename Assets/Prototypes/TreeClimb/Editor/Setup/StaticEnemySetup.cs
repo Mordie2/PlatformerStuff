@@ -6,11 +6,16 @@ namespace TreeClimb.Editor
 {
     public static class StaticEnemySetup
     {
-        const string PrefabPath = "Assets/Prototypes/TreeClimb/StaticEnemy.prefab";
-        [MenuItem("Tree Climb/Set Up Enemy Prefabs")]
+        const string PrefabPath = "Assets/Prototypes/TreeClimb/Prefabs/Enemies/StaticEnemy.prefab";
+        [MenuItem("Tree Climb/Setup & Migration/Set Up Enemy Prefabs", false, 250)]
         public static void Apply()
         {
             if (EditorApplication.isPlaying) return;
+            if (!Application.isBatchMode && !EditorUtility.DisplayDialog(
+                "Set Up Enemy Prefabs",
+                "Creates missing enemy/projectile prefabs under Prefabs/Enemies/, assigns any null enemy references on PlatformGenerator, and saves the TreeClimb scene.\n\nExisting prefabs are preserved. Continue?",
+                "Continue", "Cancel"))
+                return;
             if (EditorSceneManager.GetActiveScene().path != PrototypeSetup.ScenePath) PrototypeSetup.CreateOrOpen();
             var generator = Object.FindFirstObjectByType<PlatformGenerator>();
             var prefabRoot = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
@@ -21,7 +26,7 @@ namespace TreeClimb.Editor
                 obstacle.transform.localScale = new Vector3(0.45f, 0.35f, 1f);
                 var renderer = obstacle.GetComponent<SpriteRenderer>();
                 var branchRenderer = generator.platformPrefab.GetComponentInChildren<SpriteRenderer>();
-                renderer.sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Prototypes/TreeClimb/Square.png");
+                renderer.sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Prototypes/TreeClimb/Art/Shared/Square.png");
                 renderer.sharedMaterial = branchRenderer.sharedMaterial;
                 renderer.color = new Color(0.9f, 0.25f, 0.3f);
                 renderer.sortingOrder = 1;
@@ -39,7 +44,7 @@ namespace TreeClimb.Editor
                 generator.verticalKnockback = 1.5f;
                 generator.enemyKnockbackCooldown = 0.8f;
             }
-            const string movingPath = "Assets/Prototypes/TreeClimb/MovingEnemy.prefab";
+            const string movingPath = "Assets/Prototypes/TreeClimb/Prefabs/Enemies/MovingEnemy.prefab";
             var movingRoot = AssetDatabase.LoadAssetAtPath<GameObject>(movingPath);
             if (movingRoot == null)
             {
@@ -50,7 +55,7 @@ namespace TreeClimb.Editor
                 Object.DestroyImmediate(moving);
             }
             if (generator.movingEnemyPrefab == null) generator.movingEnemyPrefab = movingRoot.GetComponent<PlatformEnemy>();
-            const string projectilePath = "Assets/Prototypes/TreeClimb/EnemyProjectile.prefab";
+            const string projectilePath = "Assets/Prototypes/TreeClimb/Prefabs/Enemies/EnemyProjectile.prefab";
             var projectileRoot = AssetDatabase.LoadAssetAtPath<GameObject>(projectilePath);
             if (projectileRoot == null)
             {
@@ -67,7 +72,7 @@ namespace TreeClimb.Editor
                 projectileRoot = PrefabUtility.SaveAsPrefabAsset(projectile, projectilePath);
                 Object.DestroyImmediate(projectile);
             }
-            const string shootingPath = "Assets/Prototypes/TreeClimb/ShootingEnemy.prefab";
+            const string shootingPath = "Assets/Prototypes/TreeClimb/Prefabs/Enemies/ShootingEnemy.prefab";
             var shootingRoot = AssetDatabase.LoadAssetAtPath<GameObject>(shootingPath);
             if (shootingRoot == null)
             {

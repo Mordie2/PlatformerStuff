@@ -66,7 +66,7 @@ namespace TreeClimb.Editor
         public IReadOnlyList<ClimbAgentProfile> AgentProfiles => agentProfiles;
         public IReadOnlyList<GameplayProfile> GameplayProfiles => gameplayProfiles;
 
-        [MenuItem("Tree Climb/Balance Lab")]
+        [MenuItem("Tree Climb/Playtesting/Balance Lab", false, 100)]
         public static void Open()
         {
             var win = GetWindow<ClimbBalanceLabWindow>("TreeClimb Balance Lab");

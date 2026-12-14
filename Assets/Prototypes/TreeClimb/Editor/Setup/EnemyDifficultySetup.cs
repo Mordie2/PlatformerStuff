@@ -9,10 +9,15 @@ namespace TreeClimb.Editor
 {
     public static class EnemyDifficultySetup
     {
-        [MenuItem("Tree Climb/Upgrade Enemy Difficulty Stages")]
+        [MenuItem("Tree Climb/Setup & Migration/Upgrade Enemy Difficulty Stages", false, 290)]
         public static void Apply()
         {
             if (EditorApplication.isPlaying) return;
+            if (!Application.isBatchMode && !EditorUtility.DisplayDialog(
+                "Upgrade Enemy Difficulty Stages",
+                "Runs the one-time legacy enemy difficulty stage migration on TreeClimb.unity and saves the scene if legacy fields are found.\n\nContinue?",
+                "Continue", "Cancel"))
+                return;
             if (EditorSceneManager.GetActiveScene().path != PrototypeSetup.ScenePath) PrototypeSetup.CreateOrOpen();
             var generator = Object.FindFirstObjectByType<PlatformGenerator>();
             string yaml = File.ReadAllText(PrototypeSetup.ScenePath);

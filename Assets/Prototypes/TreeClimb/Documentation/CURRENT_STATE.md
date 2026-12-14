@@ -6,7 +6,7 @@
 
 ## 1. Completed & Historical Verification Notes
 
-- **Directory & `.meta` organization**: Runtime scripts are currently grouped into `12` domain subfolders under `Scripts/` and editor scripts into `6` subfolders under `Editor/` (originally organized as 11/5 during the historical `Optimize-and-refactor` pass before `Scripts/Playtesting/` and `Editor/BalanceLab/` were added), with documentation consolidated in `Documentation/` and Unity `.meta` GUIDs intact.
+- **Directory & `.meta` organization**: Artist-facing assets are organized under `Art/`, `Prefabs/`, `Configuration/`, `Scenes/`, and `Shaders/`; runtime scripts are grouped into `12` domain subfolders under `Scripts/`, editor scripts into `7` subfolders under `Editor/` (including `Editor/ArtistTools/`), and documentation (including `ARTIST_QUICK_START.md`) in `Documentation/`, with all existing Unity `.meta` GUIDs preserved.
 - **Hot-path optimization & pooling**:
   - `PlatformGenerator` uses `LiveBranchEntry` caching, reusable `plannerContext`, and reusable cleanup collections.
   - `EnemyProjectilePool` pools enemy projectiles (capacity `24`) with `PlatformEnemy.Generation` stale-owner validation.
@@ -50,16 +50,17 @@ Nothing was destructively deleted during reorganization. The following distincti
 
 | Asset | GUID | Reference Status | Notes |
 | --- | --- | --- | --- |
-| `Gameplay/DefaultGameplay.asset` | `cdd4170e29524cc184650ae39040f3bc` | Active production profile | Updated with `CandidateB_StrictEarlyFairness` balanced tuning, biome shooter gating, and breakable fairness settings. |
-| `Gameplay/BaselineOriginalGameplay.asset` | Preserved baseline | Pre-balance snapshot | Exact snapshot of pre-balance `DefaultGameplay.asset` used for comparative regression runs. |
-| `Gameplay/Candidates/*.asset` | Candidate presets | Balancing candidates | `CandidateB_StrictEarlyFairness`, `CandidateC_GradualFairness`, `CandidateD_ConservativeBreakables`. |
-| `Environment/Profiles/Test.asset` | `d75c34bf56f5aa14fbcc37b62751bb78` | **Active** (`TreeClimb.unity: sceneryProfile`) | Despite its name, this is the active `SceneryProfile` bound in the scene (`cloud day.png` and `testcanopy2.png` are referenced by it). Do not delete. |
-| `Gameplay/SandboxGameplay.asset` | `6b1e4841...` | Dev preset (unreferenced by scene) | Intentional designer/sandbox testing asset. Keep. |
-| `Gameplay/Test.asset` | `0037b18639edf574c8fd01378e889c53` | Verification fixture | Loaded by `Editor/Verification/PlatformerPatternVerification.cs` (lines 16–18, 183–191) alongside `DefaultGameplay.asset` and `SandboxGameplay.asset` to assert legacy profiles default to `patterns.enabled == false`. Keep. |
-| `Environment/Profiles/Init.asset` | `d9a2d24d...` | Verification fixture | Loaded by `Editor/Verification/ClimbBalanceScenariosVerification.cs` (lines 546–554) to verify dynamic alternate-biome scenery adaptation (`canopyHeights`). Removing it silently skips that coverage. Keep. |
-| `Environment/TreeScenery_Test.mat` | `97c0205b...` | Unresolved | Zero serialized scene/prefab references found; references the current `TreeScenery.shader` and may be used for manual preview. Preserve unless explicitly retired by the owner. |
-| `Assets/testcanopy.png` | `838cc5be...` | Retained import target | Zero serialized scene/prefab/material references found; distinct `2172 x 724` artwork named in `Editor/Verification/TreeClimbOptimizationVerification.cs` Android texture importer target map. Preserve unless explicitly retired. |
-| `Assets/Layered Misty Forest Canopy.png` | `1527746c...` | Retained import target | Zero serialized scene/prefab/material references found; distinct `2172 x 724` artwork named in `Editor/Verification/TreeClimbOptimizationVerification.cs` Android texture importer target map. Preserve unless explicitly retired. |
+| `Configuration/Gameplay/DefaultGameplay.asset` | `cdd4170e29524cc184650ae39040f3bc` | Active production profile | Updated with `CandidateB_StrictEarlyFairness` balanced tuning, biome shooter gating, and breakable fairness settings. |
+| `Configuration/Gameplay/BaselineOriginalGameplay.asset` | Preserved baseline | Pre-balance snapshot | Exact snapshot of pre-balance `DefaultGameplay.asset` used for comparative regression runs. |
+| `Configuration/Gameplay/Candidates/*.asset` | Candidate presets | Balancing candidates | `CandidateB_StrictEarlyFairness`, `CandidateC_GradualFairness`, `CandidateD_ConservativeBreakables`. |
+| `Configuration/Environment/Test.asset` | `d75c34bf56f5aa14fbcc37b62751bb78` | **Active** (`Scenes/TreeClimb.unity: sceneryProfile`) | Despite its name, this is the active `SceneryProfile` bound in the scene (`Art/Environment/Sky/cloud day.png` and `Art/Environment/Canopy/testcanopy2.png` are referenced by it). Do not delete. |
+| `Configuration/Gameplay/SandboxGameplay.asset` | `6b1e4841...` | Dev preset (unreferenced by scene) | Intentional designer/sandbox testing asset. Keep. |
+| `Configuration/Gameplay/Test.asset` | `0037b18639edf574c8fd01378e889c53` | Verification fixture | Loaded by `Editor/Verification/PlatformerPatternVerification.cs` (lines 16–18, 183–191) alongside `DefaultGameplay.asset` and `SandboxGameplay.asset` to assert legacy profiles default to `patterns.enabled == false`. Keep. |
+| `Configuration/Environment/Init.asset` | `d9a2d24d...` | Verification fixture | Loaded by `Editor/Verification/ClimbBalanceScenariosVerification.cs` (lines 546–554) to verify dynamic alternate-biome scenery adaptation (`canopyHeights`). Removing it silently skips that coverage. Keep. |
+| `Shaders/TreeScenery_Test.mat` | `97c0205b...` | Unresolved | Zero serialized scene/prefab references found; references `Shaders/TreeScenery.shader` and may be used for manual preview. Preserve unless explicitly retired by the owner. |
+| `Art/Environment/Canopy/testcanopy.png` | `838cc5be...` | Retained import target / alt art | Zero serialized scene/prefab/material references found; distinct `2172 x 724` artwork named in `Editor/Verification/TreeClimbOptimizationVerification.cs` Android texture importer target map. Preserve unless explicitly retired. |
+| `Art/Environment/Canopy/Layered Misty Forest Canopy.png` | `1527746c...` | Retained import target / alt art | Zero serialized scene/prefab/material references found; distinct `2172 x 724` artwork named in `Editor/Verification/TreeClimbOptimizationVerification.cs` Android texture importer target map. Preserve unless explicitly retired. |
+| `Art/UI/Numans-Regular.ttf` | `8d59fea9...` | Unresolved / alt font | Zero serialized consumers (active UI uses `Nunito-Regular.ttf` and `Nunito-ExtraBold.ttf`). Retained with `numans-License.txt` as a cleanup candidate. |
 
 ## 3. Open Items & Manual Follow-Ups
 

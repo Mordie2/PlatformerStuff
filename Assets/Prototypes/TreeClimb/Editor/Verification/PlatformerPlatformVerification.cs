@@ -9,7 +9,7 @@ namespace TreeClimb.Editor
     // Editor-only physical regression; all changes are reverted when Play Mode ends.
     public static class PlatformerPlatformVerification
     {
-        [MenuItem("Tree Climb/Verify Platform Types")]
+        [MenuItem("Tree Climb/Verification/Gameplay/Verify Platform Types", false, 320)]
         public static void Run()
         {
             if (EditorApplication.isPlaying) return;

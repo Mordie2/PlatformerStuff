@@ -39,7 +39,7 @@ public class SceneryViewWindow : EditorWindow
     // Window
     // --------------------------------------------------
 
-    [MenuItem("Tree Climb/Scenery View")]
+    [MenuItem("Tree Climb/Scenery View", false, 30)]
     public static void Open()
     {
         SceneryViewWindow window =
@@ -178,6 +178,14 @@ public class SceneryViewWindow : EditorWindow
             "Tree Scenery Designer",
             EditorStyles.boldLabel
         );
+
+        if (GUILayout.Button(
+            new GUIContent("Artist Tools", "Open the Artist Tools asset navigation hub"),
+            EditorStyles.miniButton,
+            GUILayout.Width(85)))
+        {
+            TreeClimb.Editor.TreeClimbArtistToolsWindow.Open();
+        }
 
         showDesigner = GUILayout.Toggle(
             showDesigner,

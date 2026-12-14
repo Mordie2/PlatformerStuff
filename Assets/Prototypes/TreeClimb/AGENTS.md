@@ -4,20 +4,21 @@ Primary working root for the endless vertical climbing prototype (`Unity 6000.3.
 
 ## Essential Rules & Invariants
 
-1. **Preserve serialized assembly & type identities**: All scripts compile into `Assembly-CSharp` and `Assembly-CSharp-Editor` (`C# 9.0` max). **Do not add `.asmdef` files** unless you intentionally migrate every serialized reference in `TreeClimb.unity`, `Prefabs`, and `.asset` ScriptableObjects (see `Documentation/ARCHITECTURE.md`).
-2. **Never rename serialized fields or break defaults**: Existing `GameplayProfile`, `SceneryProfile`, `TreeClimb.unity`, and prefabs (`Branch.prefab`, `EnemyProjectile.prefab`, enemies) deserialize legacy fields directly.
-3. **Keep pattern generation deterministic & isolated**:
+1. **Preserve serialized assembly & type identities**: All scripts compile into `Assembly-CSharp` and `Assembly-CSharp-Editor` (`C# 9.0` max). **Do not add `.asmdef` files** unless you intentionally migrate every serialized reference in `Scenes/TreeClimb.unity`, `Prefabs/`, and `Configuration/` ScriptableObjects (see `Documentation/ARCHITECTURE.md`).
+2. **Never rename serialized fields or break defaults**: Existing `GameplayProfile` (`Configuration/Gameplay/`), `SceneryProfile` (`Configuration/Environment/`), `Scenes/TreeClimb.unity`, and prefabs (`Prefabs/Platforms/Branch.prefab`, `Prefabs/Enemies/`, `Prefabs/UI/`, `Prefabs/VFX/`) deserialize legacy fields directly.
+3. **Preserve reorganized artist-facing layout**: Keep production artwork in `Art/`, prefabs in `Prefabs/`, profiles/presets in `Configuration/`, the scene in `Scenes/`, and shaders in `Shaders/`. Do **not** recreate legacy folders (`Assets/`, `Environment/`, `Feedback/`, `Gameplay/`, `UI/`) or move assets back to the TreeClimb root.
+4. **Keep pattern generation deterministic & isolated**:
    - Pattern selection (`EncounterDirector`) and slot synthesis (`PatternPlanner`) use deterministic pattern PRNG streams seeded independently of debug preview UI.
    - `PatternPreviewRenderer` must never mutate live runtime state or advance live `PlatformGenerator` PRNGs.
-4. **Preserve player feel, reachability, and practice integrity**:
+5. **Preserve player feel, reachability, and practice integrity**:
    - Do not alter jump/spring/rocket physics, collider envelopes, sprite pivots, or `PatternReachability` constraints without explicit design approval.
    - Any debug force/skip/preset/visual-override mode (e.g., `+10k` rocket skip, `PatternDebugOverlay` overrides) must mark the run as Practice (`0 XP`, no persistent collectibles/highscores).
-5. **Zero-alloc hot paths**: Avoid per-frame LINQ, temporary `List<>`/`Queue<>` allocations, `GetComponent` inside `Update`/`FixedUpdate`, or `string.Format` in hot UI/feedback loops.
+6. **Zero-alloc hot paths**: Avoid per-frame LINQ, temporary `List<>`/`Queue<>` allocations, `GetComponent` inside `Update`/`FixedUpdate`, or `string.Format` in hot UI/feedback loops.
 
 ## Quick Verification Commands
 
 - **Fast C# 9.0 compile check** (when Unity Editor holds `Temp/UnityLockfile`):
-  Run `csc.dll` by enumerating all current `.cs` files under `Scripts/` and `Editor/` (`67` runtime and `41` editor scripts at audited revision `22de693`).
+  Run `csc.dll` by enumerating all current `.cs` files under `Scripts/` and `Editor/` (`67` runtime and `42` editor scripts after adding `Editor/ArtistTools/`).
 - **Unity batchmode verification** (run against a temporary clone if Unity Editor is open on the main repo; Play Mode invocations must omit `-quit` and rely on `EditorApplication.Exit`):
   1. Pattern unit & 7,680-slot determinism suite: `TreeClimb.Editor.PlatformerPatternVerification.RunBatchVerification`
   2. Play Mode generation, skip, & practice suite: `TreeClimb.Editor.PlatformerPatternVerification.RunBatchPlayModeVerification`
@@ -29,6 +30,7 @@ Primary working root for the endless vertical climbing prototype (`Unity 6000.3.
 
 ## Deep-Dive References
 
+- Artist onboarding & safe artwork replacement guide: [ARTIST_QUICK_START.md](Documentation/ARTIST_QUICK_START.md)
 - Architecture, call flow, pooling & quality boundaries: [ARCHITECTURE.md](Documentation/ARCHITECTURE.md)
 - Non-negotiable gameplay & code invariants: [DESIGN_RULES.md](Documentation/DESIGN_RULES.md)
 - Automated playtesting, agents & Balance Lab: [PLAYTESTING.md](Documentation/PLAYTESTING.md)

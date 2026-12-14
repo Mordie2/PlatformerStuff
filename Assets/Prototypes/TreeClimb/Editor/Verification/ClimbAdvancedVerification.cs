@@ -32,18 +32,23 @@ namespace TreeClimb.Editor
             EditorApplication.playModeStateChanged += OnPlayModeChanged;
         }
 
-        [MenuItem("Tree Climb/Playtesting/1. Run Ghost + Scenarios + Speed/Memory Verify")]
+        [MenuItem("Tree Climb/Playtesting/Run Ghost + Scenarios + Speed & Memory Verify", false, 140)]
         public static void RunComprehensiveVerification() => StartAdvMode("Comprehensive");
 
-        [MenuItem("Tree Climb/Playtesting/2. Run Calibration + Before/After Benchmark")]
+        [MenuItem("Tree Climb/Playtesting/Benchmarks/Run Calibration + Before & After Benchmark", false, 200)]
         public static void RunCalibrationAndBeforeAfter() => StartAdvMode("CalibAndBench");
 
-        [MenuItem("Tree Climb/Playtesting/3. Run High-Score Endurance Challenge (200k+)")]
+        [MenuItem("Tree Climb/Playtesting/Benchmarks/Run High-Score Endurance Challenge (200k+)", false, 210)]
         public static void RunHighScoreChallenge() => StartAdvMode("HighScore");
 
-        [MenuItem("Tree Climb/Playtesting/Refresh Default Agent Assets")]
+        [MenuItem("Tree Climb/Setup & Migration/Refresh Default Agent Assets", false, 270)]
         public static void RefreshAgentAssetsOnly()
         {
+            if (!Application.isBatchMode && !EditorUtility.DisplayDialog(
+                "Refresh Default Agent Assets",
+                "Overwrites all default ClimbAgentProfile assets under Playtesting/Agents/ with built-in preset values.\n\nCustom edits to default agent profiles will be overwritten. Continue?",
+                "Overwrite Defaults", "Cancel"))
+                return;
             ClimbAgentProfileAssets.EnsureDefaultAssets(true);
             AssetDatabase.Refresh();
             Debug.Log("Refreshed all TreeClimb Agent Profile assets including EliteHumanLike and EliteAnalytical.");

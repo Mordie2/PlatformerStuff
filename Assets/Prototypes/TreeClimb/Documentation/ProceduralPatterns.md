@@ -34,7 +34,7 @@ TreeClimb now includes a data-driven procedural pattern planning layer built abo
 - [GameManager.cs](../Scripts/Core/GameManager.cs): Marks runs as Practice when `platformGenerator.HasPatternDebugOverrides` or `RunProfile.patterns.enableExperimentalSkillAssist` is active; exposed `IsPractice` and `#if UNITY_EDITOR || DEVELOPMENT_BUILD` `ActivateDebugSkip()` cleanly.
 - [TreeClimbUI.cs](../Scripts/UI/TreeClimbUI.cs): Added concise pattern coverage/status summary to the Pause Debug stage readout.
 - [GameplayDesignerWindow.cs](../Editor/GameplayDesigner/GameplayDesignerWindow.cs): Added the **Patterns** tab, per-stage **Pattern Pacing** controls, progression chart, overview pattern summary, and pattern validation warnings.
-- [DefaultGameplay.asset](../Gameplay/DefaultGameplay.asset): Serialized `Balanced` production pattern library and stage pacing.
+- [DefaultGameplay.asset](../Configuration/Gameplay/DefaultGameplay.asset): Serialized `Balanced` production pattern library and stage pacing.
 
 ### Planning & Generation Data Flow
 1. `PlatformGenerator.GenerateAhead` checks `PatternsActive`. When false, the original ordinary generator runs unchanged without touching pattern RNG streams.
