@@ -102,18 +102,23 @@ MonoBehaviour:
   barkVariation:
     enabled: 1
     seed: 431
-    length: 12
-    randomness: 0.4
-    blendDistance: 4.5
-    offsetRandomness: 0.24
-    repeatRandomness: 0.09
-    colourVariation: 0.05
+    variationMode: 0
+    baseGrainStrength: 0.52
+    length: 30
+    randomness: 0.22
+    blendDistance: 12
+    transitionSoftness: 0.65
+    organicBoundaryStrength: 0.68
+    transitionNoiseScale: 0.9
+    offsetRandomness: 0.035
+    repeatRandomness: 0.015
+    colourVariation: 0.02
     preventImmediateRepeats: 1
     tiles:
     - displayName: Original
       enabled: 1
       texture: {fileID: 2800000, guid: f364cd9774da48738b61353a0e39156f, type: 3}
-      weight: 12
+      weight: 6
       tint: {r: 1, g: 1, b: 1, a: 1}
       horizontalOffset: 0
       repeatMultiplier: 1
@@ -121,7 +126,7 @@ MonoBehaviour:
     - displayName: Standard
       enabled: 1
       texture: {fileID: 2800000, guid: a94625a720d4448182f23c6f09240af5, type: 3}
-      weight: 25
+      weight: 30
       tint: {r: 1, g: 1, b: 1, a: 1}
       horizontalOffset: 0
       repeatMultiplier: 1
@@ -129,7 +134,7 @@ MonoBehaviour:
     - displayName: FineGrain
       enabled: 1
       texture: {fileID: 2800000, guid: 9c52b7242de64b159ee31846f885285d, type: 3}
-      weight: 17
+      weight: 18
       tint: {r: 1, g: 1, b: 1, a: 1}
       horizontalOffset: 0
       repeatMultiplier: 1
@@ -180,7 +185,7 @@ MonoBehaviour:
       limitHeight: 0
       heightRange: {x: 0, y: 500}
     - displayName: Knot Large
-      enabled: 1
+      enabled: 0
       texture: {fileID: 2800000, guid: 338c7b195dfe4077a6be75c90ce5e0ee, type: 3}
       weight: 8
       tint: {r: 1, g: 1, b: 1, a: 1}
@@ -211,7 +216,7 @@ MonoBehaviour:
       texture: {fileID: 2800000, guid: 9113d1e48ed14e818bf17ecd12a4dbf4, type: 3}
       weight: 12
       tint: {r: 1, g: 1, b: 1, a: 1}
-      scale: {x: 0.90, y: 1.16}
+      scale: {x: 0.9, y: 1.16}
       opacity: {x: 0.58, y: 0.9}
       limitHeight: 0
       heightRange: {x: 0, y: 500}
@@ -225,16 +230,16 @@ MonoBehaviour:
       limitHeight: 0
       heightRange: {x: 0, y: 500}
     - displayName: Moss
-      enabled: 1
+      enabled: 0
       texture: {fileID: 2800000, guid: 2aaf459fbd274363bad257dc4ddc234c, type: 3}
       weight: 16
       tint: {r: 0.34, g: 1.55, b: 0.65, a: 1}
-      scale: {x: 0.90, y: 1.15}
+      scale: {x: 0.9, y: 1.15}
       opacity: {x: 0.58, y: 0.9}
       limitHeight: 0
       heightRange: {x: 0, y: 500}
     - displayName: Lichen
-      enabled: 1
+      enabled: 0
       texture: {fileID: 2800000, guid: 129ed469fdd04959849df5e35949681b, type: 3}
       weight: 12
       tint: {r: 0.8, g: 1.55, b: 0.95, a: 1}

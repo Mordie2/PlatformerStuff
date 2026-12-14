@@ -649,8 +649,9 @@ public class SceneryViewWindow : EditorWindow
         {
             var a = b.Evaluate(n-1, step).tile;
             var c = b.Evaluate(n, step).tile;
-            float t = Mathf.SmoothStep(0, 1, (previewHeight - start) / b.BlendLength(n, step));
-            EditorGUILayout.LabelField($"{a?.displayName ?? "Base"} → {c?.displayName ?? "Base"}  {t:P0}", EditorStyles.wordWrappedLabel);
+            float t = BarkVariation.SmootherStep((previewHeight - start) / b.BlendLength(n, step));
+            string mode = b.variationMode == BarkVariationMode.ContinuousGrain ? "Continuous Grain" : "Full Blend";
+            EditorGUILayout.LabelField($"{a?.displayName ?? "Base"} → {c?.displayName ?? "Base"}  {t:P0}  ·  {mode}", EditorStyles.wordWrappedLabel);
         }
         var region = b.Region(previewHeight);
         EditorGUILayout.LabelField($"Region   {region.to?.displayName ?? "Base"}   ·   Visible details   {(previewEnvironment ? previewEnvironment.ActiveBarkDetails : 0)}", EditorStyles.wordWrappedMiniLabel);

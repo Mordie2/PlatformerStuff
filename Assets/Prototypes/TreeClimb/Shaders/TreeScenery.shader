@@ -6,6 +6,8 @@ Properties
     [HideInInspector] _BarkDst ("Destination Blend", Float) = 0
     [HideInInspector] _BarkZWrite ("Depth Write", Float) = 1
     [HideInInspector] _NextBark ("Adjacent Bark", 2D) = "gray" {}
+    [HideInInspector] _BaseBark ("Base Bark", 2D) = "gray" {}
+    [HideInInspector] _BarkBlendParams ("Bark Blend Params", Vector) = (0.65, 0.65, 1, 0)
     [Header(Bark)]
     [NoScaleOffset] _MainTex ("Bark Texture", 2D) = "gray" {}
     [Enum(Grayscale,0,Full Color,1)]
@@ -134,8 +136,8 @@ Properties
                 float blend : TEXCOORD3;
                 #endif
             };
-            sampler2D _NextBark;
-            float4 _BarkUV0, _BarkUV1, _BarkFade;
+            sampler2D _NextBark, _BaseBark;
+            float4 _BarkUV0, _BarkUV1, _BarkFade, _BarkBlendParams;
             half4 _BarkTint0, _BarkTint1;
             sampler2D _MainTex, _Far, _Middle, _Near;
             float _BarkMode;
@@ -258,27 +260,79 @@ Properties
                     return half4(detail * _BarkTint0.rgb * alpha, alpha);
                 #elif defined(CLIMB_BARK_BLEND)
                     float u = i.uv.x;
-                    float edge = saturate(min(u, 1-u) * 7);
-                    float bend = .026 * sin(i.uv.y * 3 + _Seed);
-                    float2 uvA = float2(u + bend + _BarkUV0.x, i.uv.y * _BarkUV0.y + frac(_Seed));
-                    float2 uvB = float2(u + bend + _BarkUV1.x, i.uv.y * _BarkUV1.y + frac(_Seed));
-                    half3 a = tex2D(_MainTex, uvA).rgb;
-                    half3 b = tex2D(_NextBark, uvB).rgb;
-                    if (_BarkMode > .5)
+                    float edge = saturate(min(u, 1.0 - u) * 7.0);
+                    float bend = 0.026 * sin(i.uv.y * 3.0 + _Seed);
+                    float seedFrac = frac(_Seed);
+
+                    float bLin = saturate(i.blend);
+                    float tSmooth = bLin * bLin * bLin * (bLin * (bLin * 6.0 - 15.0) + 10.0);
+
+                    // Keep vertical grooves aligned for modest horizontal jitter, releasing gracefully
+                    // if an offset jump would cause noticeable diagonal shear over a short blend.
+                    float du = _BarkUV1.x - _BarkUV0.x;
+                    float flowAmt = saturate(1.0 - max(0.0, abs(du) * _BarkFade.y - 0.012) / 0.018);
+                    float uA = u + bend + _BarkUV0.x + du * tSmooth * flowAmt;
+                    float uB = u + bend + _BarkUV1.x - du * (1.0 - tSmooth) * flowAmt;
+
+                    // Height-anchored vertical UV keeps neighbouring tiles phase-aligned at all altitudes.
+                    float vA = (i.uv.y - _BarkUV0.w) * _BarkUV0.y + frac(_BarkUV0.w) + seedFrac;
+                    float vB = (i.uv.y - _BarkUV1.w) * _BarkUV1.y + frac(_BarkUV1.w) + seedFrac;
+
+                    half3 texA = tex2D(_MainTex, float2(uA, vA)).rgb;
+                    half3 texB = tex2D(_NextBark, float2(uB, vB)).rgb;
+
+                    // World-space vertically elongated organic mask + grain-aligned bias.
+                    // Strictly reaches 0 at i.blend <= 0 and 1 at i.blend >= 1 for seam-free boundaries.
+                    float softness = clamp(_BarkBlendParams.x, 0.15, 1.0);
+                    float organic = saturate(_BarkBlendParams.y);
+                    float ny = i.uv.y * max(0.1, _BarkBlendParams.z);
+                    float wave = 0.55 * sin(u * 12.5663706 + ny * 0.9 + _Seed * 1.7)
+                               + 0.30 * sin(u * 31.4159265 - ny * 1.4 + _Seed * 3.1)
+                               + 0.15 * cos(u * 56.5486678 + ny * 2.3 + _Seed * 0.6);
+                    float grainA = _BarkMode > 0.5 ? dot(texA, half3(0.299, 0.587, 0.114)) : texA.r;
+                    float grainB = _BarkMode > 0.5 ? dot(texB, half3(0.299, 0.587, 0.114)) : texB.r;
+                    float grainBias = clamp((grainB - grainA) * 1.6, -1.0, 1.0);
+                    float mask = clamp(wave * 0.65 + grainBias * 0.35, -1.0, 1.0);
+
+                    float span = max(0.15, (1.0 - 0.70 * organic) * softness);
+                    float startT = (1.0 - span) * (0.5 - 0.5 * mask * organic);
+                    float uT = saturate((bLin - startT) / span);
+                    float t = uT * uT * uT * (uT * (uT * 6.0 - 15.0) + 10.0);
+
+                    half baseWeight = saturate(_BarkBlendParams.w);
+                    if (_BarkMode > 0.5)
                     {
-                        half shade = lerp(1, .65 + .35 * edge, _BarkShadeStrength);
-                        a *= _BarkTint.rgb * shade;
-                        b *= _BarkTint.rgb * shade;
+                        half shade = lerp(1.0, 0.65 + 0.35 * edge, _BarkShadeStrength);
+                        half3 colA = texA * _BarkTint.rgb * shade;
+                        half3 colB = texB * _BarkTint.rgb * shade;
+                        half3 blended = lerp(colA * _BarkTint0.rgb, colB * _BarkTint1.rgb, t);
+                        UNITY_BRANCH if (baseWeight > 0.001)
+                        {
+                            half3 baseCol = tex2D(_BaseBark, float2(u + bend, i.uv.y + seedFrac)).rgb * _BarkTint.rgb * shade;
+                            half3 tintMix = lerp(_BarkTint0.rgb, _BarkTint1.rgb, t);
+                            blended = lerp(blended, baseCol * tintMix, baseWeight);
+                        }
+                        return half4(blended * i.region.rgb, 1.0);
                     }
                     else
                     {
-                        float baseLight = .28 + .36 * edge + .17 * sin(u * 4);
-                        float gain = _Detail * .82 * i.region.a;
-                        a = lerp(_BarkDark.rgb, _BarkLight.rgb, saturate(baseLight + (a.r - .47) * gain * _BarkUV0.z));
-                        b = lerp(_BarkDark.rgb, _BarkLight.rgb, saturate(baseLight + (b.r - .47) * gain * _BarkUV1.z));
+                        float baseLight = 0.28 + 0.36 * edge + 0.17 * sin(u * 4.0);
+                        float gain = _Detail * 0.82 * i.region.a;
+                        UNITY_BRANCH if (baseWeight > 0.001)
+                        {
+                            half baseGrain = tex2D(_BaseBark, float2(u + bend, i.uv.y + seedFrac)).r;
+                            float varDev = lerp((texA.r - 0.47) * _BarkUV0.z, (texB.r - 0.47) * _BarkUV1.z, t);
+                            float baseDev = baseGrain - 0.47;
+                            float boost = 1.0 + 0.55 * baseWeight * (1.0 - baseWeight);
+                            float dev = lerp(varDev, baseDev, baseWeight) * boost;
+                            half3 shaded = lerp(_BarkDark.rgb, _BarkLight.rgb, saturate(baseLight + dev * gain));
+                            half3 tintMix = lerp(_BarkTint0.rgb, _BarkTint1.rgb, t);
+                            return half4(shaded * tintMix * i.region.rgb, 1.0);
+                        }
+                        half3 a = lerp(_BarkDark.rgb, _BarkLight.rgb, saturate(baseLight + (texA.r - 0.47) * gain * _BarkUV0.z));
+                        half3 b = lerp(_BarkDark.rgb, _BarkLight.rgb, saturate(baseLight + (texB.r - 0.47) * gain * _BarkUV1.z));
+                        return half4(lerp(a * _BarkTint0.rgb, b * _BarkTint1.rgb, t) * i.region.rgb, 1.0);
                     }
-                    float t = smoothstep(0, 1, i.blend);
-                    return half4(lerp(a * _BarkTint0.rgb, b * _BarkTint1.rgb, t) * i.region.rgb, 1);
                 #elif !defined(CLIMB_FOREST)
 
                     float u = i.uv.x;

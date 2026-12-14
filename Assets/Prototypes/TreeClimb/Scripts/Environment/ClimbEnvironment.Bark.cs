@@ -23,9 +23,11 @@ namespace TreeClimb
         }
 
         static readonly int NextTex = Shader.PropertyToID("_NextBark");
+        static readonly int BaseBarkTex = Shader.PropertyToID("_BaseBark");
         static readonly int UvA = Shader.PropertyToID("_BarkUV0"), UvB = Shader.PropertyToID("_BarkUV1");
         static readonly int TintA = Shader.PropertyToID("_BarkTint0"), TintB = Shader.PropertyToID("_BarkTint1");
         static readonly int FadeId = Shader.PropertyToID("_BarkFade");
+        static readonly int BlendParamsId = Shader.PropertyToID("_BarkBlendParams");
         readonly List<Vector3> bandVertices = new List<Vector3>(384);
         readonly List<Vector2> bandUV = new List<Vector2>(384);
         readonly List<Color> bandColours = new List<Color>(384);
@@ -59,7 +61,13 @@ namespace TreeClimb
                 foreach (var strip in strips) strip.index = int.MinValue;
                 varying = config != null && (config.HasTiles ||
                     (config.heightVariation && config.regions != null && config.regions.Length > 0));
-                if (varying) bark.EnableKeyword("CLIMB_BARK_BLEND");
+                if (varying)
+                {
+                    bark.EnableKeyword("CLIMB_BARK_BLEND");
+                    var baseTex = sceneryProfile && sceneryProfile.barkTexture ? sceneryProfile.barkTexture : Texture2D.grayTexture;
+                    bark.SetTexture(BaseBarkTex, baseTex);
+                    bark.SetVector(BlendParamsId, config.BlendParameters());
+                }
                 else bark.DisableKeyword("CLIMB_BARK_BLEND");
             }
             if (varying)
@@ -131,6 +139,8 @@ namespace TreeClimb
 
             var a = config.Evaluate(n - 1, step);
             var b = config.Evaluate(n, step);
+            a.uv.w = config.BandMidpoint(n - 1, step) / repeat;
+            b.uv.w = config.BandMidpoint(n, step) / repeat;
             block.Clear();
             var fallback = sceneryProfile.barkTexture ? sceneryProfile.barkTexture : Texture2D.grayTexture;
             block.SetTexture(MainTexId, a.tile?.texture ?? fallback);

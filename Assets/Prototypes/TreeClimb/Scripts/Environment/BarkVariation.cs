@@ -65,20 +65,41 @@ namespace TreeClimb
         }
     }
 
+    public enum BarkVariationMode
+    {
+        [InspectorName("Full Texture Blend")]
+        FullTextureBlend = 0,
+        [InspectorName("Continuous Grain")]
+        ContinuousGrain = 1
+    }
+
     [Serializable]
     public sealed class BarkVariation
     {
         public bool enabled;
         public int seed = 431;
-        [Range(2, 64), Tooltip("Average distance between texture transitions in world units.")]
-        public float length = 13;
-        [Range(0, .7f), Tooltip("Maximum fractional change in the distance between neighbours.")]
-        public float randomness = .35f;
-        [Range(.1f, 20), Tooltip("World units to crossfade, capped to fit the shortest neighbouring section.")]
-        public float blendDistance = 4;
-        [Range(0, .5f)] public float offsetRandomness = .2f;
-        [Range(0, .3f)] public float repeatRandomness = .08f;
-        [Range(0, .2f)] public float colourVariation = .035f;
+        [Tooltip("Full Texture Blend transitions between complete bark textures along organic grain boundaries. Continuous Grain keeps the base bark texture as a persistent underlying grain while secondary textures add roughness and surface variation.")]
+        public BarkVariationMode variationMode = BarkVariationMode.FullTextureBlend;
+        [Range(0, .9f), Tooltip("In Continuous Grain mode, how strongly the persistent base bark texture anchors the primary vertical grooves.")]
+        public float baseGrainStrength = .52f;
+        [Range(2, 64), Tooltip("Average distance between texture transitions in world units. Longer lengths (24–48) feel more natural; keep Blend distance around 25–50% of this value.")]
+        public float length = 28;
+        [Range(0, .7f), Tooltip("Maximum fractional change in the distance between neighbours (0.1–0.3 recommended for steady pacing).")]
+        public float randomness = .22f;
+        [Range(.1f, 24), Tooltip("World units to transition between neighbouring textures, capped to fit the shortest neighbouring section. Aim for roughly 25–50% of Average length; long blends between mismatched artwork can cause ghosting.")]
+        public float blendDistance = 10;
+        [Range(.15f, 1), Tooltip("Controls how gradual each local column's crossfade is inside the blend region. Lower values reduce ghosting between dissimilar textures; higher values soften the transition.")]
+        public float transitionSoftness = .65f;
+        [Range(0, 1), Tooltip("Breaks up horizontal seams using world-space vertically elongated noise and bark grain alignment. Zero produces a pure horizontal crossfade.")]
+        public float organicBoundaryStrength = .65f;
+        [Range(.25f, 3), Tooltip("Vertical frequency of the world-space organic transition mask. Lower values create longer vertical tongues along the bark grain.")]
+        public float transitionNoiseScale = 1;
+        [Range(0, .5f), Tooltip("Random horizontal UV shift per section. Keep small (0.02–0.08) so vertical bark grooves stay aligned across transitions; large shifts misalign grain and can cause doubled grooves.")]
+        public float offsetRandomness = .04f;
+        [Range(0, .3f), Tooltip("Random vertical repeat-scale variation per section. Keep small (0–0.03) to preserve consistent bark grain scale.")]
+        public float repeatRandomness = .02f;
+        [Range(0, .2f), Tooltip("Subtle per-section brightness variation (0.01–0.03 recommended) to avoid noticeable horizontal colour bands.")]
+        public float colourVariation = .02f;
         [Tooltip("Retry once if the preceding raw choice matches. Slightly favours rare textures.")]
         public bool preventImmediateRepeats = true;
         public BarkTile[] tiles = Array.Empty<BarkTile>();
@@ -201,8 +222,27 @@ namespace TreeClimb
             return y >= StartRow(n + 1, step) * step ? n + 1 : n;
         }
 
-        public float BlendLength(int n, float step) => Mathf.Clamp(float.IsFinite(blendDistance) ? blendDistance : 4, .1f,
+        public float BandMidpoint(int n, float step) => (StartRow(n, step) + StartRow(n + 1, step)) * (.5f * step);
+
+        public float BlendLength(int n, float step) => Mathf.Clamp(float.IsFinite(blendDistance) ? blendDistance : 10, .1f,
             (StartRow(n + 1, step) - StartRow(n, step)) * step);
+
+        public static float SmootherStep(float t)
+        {
+            t = Mathf.Clamp01(t);
+            return t * t * t * (t * (t * 6f - 15f) + 10f);
+        }
+
+        public Vector4 BlendParameters()
+        {
+            float softness = float.IsFinite(transitionSoftness) ? Mathf.Clamp(transitionSoftness, .15f, 1f) : .65f;
+            float organic = float.IsFinite(organicBoundaryStrength) ? Mathf.Clamp01(organicBoundaryStrength) : .65f;
+            float noiseScale = float.IsFinite(transitionNoiseScale) ? Mathf.Clamp(transitionNoiseScale, .25f, 3f) : 1f;
+            float baseStrength = variationMode == BarkVariationMode.ContinuousGrain && float.IsFinite(baseGrainStrength)
+                ? Mathf.Clamp(baseGrainStrength, 0f, .9f)
+                : 0f;
+            return new Vector4(softness, organic, noiseScale, baseStrength);
+        }
 
         public struct Sample
         {
@@ -213,7 +253,7 @@ namespace TreeClimb
 
         BarkTile Choose(int n, float step, int stream)
         {
-            float y = (StartRow(n, step) + StartRow(n + 1, step)) * (.5f * step);
+            float y = BandMidpoint(n, step);
             return Pick(tiles, y, Region(y), Roll(seed, n, stream));
         }
 

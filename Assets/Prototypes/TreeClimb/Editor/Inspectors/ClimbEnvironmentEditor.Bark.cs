@@ -42,13 +42,21 @@ public partial class ClimbEnvironmentEditor
         {
             Field(b, "enabled", "Enable variation");
             Seed(b, "seed");
+            Field(b, "variationMode", "Variation mode");
+            if (b.FindPropertyRelative("variationMode").enumValueIndex == (int)BarkVariationMode.ContinuousGrain)
+                Field(b, "baseGrainStrength", "Base grain strength");
             Field(b, "length", "Average length");
             Field(b, "randomness", "Length randomness");
             Field(b, "blendDistance", "Blend distance");
+            Field(b, "transitionSoftness", "Transition softness");
+            Field(b, "organicBoundaryStrength", "Organic boundary");
+            if (b.FindPropertyRelative("organicBoundaryStrength").floatValue > 0.001f)
+                Field(b, "transitionNoiseScale", "Transition noise scale");
             Field(b, "offsetRandomness", "Horizontal jitter");
             Field(b, "repeatRandomness", "Repeat jitter");
             Field(b, "colourVariation", "Colour variation");
             Field(b, "preventImmediateRepeats", "Prevent repeats");
+            EditorGUILayout.HelpBox("For seamless transitions, match brightness, contrast and vertical groove scale across bark textures, keep Horizontal jitter low, or switch to Continuous Grain when mixing contrasting artwork.", MessageType.None);
             Entries(b.FindPropertyRelative("tiles"), "texture");
         }
         if (Section(ref detailsOpen, "Detail Overlays"))

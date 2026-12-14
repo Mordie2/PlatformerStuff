@@ -102,18 +102,23 @@ MonoBehaviour:
   barkVariation:
     enabled: 1
     seed: 431
-    length: 12
-    randomness: 0.4
-    blendDistance: 4.5
-    offsetRandomness: 0.24
-    repeatRandomness: 0.09
-    colourVariation: 0.05
+    variationMode: 0
+    baseGrainStrength: 0.52
+    length: 32
+    randomness: 0.2
+    blendDistance: 12
+    transitionSoftness: 0.65
+    organicBoundaryStrength: 0.65
+    transitionNoiseScale: 1
+    offsetRandomness: 0.035
+    repeatRandomness: 0.015
+    colourVariation: 0.02
     preventImmediateRepeats: 1
     tiles:
     - displayName: Original
       enabled: 1
       texture: {fileID: 2800000, guid: f364cd9774da48738b61353a0e39156f, type: 3}
-      weight: 12
+      weight: 6
       tint: {r: 1, g: 1, b: 1, a: 1}
       horizontalOffset: 0
       repeatMultiplier: 1
@@ -121,7 +126,7 @@ MonoBehaviour:
     - displayName: Standard
       enabled: 1
       texture: {fileID: 2800000, guid: a94625a720d4448182f23c6f09240af5, type: 3}
-      weight: 25
+      weight: 30
       tint: {r: 1, g: 1, b: 1, a: 1}
       horizontalOffset: 0
       repeatMultiplier: 1
@@ -129,7 +134,7 @@ MonoBehaviour:
     - displayName: FineGrain
       enabled: 1
       texture: {fileID: 2800000, guid: 9c52b7242de64b159ee31846f885285d, type: 3}
-      weight: 17
+      weight: 18
       tint: {r: 1, g: 1, b: 1, a: 1}
       horizontalOffset: 0
       repeatMultiplier: 1
