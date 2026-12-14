@@ -419,6 +419,16 @@ namespace TreeClimb.Editor
                 OpenArtistQuickStart();
             EditorGUILayout.EndHorizontal();
 
+            EditorGUILayout.Space(4);
+            EditorGUILayout.LabelField("Bark artwork and profiles", EditorStyles.boldLabel);
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("Bark settings")) SceneryViewWindow.OpenBark();
+            if (GUILayout.Button("Base")) PingAndSelect(Root + "/Art/Environment/Forest/Bark.png");
+            if (GUILayout.Button("Variations")) PingAndSelect(Root + "/Art/Environment/Bark/Variations");
+            if (GUILayout.Button("Details")) PingAndSelect(Root + "/Art/Environment/Bark/Details");
+            if (GUILayout.Button("Demos")) PingAndSelect(Root + "/Configuration/Environment");
+            if (GUILayout.Button("Guide")) EditorUtility.OpenWithDefaultApp(Path.GetFullPath(Root + "/Documentation/BARK_ARTWORK_GUIDE.md"));
+            EditorGUILayout.EndHorizontal();
             EditorGUILayout.EndVertical();
         }
 

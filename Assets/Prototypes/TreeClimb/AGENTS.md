@@ -28,7 +28,13 @@ Primary working root for the endless vertical climbing prototype (`Unity 6000.3.
   6. Multi-seed calibration, 20-seed Before/After benchmark & skill ladder: `TreeClimb.Editor.ClimbAdvancedVerification.RunCalibrationAndBeforeAfter`
   7. Organic high-score endurance challenge: `TreeClimb.Editor.ClimbAdvancedVerification.RunHighScoreChallenge`
 
+## Bark variation
+
+Keep bark selection and placement independent of gameplay RNG. Use logical rows from `TrunkProfile` for both preview and runtime. Keep `Test.asset` assigned unless an artist opts into a demo. Check the original path and all demos with **Tree Climb → Verification → Environment → Verify Bark and Capture** in Edit Mode.
+
 ## Deep-Dive References
+
+- Bark textures, overlays and regions: [BARK_ARTWORK_GUIDE.md](Documentation/BARK_ARTWORK_GUIDE.md)
 
 - Artist onboarding & safe artwork replacement guide: [ARTIST_QUICK_START.md](Documentation/ARTIST_QUICK_START.md)
 - Architecture, call flow, pooling & quality boundaries: [ARCHITECTURE.md](Documentation/ARCHITECTURE.md)

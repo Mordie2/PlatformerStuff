@@ -3,6 +3,9 @@ Shader "TreeClimb/Tree Scenery"
 
 Properties
 {
+    [HideInInspector] _BarkDst ("Destination Blend", Float) = 0
+    [HideInInspector] _BarkZWrite ("Depth Write", Float) = 1
+    [HideInInspector] _NextBark ("Adjacent Bark", 2D) = "gray" {}
     [Header(Bark)]
     [NoScaleOffset] _MainTex ("Bark Texture", 2D) = "gray" {}
     [Enum(Grayscale,0,Full Color,1)]
@@ -105,17 +108,35 @@ Properties
     SubShader
     {
         Tags { "Queue"="Transparent" "RenderType"="Transparent" }
-        Cull Off ZWrite On
+        Cull Off ZWrite [_BarkZWrite]
+        Blend One [_BarkDst]
         Pass
         {
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            #pragma multi_compile_local __ CLIMB_FOREST
+            #pragma multi_compile_local __ CLIMB_FOREST CLIMB_BARK_BLEND CLIMB_BARK_DETAIL
             #pragma target 3.0 CLIMB_FOREST
             #include "UnityCG.cginc"
-            struct Input { float4 position : POSITION; float2 uv : TEXCOORD0; };
-            struct Varying { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float2 world : TEXCOORD1; };
+            struct Input {
+                float4 position : POSITION;
+                float2 uv : TEXCOORD0;
+                #ifdef CLIMB_BARK_BLEND
+                float4 colour : COLOR;
+                #endif
+            };
+            struct Varying {
+                float4 position : SV_POSITION;
+                float2 uv : TEXCOORD0;
+                float2 world : TEXCOORD1;
+                #ifdef CLIMB_BARK_BLEND
+                float4 region : TEXCOORD2;
+                float blend : TEXCOORD3;
+                #endif
+            };
+            sampler2D _NextBark;
+            float4 _BarkUV0, _BarkUV1, _BarkFade;
+            half4 _BarkTint0, _BarkTint1;
             sampler2D _MainTex, _Far, _Middle, _Near;
             float _BarkMode;
             float _FarMode;
@@ -159,6 +180,10 @@ Properties
                 o.uv = v.position.xy * .5 + .5;
                 #else
                 o.uv = v.uv;
+                #ifdef CLIMB_BARK_BLEND
+                o.region = v.colour;
+                o.blend = (v.position.y - _BarkFade.x) * _BarkFade.y;
+                #endif
                 #endif
                 return o;
             }
@@ -226,7 +251,35 @@ Properties
 
             half4 frag(Varying i) : SV_Target
             {
-                #ifndef CLIMB_FOREST
+                #if defined(CLIMB_BARK_DETAIL)
+                    half4 art = tex2D(_MainTex, i.uv);
+                    half alpha = art.a * _BarkTint0.a;
+                    half3 detail = _BarkMode > .5 ? art.rgb : lerp(_BarkDark.rgb, _BarkLight.rgb, art.r);
+                    return half4(detail * _BarkTint0.rgb * alpha, alpha);
+                #elif defined(CLIMB_BARK_BLEND)
+                    float u = i.uv.x;
+                    float edge = saturate(min(u, 1-u) * 7);
+                    float bend = .026 * sin(i.uv.y * 3 + _Seed);
+                    float2 uvA = float2(u + bend + _BarkUV0.x, i.uv.y * _BarkUV0.y + frac(_Seed));
+                    float2 uvB = float2(u + bend + _BarkUV1.x, i.uv.y * _BarkUV1.y + frac(_Seed));
+                    half3 a = tex2D(_MainTex, uvA).rgb;
+                    half3 b = tex2D(_NextBark, uvB).rgb;
+                    if (_BarkMode > .5)
+                    {
+                        half shade = lerp(1, .65 + .35 * edge, _BarkShadeStrength);
+                        a *= _BarkTint.rgb * shade;
+                        b *= _BarkTint.rgb * shade;
+                    }
+                    else
+                    {
+                        float baseLight = .28 + .36 * edge + .17 * sin(u * 4);
+                        float gain = _Detail * .82 * i.region.a;
+                        a = lerp(_BarkDark.rgb, _BarkLight.rgb, saturate(baseLight + (a.r - .47) * gain * _BarkUV0.z));
+                        b = lerp(_BarkDark.rgb, _BarkLight.rgb, saturate(baseLight + (b.r - .47) * gain * _BarkUV1.z));
+                    }
+                    float t = smoothstep(0, 1, i.blend);
+                    return half4(lerp(a * _BarkTint0.rgb, b * _BarkTint1.rgb, t) * i.region.rgb, 1);
+                #elif !defined(CLIMB_FOREST)
 
                     float u = i.uv.x;
                     float edge = saturate(min(u, 1-u) * 7);

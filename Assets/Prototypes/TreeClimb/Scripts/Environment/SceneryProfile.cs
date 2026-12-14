@@ -37,6 +37,13 @@ namespace TreeClimb
         [Range(0f, 1f), Tooltip("Strength of cylindrical lighting/shading across the trunk.")]
         public float barkShadeStrength = 0.5f;
 
+        public BarkVariation barkVariation = new BarkVariation();
+
+#if UNITY_EDITOR
+        [System.NonSerialized] internal int revision;
+        void OnValidate() => revision++;
+#endif
+
         [Header("Forest Artwork")]
         [Tooltip("Farthest parallax forest layer texture (slowest scrolling).")]
         public Texture2D farForest;

@@ -15,6 +15,8 @@ Welcome to **TreeClimb**! This guide covers where all visual assets live, which 
 
 ---
 
+For a new trunk, start with **Artist Tools → Bark settings → Switch profile → Organic Bark Demo**. Duplicate the profile before customising it. See the [bark artwork guide](BARK_ARTWORK_GUIDE.md) for tile and detail specifications, height rules and preview controls. Return to **Test** after trying demos.
+
 ## 2. Where Everything Is
 
 All TreeClimb files live inside **`Assets/Prototypes/TreeClimb/`**:

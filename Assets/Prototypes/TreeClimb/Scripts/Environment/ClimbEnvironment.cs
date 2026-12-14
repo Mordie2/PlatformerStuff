@@ -11,7 +11,7 @@ namespace TreeClimb
     }
 
     [ExecuteAlways, DefaultExecutionOrder(100)]
-    public class ClimbEnvironment : MonoBehaviour
+    public partial class ClimbEnvironment : MonoBehaviour
     {
         public Camera viewCamera;
         public TrunkProfile trunk = new TrunkProfile();
@@ -111,6 +111,7 @@ namespace TreeClimb
         class Strip
         {
             public Mesh mesh;
+            public MeshRenderer renderer;
             public int index = int.MinValue;
         }
         readonly List<Strip> strips = new List<Strip>();
@@ -201,6 +202,13 @@ namespace TreeClimb
                 dirty |= renderedProfile != sceneryProfile;
                 dirty |= !Mathf.Approximately(renderedBarkRepeatHeight, EffectiveBarkRepeatHeight);
 
+#if UNITY_EDITOR
+                if (sceneryProfile && lastRevision != sceneryProfile.revision)
+                {
+                    dirty = true;
+                    lastRevision = sceneryProfile.revision;
+                }
+#endif
                 if (dirty || !Application.isPlaying)
                 {
                     renderedSeed = trunk.seed;
@@ -224,26 +232,33 @@ namespace TreeClimb
                 forest.SetFloat(HalfViewId, half);
                 SceneryAtmosphere.ApplyAltitude(forest, sceneryProfile ? sceneryProfile.atmosphere : null,
                     eye.y + previewOffset - EffectiveCanopyHeights.x);
-                float height = trunk.RowHeight * TrunkProfile.Subdivisions;
-                int first = Mathf.FloorToInt((eye.y - half) / height) - 1;
-                int count = Mathf.CeilToInt(2f * half / height) + 4;
-                while (strips.Count < count)
-                {
-                    var mesh = new Mesh { name = "Bark strip", hideFlags = HideFlags.HideAndDontSave };
-                    mesh.MarkDynamic();
-                    CreateRenderer("Bark strip", mesh, bark, -10).localPosition = Vector3.forward;
-                    strips.Add(new Strip { mesh = mesh });
-                }
-                // Keep the high-water camera capacity and reuse its slots in either direction.
-                for (int i = first; i < first + strips.Count; i++)
-                {
-                    int slot = (i % strips.Count + strips.Count) % strips.Count;
-                    var strip = strips[slot];
-                    if (!dirty && strip.index == i) continue;
-                    strip.index = i;
-                    BuildStrip(strip.mesh, i);
-                }
+                RefreshBark(eye.y + previewOffset, half, previewOffset);
                 dirty = false;
+            }
+        }
+
+        void RefreshOriginal(float y, float half, float shift)
+        {
+            float height = trunk.RowHeight * TrunkProfile.Subdivisions;
+            int first = Mathf.FloorToInt((y - half) / height) - 1;
+            int count = Mathf.CeilToInt(2f * half / height) + 4;
+            EnsureStrips(count);
+            // Keep the high-water camera capacity and reuse its slots in either direction.
+            for (int i = first; i < first + strips.Count; i++)
+            {
+                int slot = (i % strips.Count + strips.Count) % strips.Count;
+                var strip = strips[slot];
+                if (dirty || lastOffset != shift || (shift != 0 && strip.index == int.MinValue))
+                    strip.renderer.transform.localPosition = new Vector3(0, -shift, 1);
+                if (!dirty && strip.index == i) continue;
+                strip.index = i;
+                if (dirty)
+                {
+                    strip.renderer.enabled = true;
+                    strip.renderer.SetPropertyBlock(null);
+                    strip.mesh.Clear(false);
+                }
+                BuildStrip(strip.mesh, i);
             }
         }
 
@@ -252,7 +267,7 @@ namespace TreeClimb
         {
             SceneryProfile p = sceneryProfile;
             if (p != null) p.atmosphere?.ApplyStyle(forest);
-            float quality = Application.isPlaying ? ClimbQualitySettings.CurrentConfig.sceneryQuality : 2f;
+            float quality = SceneryQuality;
             forest.SetFloat(SceneryQualityId, quality);
             bark.SetFloat(SceneryQualityId, quality);
 
@@ -378,6 +393,7 @@ namespace TreeClimb
             ClimbQualitySettings.QualityChanged -= OnQualityChanged;
             foreach (var strip in strips) Release(strip.mesh);
             strips.Clear();
+            ReleaseDetails();
             Release(quad); Release(bark); Release(forest); Release(generated);
             generated = null;
         }

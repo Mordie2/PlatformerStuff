@@ -12,7 +12,7 @@ Root folder: `Assets/Prototypes/TreeClimb/` (scene entrypoint: `Scenes/TreeClimb
 - `Scripts/Enemies/`: `PlatformEnemy.cs`, `PlatformEnemyShooter.cs`, `EnemyDifficultyStage.cs`, `EnemyProjectile.cs`, `EnemyProjectilePool.cs`
 - `Scripts/Powerups/`: `LeafPowerup.cs`
 - `Scripts/Progression/`: `ClimbScores.cs`, `PlatformerCollectibleRewards.cs`, `PlatformerRunResult.cs`
-- `Scripts/Environment/`: `ClimbEnvironment.cs`, `ClimbBiomeProgression.cs`, `SceneryAtmosphere.cs`, `SceneryProfile.cs`, `TrunkProfile.cs`
+- `Scripts/Environment/`: `ClimbEnvironment.cs`, `ClimbEnvironment.Bark.cs`, `BarkVariation.cs`, `ClimbBiomeProgression.cs`, `SceneryAtmosphere.cs`, `SceneryProfile.cs`, `TrunkProfile.cs`
 - `Scripts/Presentation/`: `ClimbFeedback.cs`, `EnemyDeathCinematic.cs`, `ClimbDeathContext.cs`
 - `Scripts/UI/`: `TreeClimbUI.cs`, `PlatformerSafeArea.cs`, `PlatformerTouchButton.cs`
 - `Scripts/Diagnostics/`: `ClimbProfilerMarkers.cs`, `PerformanceMonitor.cs`, `FPSCounter.cs`
@@ -22,13 +22,13 @@ Root folder: `Assets/Prototypes/TreeClimb/` (scene entrypoint: `Scenes/TreeClimb
 - `Editor/ArtistTools/`: `TreeClimbArtistToolsWindow.cs` (`Tree Climb > Artist Tools` + `Help > Artist Quick Start`)
 - `Editor/GameplayDesigner/`: `GameplayDesignerWindow.cs`, `PatternDesignerTab.cs`, `PatternPreviewRenderer.cs`
 - `Editor/SceneryDesigner/`: `SceneryViewWindow.cs`, `ClimbEnvironmentSaveHandler.cs`, `TreeSceneryShaderGUI.cs`
-- `Editor/Inspectors/`: `PlatformGeneratorEditor.cs`, `PlatformEnemyShooterEditor.cs`, `ClimbEnvironmentEditor.cs`, `EnemyDifficultyStageDrawer.cs`
+- `Editor/Inspectors/`: `PlatformGeneratorEditor.cs`, `PlatformEnemyShooterEditor.cs`, `ClimbEnvironmentEditor.cs`, `ClimbEnvironmentEditor.Bark.cs`, `EnemyDifficultyStageDrawer.cs`
 - `Editor/Setup/`: `PrototypeSetup.cs`, `PlatformerMobileSetup.cs`, `StaticEnemySetup.cs`, `EnemyDifficultySetup.cs`
 - `Editor/BalanceLab/`: `ClimbBalanceLabWindow.cs`, `BalanceLabCharts.cs`, `BalanceLabOverviewTab.cs`, `BalanceLabSpectatorTab.cs`, `BalanceLabAgentDesignerTab.cs`, `BalanceLabExperimentTab.cs`, `BalanceLabAnalyticsTab.cs`, `BalanceLabFailureReplayTab.cs`, `ClimbAgentProfileAssets.cs`
 - `Editor/Verification/`:
   - Balance, presentation, biome & fairness: `ClimbGameplayBalanceVerification.cs`, `ClimbBalanceScenariosVerification.cs`, `EnemyDeathCinematicVerification.cs`
   - Playtesting, patterns & optimization: `ClimbPlaytestVerification.cs`, `ClimbAdvancedVerification.cs`, `PlatformerPatternVerification.cs`, `TreeClimbOptimizationVerification.cs`
-  - Feature suites: `PrototypeVerification.cs`, `PlatformerPlatformVerification.cs`, `PlatformerVerticalVerification.cs`, `PlatformerEnemyVerification.cs`, `PlatformerMovingEnemyVerification.cs`, `PlatformerShootingEnemyVerification.cs`, `PlatformerEnemyDifficultyVerification.cs`, `EnemyDifficultyBuildVerification.cs`, `EnemyVerificationSettings.cs`, `PlatformerProgressionVerification.cs`, `ForestVerification.cs`
+  - Feature suites: `PrototypeVerification.cs`, `PlatformerPlatformVerification.cs`, `PlatformerVerticalVerification.cs`, `PlatformerEnemyVerification.cs`, `PlatformerMovingEnemyVerification.cs`, `PlatformerShootingEnemyVerification.cs`, `PlatformerEnemyDifficultyVerification.cs`, `EnemyDifficultyBuildVerification.cs`, `EnemyVerificationSettings.cs`, `PlatformerProgressionVerification.cs`, `ForestVerification.cs`, `BarkVerification.cs`
 
 ## 2. Artist-Facing Content, Prefabs & Configuration
 
@@ -37,6 +37,7 @@ Root folder: `Assets/Prototypes/TreeClimb/` (scene entrypoint: `Scenes/TreeClimb
   - `Art/Enemies/`: `PlatformEnemy.png` (Caterpillar), `FlyingEnemy.png` (Bee), `ShootingEnemy.png` (Wasp)
   - `Art/Platforms/`: `Branch platform normal.png`, `Branch platform weak.png`, `Branch platform broken.png`, `moving platform sketch.png`
   - `Art/Powerups/`: `Spring powerup.png`, `Freeze powerup.png`, `Rocket powerup.png`
+  - `Art/Environment/Bark/` contains replaceable grain tiles in `Variations/` and transparent marks in `Details/`. See [Bark artwork](BARK_ARTWORK_GUIDE.md).
   - `Art/Environment/Forest/`: `Bark.png`, `DistantWoods.png`, `ForestTrunks.png`, `CanopyFronds.png`
   - `Art/Environment/Canopy/`: `testcanopy2.png` (active), `testcanopy.png` (unused alt), `Layered Misty Forest Canopy.png` (unused alt)
   - `Art/Environment/Sky/`: `cloud day.png`
@@ -50,7 +51,7 @@ Root folder: `Assets/Prototypes/TreeClimb/` (scene entrypoint: `Scenes/TreeClimb
   - `Prefabs/VFX/`: `Landing.prefab`, `Splinters.prefab`, `Spring.prefab`, `Rocket.prefab`, `Slipstream.prefab`, `Frost.prefab`, `Stomp.prefab`, `Muzzle.prefab`, and 4 unscaled death prefabs (`DeathBeeSting.prefab`, `DeathWaspBurst.prefab`, `DeathCaterpillarLeaves.prefab`, `DeathFallLeaves.prefab`)
 - **`Configuration/`**:
   - `Configuration/Gameplay/`: `DefaultGameplay.asset` (active production profile, GUID `cdd4170e29524cc184650ae39040f3bc`), `BaselineOriginalGameplay.asset`, `Candidates/` (`CandidateB_StrictEarlyFairness.asset`, `CandidateC_GradualFairness.asset`, `CandidateD_ConservativeBreakables.asset`), `SandboxGameplay.asset`, `Test.asset`
-  - `Configuration/Environment/`: `Test.asset` (active `SceneryProfile` bound in `TreeClimb.unity`, GUID `d75c34bf56f5aa14fbcc37b62751bb78`), `Init.asset` (alternate-biome verification fixture)
+  - `Configuration/Environment/`: `Test.asset` (active `SceneryProfile` bound in `TreeClimb.unity`, GUID `d75c34bf56f5aa14fbcc37b62751bb78`), `Init.asset` (alternate-biome verification fixture), Bark Variation Demo, Organic Bark Demo and Height-Based Bark Demo
   - `Configuration/LegacyPresets/`: `test.preset`, `test2.preset`, `test3.preset` (legacy `ClimbEnvironment` migration inputs for `ClimbEnvironmentEditor`)
 - **`Shaders/`**: `TreeScenery.shader`, `SkyAtmosphere.cginc`, `TreeScenery_Test.mat` (unused shader preview material)
 - **`Playtesting/Agents/`**: `Beginner.asset`, `Intermediate.asset`, `Advanced.asset`, `Expert.asset`, `Calibrated_Expert.asset`, `EliteHumanLike.asset`, `EliteAnalytical.asset`, `Oracle.asset`, `Cautious.asset`, `Speedrunner.asset`, `EnemyHunter.asset`, `PowerupCollector.asset`, `RiskTaker.asset`, `RandomizedNovice.asset`

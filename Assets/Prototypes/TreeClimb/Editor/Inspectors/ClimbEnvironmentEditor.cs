@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 using TreeClimb;
 
 [CustomEditor(typeof(ClimbEnvironment))]
-public class ClimbEnvironmentEditor : Editor
+public partial class ClimbEnvironmentEditor : Editor
 {
     private int selectedTab;
     private int selectedLayer;
@@ -144,7 +144,7 @@ public class ClimbEnvironmentEditor : Editor
             switch (selectedTab)
             {
                 case 0:
-                    DrawBark(visuals);
+                    DrawBarkPanel(visuals);
                     break;
 
                 case 1:
@@ -323,6 +323,7 @@ public class ClimbEnvironmentEditor : Editor
             {
                 var copy = new SerializedObject(profile);
                 copy.CopyFromSerializedProperty(new SerializedObject(sourceProfile).FindProperty("atmosphere"));
+                copy.CopyFromSerializedProperty(new SerializedObject(sourceProfile).FindProperty("barkVariation"));
                 copy.ApplyModifiedPropertiesWithoutUndo();
             }
 
@@ -454,8 +455,6 @@ public class ClimbEnvironmentEditor : Editor
 
     private void DrawBark(SerializedObject data)
     {
-        Heading("Bark Artwork");
-
         Draw(data, "barkTexture", "Artwork");
         Draw(data, "barkMode", "Texture Mode");
 

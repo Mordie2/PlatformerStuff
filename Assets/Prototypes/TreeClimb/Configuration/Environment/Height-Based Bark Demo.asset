@@ -1,0 +1,336 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a560debb3c192954595bac0fa5457f9d, type: 3}
+  m_Name: Height-Based Bark Demo
+  m_EditorClassIdentifier: Assembly-CSharp::TreeClimb.SceneryProfile
+  atmosphere:
+    gradients:
+      enabled: 1
+      fadeIn: {x: 0, y: 100}
+      fadeOut: {x: 0, y: 0}
+      deepTransition: {x: 250, y: 500}
+      openHorizon: {r: 0.84, g: 0.91, b: 0.91, a: 1}
+      openZenith: {r: 0.49, g: 0.75, b: 0.86, a: 1}
+      highHorizon: {r: 0.67, g: 0.83, b: 0.9, a: 1}
+      highZenith: {r: 0.32, g: 0.58, b: 0.8, a: 1}
+    farClouds:
+      enabled: 1
+      fadeIn: {x: 56.6, y: 155}
+      fadeOut: {x: 0, y: 0}
+      texture: {fileID: 2800000, guid: 91e445100597d99469b0fd99d6b15d6b, type: 3}
+      tint: {r: 0.91, g: 0.95, b: 0.97, a: 1}
+      opacity: 0.43
+      contrast: 0.17
+      width: 11
+      density: 0.94
+      horizontalSpeed: 0.08
+      verticalParallax: 0.035
+      offset: {x: -1.5, y: 0.2}
+    nearClouds:
+      enabled: 1
+      fadeIn: {x: 63.5, y: 250}
+      fadeOut: {x: 0, y: 0}
+      texture: {fileID: 2800000, guid: 91e445100597d99469b0fd99d6b15d6b, type: 3}
+      tint: {r: 0.99, g: 0.98, b: 0.94, a: 1}
+      opacity: 0.6
+      contrast: 0.49
+      width: 6.7
+      density: 0.84
+      horizontalSpeed: 0.21
+      verticalParallax: 0.12
+      offset: {x: 2, y: 1.8}
+    haze:
+      enabled: 1
+      fadeIn: {x: 0, y: 47}
+      fadeOut: {x: 95, y: 225}
+      tint: {r: 0.8, g: 0.88, b: 0.82, a: 1}
+      opacity: 0.25
+      density: 0.58
+      softness: 0.74
+      scale: 8
+      wind: {x: 0.12, y: 0.035}
+    distantCanopy:
+      enabled: 1
+      fadeIn: {x: 0, y: 22}
+      fadeOut: {x: 75, y: 100}
+      texture: {fileID: 2800000, guid: 8d9d7a7a38fe0cf44aed47de042e1caf, type: 3}
+      tint: {r: 0.59, g: 0.72, b: 0.68, a: 1}
+      opacity: 0.91
+      scale: 35
+      verticalParallax: 0.15
+      offset: {x: 0, y: 4.5}
+    sunlight:
+      enabled: 1
+      fadeIn: {x: 0, y: 72}
+      fadeOut: {x: 0, y: 0}
+      position: {x: 0.78, y: 0.82}
+      tint: {r: 1, g: 0.93, b: 0.78, a: 1}
+      glowIntensity: 0.2
+      glowSize: 0.32
+      glowSoftness: 0.95
+      shaftDirection: {x: -0.44, y: -1}
+      shaftIntensity: 0.034
+      shaftWidth: 0.25
+      shaftSoftness: 0.85
+    ambientParticles:
+      enabled: 1
+      fadeIn: {x: 0, y: 53}
+      fadeOut: {x: 100, y: 210}
+      tint: {r: 0.96, g: 0.89, b: 0.7, a: 1}
+      opacity: 0.34
+      density: 0.3
+      size: 0.035
+      speed: 0.24
+      windDirection: {x: 0.8, y: 0.45}
+  barkTexture: {fileID: 2800000, guid: f364cd9774da48738b61353a0e39156f, type: 3}
+  barkMode: 0
+  barkShadow: {r: 0.122641504, g: 0.060500327, b: 0, a: 1}
+  barkLight: {r: 0.509434, g: 0.32229578, b: 0, a: 1}
+  barkTint: {r: 1, g: 1, b: 1, a: 1}
+  barkRepeatHeight: 16
+  barkDetail: 1
+  barkShadeStrength: 0.5
+  barkVariation:
+    enabled: 1
+    seed: 431
+    length: 12
+    randomness: 0.4
+    blendDistance: 4.5
+    offsetRandomness: 0.24
+    repeatRandomness: 0.09
+    colourVariation: 0.05
+    preventImmediateRepeats: 1
+    tiles:
+    - displayName: Original
+      enabled: 1
+      texture: {fileID: 2800000, guid: f364cd9774da48738b61353a0e39156f, type: 3}
+      weight: 12
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      horizontalOffset: 0
+      repeatMultiplier: 1
+      grainMultiplier: 1
+    - displayName: Standard
+      enabled: 1
+      texture: {fileID: 2800000, guid: a94625a720d4448182f23c6f09240af5, type: 3}
+      weight: 25
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      horizontalOffset: 0
+      repeatMultiplier: 1
+      grainMultiplier: 1
+    - displayName: FineGrain
+      enabled: 1
+      texture: {fileID: 2800000, guid: 9c52b7242de64b159ee31846f885285d, type: 3}
+      weight: 17
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      horizontalOffset: 0
+      repeatMultiplier: 1
+      grainMultiplier: 1
+    - displayName: Rough
+      enabled: 1
+      texture: {fileID: 2800000, guid: 3c0f079d6aad4b6ca2d2eb2013118e70, type: 3}
+      weight: 18
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      horizontalOffset: 0
+      repeatMultiplier: 1
+      grainMultiplier: 1
+    - displayName: Knotty
+      enabled: 1
+      texture: {fileID: 2800000, guid: fa074eebf25b48b3b64aa2c8e26bf246, type: 3}
+      weight: 12
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      horizontalOffset: 0
+      repeatMultiplier: 1
+      grainMultiplier: 1
+    - displayName: Aged
+      enabled: 1
+      texture: {fileID: 2800000, guid: c53bfd1f973f4d0b94e1d232e6b252b9, type: 3}
+      weight: 16
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      horizontalOffset: 0
+      repeatMultiplier: 1
+      grainMultiplier: 1
+    details: 1
+    detailSeed: 927
+    density: 0.72
+    minimumSpacing: 1.65
+    horizontalDistribution: 0.94
+    scaleRange: {x: 0.85, y: 1.15}
+    opacityRange: {x: 0.72, y: 1}
+    rotationRange: {x: -12, y: 12}
+    maxVisible: 16
+    edgePadding: 0.06
+    fadeDistance: 0
+    overlays:
+    - displayName: Knot Small
+      enabled: 1
+      texture: {fileID: 2800000, guid: 4fe934dc7f614ec48b264671d6f08096, type: 3}
+      weight: 17
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      scale: {x: 0.56, y: 0.72}
+      opacity: {x: 0.58, y: 0.9}
+      limitHeight: 0
+      heightRange: {x: 0, y: 500}
+    - displayName: Knot Large
+      enabled: 1
+      texture: {fileID: 2800000, guid: 338c7b195dfe4077a6be75c90ce5e0ee, type: 3}
+      weight: 8
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      scale: {x: 0.95, y: 1.22}
+      opacity: {x: 0.58, y: 0.9}
+      limitHeight: 0
+      heightRange: {x: 0, y: 500}
+    - displayName: Knot Elongated
+      enabled: 1
+      texture: {fileID: 2800000, guid: cb2d82f52c2540bd9291a8562c596e58, type: 3}
+      weight: 12
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      scale: {x: 0.89, y: 1.14}
+      opacity: {x: 0.58, y: 0.9}
+      limitHeight: 0
+      heightRange: {x: 0, y: 500}
+    - displayName: Crack
+      enabled: 1
+      texture: {fileID: 2800000, guid: 7b7d1e3e5a604245ad9096764a0c757e, type: 3}
+      weight: 17
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      scale: {x: 1.11, y: 1.42}
+      opacity: {x: 0.58, y: 0.9}
+      limitHeight: 0
+      heightRange: {x: 0, y: 500}
+    - displayName: Scar
+      enabled: 1
+      texture: {fileID: 2800000, guid: 9113d1e48ed14e818bf17ecd12a4dbf4, type: 3}
+      weight: 12
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      scale: {x: 0.90, y: 1.16}
+      opacity: {x: 0.58, y: 0.9}
+      limitHeight: 0
+      heightRange: {x: 0, y: 500}
+    - displayName: Cavity
+      enabled: 1
+      texture: {fileID: 2800000, guid: 6bb173577dab434a8bbb5ec36e39e64b, type: 3}
+      weight: 6
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      scale: {x: 0.61, y: 0.78}
+      opacity: {x: 0.58, y: 0.9}
+      limitHeight: 0
+      heightRange: {x: 0, y: 500}
+    - displayName: Moss
+      enabled: 1
+      texture: {fileID: 2800000, guid: 2aaf459fbd274363bad257dc4ddc234c, type: 3}
+      weight: 16
+      tint: {r: 0.34, g: 1.55, b: 0.65, a: 1}
+      scale: {x: 0.90, y: 1.15}
+      opacity: {x: 0.58, y: 0.9}
+      limitHeight: 0
+      heightRange: {x: 0, y: 500}
+    - displayName: Lichen
+      enabled: 1
+      texture: {fileID: 2800000, guid: 129ed469fdd04959849df5e35949681b, type: 3}
+      weight: 12
+      tint: {r: 0.8, g: 1.55, b: 0.95, a: 1}
+      scale: {x: 0.66, y: 0.85}
+      opacity: {x: 0.58, y: 0.9}
+      limitHeight: 0
+      heightRange: {x: 0, y: 500}
+    heightVariation: 1
+    regions:
+    - displayName: Lower forest
+      enabled: 1
+      startHeight: -60
+      transition: 40
+      tint: {r: 0.83, g: 0.88, b: 0.86, a: 1}
+      grain: 1.1
+      density: 1.24
+      scale: 1.08
+      weights:
+      - texture: {fileID: 2800000, guid: 2aaf459fbd274363bad257dc4ddc234c, type: 3}
+        multiplier: 3.4
+      - texture: {fileID: 2800000, guid: 129ed469fdd04959849df5e35949681b, type: 3}
+        multiplier: 1.6
+      - texture: {fileID: 2800000, guid: 3c0f079d6aad4b6ca2d2eb2013118e70, type: 3}
+        multiplier: 1.5
+    - displayName: Upper forest
+      enabled: 1
+      startHeight: 180
+      transition: 130
+      tint: {r: 1, g: 0.98, b: 0.94, a: 1}
+      grain: 0.97
+      density: 1
+      scale: 1
+      weights:
+      - texture: {fileID: 2800000, guid: 2aaf459fbd274363bad257dc4ddc234c, type: 3}
+        multiplier: 0.7
+      - texture: {fileID: 2800000, guid: 7b7d1e3e5a604245ad9096764a0c757e, type: 3}
+        multiplier: 1.7
+    - displayName: Canopy
+      enabled: 1
+      startHeight: 470
+      transition: 90
+      tint: {r: 1.11, g: 1.12, b: 1, a: 1}
+      grain: 0.83
+      density: 0.82
+      scale: 0.9
+      weights:
+      - texture: {fileID: 2800000, guid: 2aaf459fbd274363bad257dc4ddc234c, type: 3}
+        multiplier: 0.15
+      - texture: {fileID: 2800000, guid: 129ed469fdd04959849df5e35949681b, type: 3}
+        multiplier: 0.6
+      - texture: {fileID: 2800000, guid: 9c52b7242de64b159ee31846f885285d, type: 3}
+        multiplier: 3
+    - displayName: Weathered crown
+      enabled: 1
+      startHeight: 570
+      transition: 110
+      tint: {r: 1.16, g: 1.1, b: 1, a: 1}
+      grain: 1.17
+      density: 0.73
+      scale: 0.96
+      weights:
+      - texture: {fileID: 2800000, guid: 2aaf459fbd274363bad257dc4ddc234c, type: 3}
+        multiplier: 0
+      - texture: {fileID: 2800000, guid: 129ed469fdd04959849df5e35949681b, type: 3}
+        multiplier: 0.16
+      - texture: {fileID: 2800000, guid: 7b7d1e3e5a604245ad9096764a0c757e, type: 3}
+        multiplier: 2
+      - texture: {fileID: 2800000, guid: c53bfd1f973f4d0b94e1d232e6b252b9, type: 3}
+        multiplier: 3
+      - texture: {fileID: 2800000, guid: 3c0f079d6aad4b6ca2d2eb2013118e70, type: 3}
+        multiplier: 2
+  farForest: {fileID: 2800000, guid: c3fdc6c5ab0a4c478c2f3bab15827921, type: 3}
+  middleForest: {fileID: 2800000, guid: 5b7e3b6fbe584b7688c32d29556680ac, type: 3}
+  nearForest: {fileID: 2800000, guid: 496b968c346c4b7c916d8fd527f32ecb, type: 3}
+  farMode: 0
+  middleMode: 0
+  nearMode: 0
+  farColor: {r: 0.33962262, g: 0.21709514, b: 0.08170166, a: 1}
+  middleColor: {r: 0.15796342, g: 0.5660378, b: 0, a: 1}
+  nearColor: {r: 0.6237919, g: 0.6603774, b: 0.5700427, a: 1}
+  parallax: {x: 0.232, y: 0.33, z: 0.58}
+  layerRepeatHeight: {x: 27, y: 37, z: 22}
+  vegetationDensity: 0.262
+  forestTintStrength: 0.456
+  forestDistortion: 0
+  nearLayerFade: {x: 2.4, y: 5.2}
+  lowerSky: {r: 0.4716981, g: 0.35521507, b: 0.26032394, a: 1}
+  canopySky: {r: 0.5898006, g: 0.8867924, b: 0.8483582, a: 1}
+  sunlight: {r: 0.764151, g: 0.70825887, b: 0.12615699, a: 1}
+  sunlightIntensity: 2.09
+  topShading: 0.248
+  skyGradientStrength: 0.588
+  canopyHeights: {x: 500, y: 600}
+  lowerLayerOpacity: {x: 0.8, y: 0.86, z: 0.84}
+  canopyLayerOpacity: {x: 0, y: 0, z: 0}
+  useCanopyPalette: 0
+  canopyFarColor: {r: 0.65, g: 0.76, b: 0.82, a: 1}
+  canopyMiddleColor: {r: 0.42, g: 0.6, b: 0.66, a: 1}
+  canopyNearColor: {r: 0.3, g: 0.48, b: 0.49, a: 1}
