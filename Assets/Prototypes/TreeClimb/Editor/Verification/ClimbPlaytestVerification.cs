@@ -16,7 +16,7 @@ namespace TreeClimb.Editor
     {
         const string VerifyReportPath = "Logs/PlaytestVerificationReport.txt";
         const string DemoReportPath = "Logs/PlaytestDemoReport.txt";
-        const string BaselineBeforeReportPath = "Assets/Prototypes/TreeClimb/PlaytestResults/Baseline_Before.txt";
+        const string BaselineBeforeReportPath = "Logs/Baseline_Before.txt";
         const string SessionModeKey = "TreeClimb.PlaytestBatchMode";
 
         static IEnumerator activeRoutine;
@@ -239,8 +239,6 @@ namespace TreeClimb.Editor
             string dir = Path.GetDirectoryName(outPath);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
             File.WriteAllText(outPath, report.ToString());
-            if (currentMode == "BaselineBefore")
-                File.WriteAllText("Logs/Baseline_Before.txt", report.ToString());
             Debug.Log("Wrote " + outPath + " | AllPassed=" + allChecksPassed);
 
             Application.runInBackground = prevRunInBackground;
