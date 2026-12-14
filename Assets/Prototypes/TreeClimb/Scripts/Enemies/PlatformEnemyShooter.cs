@@ -41,6 +41,7 @@ namespace TreeClimb
             generator = GetComponentInParent<PlatformGenerator>();
 
             remaining = Mathf.Max(0.1f, anticipation);
+            anticipationRaised = false;
 
             initialized = true;
         }
@@ -105,7 +106,6 @@ namespace TreeClimb
                 if (playerBelowSky)
                 {
                     enemy.SetShotWarning(false);
-                    anticipationRaised = false;
                     return;
                 }
             }
@@ -126,7 +126,6 @@ namespace TreeClimb
             if (cannotTargetPlayer)
             {
                 enemy.SetShotWarning(false);
-                anticipationRaised = false;
                 return;
             }
 
@@ -181,6 +180,7 @@ namespace TreeClimb
                 projectileSize
             );
 
+            ClimbAudioEvents.RaiseProjectileFired(projectile.transform.position);
             feedback?.Fire(projectile.transform.position);
             ShotsFired++;
         }

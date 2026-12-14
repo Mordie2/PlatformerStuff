@@ -314,6 +314,7 @@ namespace TreeClimb
         {
             Initialize();
             RestoreDeathPresentation();
+            ClimbAudioEvents.RaiseRunLifecycleReset();
 
             IsPaused = false;
             debugExpanded = false;
@@ -359,6 +360,7 @@ namespace TreeClimb
 
             player.SetPaused(true);
             platformGenerator.SetRunning(false);
+            ClimbAudioEvents.RaisePauseStateChanged(true);
 
             RefreshUI();
         }
@@ -375,6 +377,7 @@ namespace TreeClimb
 
             player.SetPaused(false);
             platformGenerator.SetRunning(State == PlatformerRunState.Playing);
+            ClimbAudioEvents.RaisePauseStateChanged(false);
 
             RefreshUI();
         }
@@ -826,6 +829,7 @@ namespace TreeClimb
         void BeginRun()
         {
             RestoreDeathPresentation();
+            ClimbAudioEvents.RaiseRunLifecycleReset();
             ResolveTuning();
 
             IsPaused = false;

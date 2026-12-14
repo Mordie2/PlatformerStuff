@@ -242,7 +242,7 @@ namespace TreeClimb.Editor
             }
         };
 
-        enum Page { Overview, Artwork, Bark, Environment, Guides }
+        enum Page { Overview, Artwork, Bark, Environment, Audio, Guides }
         static readonly string[] Pages = Enum.GetNames(typeof(Page));
         static readonly string[] DemoNames = { "Bark Variation Demo", "Organic Bark Demo", "Height-Based Bark Demo" };
         static readonly string[] DemoNotes =
@@ -287,6 +287,18 @@ namespace TreeClimb.Editor
         [MenuItem("Tree Climb/Help/Artist Quick Start", false, 500)]
         public static void OpenArtistQuickStart() => OpenGuide(QuickStartDocPath);
 
+        [MenuItem("Tree Climb/Help/Audio Guide", false, 501)]
+        public static void OpenAudioGuide() => OpenGuide(ClimbAudioAssetUtility.AudioGuidePath);
+
+        public static void OpenAudioWorkspace()
+        {
+            var window = GetWindow<TreeClimbArtistToolsWindow>("Artist Tools");
+            window.minSize = new Vector2(310, 340);
+            window.Go(Page.Audio);
+            window.Show();
+            window.Focus();
+        }
+
         static void OpenGuide(string path)
         {
             if (File.Exists(path)) EditorUtility.OpenWithDefaultApp(Path.GetFullPath(path));
@@ -307,10 +319,20 @@ namespace TreeClimb.Editor
             Undo.undoRedoPerformed -= RefreshScene;
             EditorSceneManager.activeSceneChangedInEditMode -= SceneSwitched;
             EditorApplication.playModeStateChanged -= PlayModeChanged;
+            ClimbAudioEditorPreview.CleanupAll();
         }
 
-        void SceneSwitched(Scene before, Scene after) => RefreshScene();
-        void PlayModeChanged(PlayModeStateChange state) => RefreshScene();
+        void SceneSwitched(Scene before, Scene after)
+        {
+            ClimbAudioEditorPreview.CleanupAll();
+            RefreshScene();
+        }
+
+        void PlayModeChanged(PlayModeStateChange state)
+        {
+            HandleAudioPlayModeStateChanged(state);
+            RefreshScene();
+        }
         void OnHierarchyChange()
         {
             // Pooled gameplay objects change constantly. The assigned art sources stay the same.
@@ -335,7 +357,9 @@ namespace TreeClimb.Editor
             }
             Track(environment); Track(Scenery); Track(manager); Track(Gameplay);
             Track(generator); Track(feedback); Track(playerArt);
+            Track(audioController); Track(ActiveAudioProfile);
             foreach (var profile in profiles) Track(profile);
+            foreach (var audioProfile in audioProfiles) Track(audioProfile);
             return hash;
         }
 
@@ -351,6 +375,7 @@ namespace TreeClimb.Editor
                     if (profile) profiles.Add(profile);
                 }
                 profiles.Sort((a,b) => string.Compare(a.name, b.name, StringComparison.OrdinalIgnoreCase));
+                RefreshAudioProjectCache();
                 DiscoverArtwork();
                 projectChanged = false;
             }
@@ -371,6 +396,7 @@ namespace TreeClimb.Editor
             feedback = Find<ClimbFeedback>();
             var player = generator && generator.player ? generator.player : Find<PlayerController>();
             playerArt = player ? player.GetComponentInChildren<SpriteRenderer>(true) : null;
+            RefreshAudioSceneCache(roots);
             BuildCatalogue();
             lastRevision = Revision();
             sceneChanged = false;
@@ -437,7 +463,7 @@ namespace TreeClimb.Editor
                 scroll = view.scrollPosition;
                 using (new EditorGUILayout.VerticalScope(inset))
                 {
-                    if (!environment && page != Page.Guides)
+                    if (!environment && page != Page.Guides && page != Page.Audio)
                     {
                         EditorGUILayout.HelpBox("No Climb Environment in the active scene. You can still browse project assets.", MessageType.Info);
                         OpenSceneButton();
@@ -448,6 +474,7 @@ namespace TreeClimb.Editor
                         case Page.Artwork: ArtworkBrowser(); break;
                         case Page.Bark: BarkPage(); break;
                         case Page.Environment: EnvironmentPage(); break;
+                        case Page.Audio: AudioPage(); break;
                         case Page.Guides: Guides(); break;
                     }
                 }
@@ -506,6 +533,7 @@ namespace TreeClimb.Editor
                     (Application.isPlaying ? "   /   Play Mode" : "   /   Edit Mode"), strong);
                 ProfileLink("Scenery", Scenery, "The profile controlling the tree, backgrounds and sky in this scene.");
                 ProfileLink("Gameplay", Gameplay, "The gameplay asset assigned to the scene’s Game Manager.");
+                ProfileLink("Audio", ActiveAudioProfile, "The audio profile controlling gameplay sounds, loops and category mixing.");
                 if (Application.isPlaying && manager && manager.RunProfile)
                     ProfileLink("Run copy", manager.RunProfile, "Live settings for this run.");
                 if (environment)
@@ -522,7 +550,7 @@ namespace TreeClimb.Editor
             }
 
             Title("Workspace");
-            Grid(6, 166, 3, i =>
+            Grid(7, 166, 3, i =>
             {
                 switch (i)
                 {
@@ -537,7 +565,8 @@ namespace TreeClimb.Editor
                         break;
                     case 3: Designer(Section.Bark); break;
                     case 4: if (GUILayout.Button("Artwork browser", GUILayout.Height(25))) Browse(Group.All); break;
-                    case 5: if (GUILayout.Button("Artist Quick Start", GUILayout.Height(25))) OpenArtistQuickStart(); break;
+                    case 5: if (GUILayout.Button("Audio workspace", GUILayout.Height(25))) Go(Page.Audio); break;
+                    case 6: if (GUILayout.Button("Artist Quick Start", GUILayout.Height(25))) OpenArtistQuickStart(); break;
                 }
             });
             Title("Artwork");
@@ -563,8 +592,8 @@ namespace TreeClimb.Editor
         }
 
         static readonly string[] Folders = { "Art/Enemies", "Art/Platforms", "Art/Powerups", "Art/Environment",
-            "Art/UI", "Art/VFX", "Art/Shared", "Shaders", "Prefabs/Enemies", "Prefabs/Platforms", "Prefabs/UI",
-            "Prefabs/VFX", "Configuration/Environment", "Configuration/Gameplay", "Configuration/LegacyPresets", "Scenes" };
+            "Art/UI", "Art/VFX", "Art/Shared", "Audio/Mixers", "Shaders", "Prefabs/Enemies", "Prefabs/Platforms", "Prefabs/UI",
+            "Prefabs/VFX", "Configuration/Audio", "Configuration/Environment", "Configuration/Gameplay", "Configuration/LegacyPresets", "Scenes" };
 
         void DrawFolders()
         {
@@ -736,6 +765,7 @@ namespace TreeClimb.Editor
         static readonly (string file, string label, string description)[] Documents =
         {
             ("ARTIST_QUICK_START.md", "Artist Quick Start", "First steps, sprite replacement, portrait testing and Git safety."),
+            ("AUDIO_GUIDE.md", "Audio implementation & mixing", "Audio profiles, drag-and-drop variations, layers, loops, mixing, auditioning and FMOD readiness."),
             ("BARK_ARTWORK_GUIDE.md", "Bark artwork", "Tiling, texture formats, soft masks, region weights and troubleshooting."),
             ("ForestArt.md", "Forest and scenery", "Layer colours, texture direction, parallax and trunk shape."),
             ("PROJECT_MAP.md", "Project map", "Locate artwork, prefabs, configuration and source folders."),

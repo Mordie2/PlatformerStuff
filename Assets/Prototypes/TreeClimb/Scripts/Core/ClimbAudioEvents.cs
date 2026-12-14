@@ -27,6 +27,10 @@ namespace TreeClimb
         public static event Action<string, PatternArchetype, float> OnPatternEntered; // patternId, archetype, intensity
         public static event Action<string> OnPatternCompleted;                 // patternId
 
+        // Lifecycle hooks for persistent loops and voice state (pause/resume/restart/quit)
+        public static event Action<bool> OnPauseStateChanged;                  // isPaused
+        public static event Action OnRunLifecycleReset;                        // restart or return to start screen
+
         internal static void RaiseLand(Vector2 pos, float impact, bool breakable) => OnLand?.Invoke(pos, impact, breakable);
         internal static void RaiseSpring(Vector2 pos) => OnSpring?.Invoke(pos);
         internal static void RaiseRocketStart(Vector2 pos) => OnRocketStart?.Invoke(pos);
@@ -44,5 +48,7 @@ namespace TreeClimb
         internal static void RaiseDeathResultsPresented(in ClimbDeathContext ctx) => OnDeathResultsPresented?.Invoke(ctx);
         internal static void RaisePatternEntered(string id, PatternArchetype archetype, float intensity) => OnPatternEntered?.Invoke(id, archetype, intensity);
         internal static void RaisePatternCompleted(string id) => OnPatternCompleted?.Invoke(id);
+        internal static void RaisePauseStateChanged(bool isPaused) => OnPauseStateChanged?.Invoke(isPaused);
+        internal static void RaiseRunLifecycleReset() => OnRunLifecycleReset?.Invoke();
     }
 }

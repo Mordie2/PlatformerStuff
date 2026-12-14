@@ -19,7 +19,8 @@ Welcome to **TreeClimb**! This guide covers where all visual assets live, which 
 2. **Artwork** groups the assets by use. Pick a category or search **All artwork** by name, file, type or status. Try `placeholder` or `missing`. An assignment describes a specific slot or prefab. A file can still be used elsewhere. Placeholder labels follow known source paths, so replacing a PNG in place can leave that label visible.
 3. Expand **Location and import** for the path and texture settings. **Ping** highlights the file, **Select** opens it in the Inspector and **Folder** selects its directory. The last button selects the object, prefab or profile that uses the artwork. Use **Refresh** to rescan after importing files.
 4. **Environment** opens Scenery View at the lower forest, transition, canopy or open sky. Set transition heights under **Canopy** and change the horizon texture under **Sky > Distant Canopy**.
-5. **Guides** links to the artwork, project, branch and performance notes. **Project folders** is also available on Overview.
+5. **Audio** opens the sound design, drag-and-drop variation/layer editor, category mixer, and live event monitor. See [Audio Guide](AUDIO_GUIDE.md) for importing, auditioning, and Play Mode mixing.
+6. **Guides** links to the artwork, audio, project, branch and performance notes. **Project folders** is also available on Overview.
 
 ### Try bark without changing the scene
 
@@ -37,6 +38,8 @@ All TreeClimb files live inside **`Assets/Prototypes/TreeClimb/`**:
 |---|---|---|
 | **`Art/`** | All source textures, sprites, fonts, and visual materials (`Enemies/`, `Platforms/`, `Powerups/`, `Environment/Forest/`, `Environment/Canopy/`, `Environment/Sky/`, `UI/`, `VFX/`, `Shared/`). | **Artist primary workspace** |
 | **`Prefabs/`** | Reusable game objects (`Platforms/`, `Enemies/`, `UI/`, `VFX/`). | **Artist** (visuals/particles) & Developer |
+| **`Audio/`** | Audio assets and `Audio/Mixers/TreeClimbAudioMixer.mixer` (SFX subfolders created on demand). | **Sound Designer / Artist** |
+| **`Configuration/Audio/`** | Audio profiles (`DefaultAudioProfile.asset` maps gameplay events, layers, loops, and category mix levels). | **Sound Designer** (via Artist Tools > Audio) |
 | **`Configuration/Environment/`** | Environment & atmosphere profiles (`Test.asset` is the **active** live scenery profile; `Init.asset` is an automated test fixture). | **Artist** (via Scenery View) |
 | **`Configuration/Gameplay/`** | Gameplay balance & difficulty profiles (`DefaultGameplay.asset` is active production; `SandboxGameplay.asset`, `Test.asset`, `BaselineOriginalGameplay.asset`, `Candidates/` are reference/test presets). | **Developer** (coordinate before editing) |
 | **`Configuration/LegacyPresets/`** | Old `ClimbEnvironment` presets (`test.preset`, `test2.preset`, `test3.preset`) kept only for legacy import. | Read-only / legacy |

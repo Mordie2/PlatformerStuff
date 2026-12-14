@@ -26,6 +26,7 @@ For exhaustive file inventories, invariants, and benchmark history, see [PROJECT
 | Area | Key Scripts | What It Does |
 | --- | --- | --- |
 | **Core & Lifecycle** | `GameManager`, `GameplayProfile`, `ClimbQualitySettings`, `ClimbAudioEvents` | Run state (`NotStarted`/`Playing`/`GameOver`), profile cloning & practice protection, quality tiers (`Low`/`Medium`/`High`), zero-alloc audio hooks. |
+| **Audio Implementation** | `ClimbAudioController`, `ClimbAudioProfile`, `ClimbAudioEventConfig`, `ClimbAudioTypes` | Subscribes to `ClimbAudioEvents`, resolves variations/layers/context overrides & response curves on an isolated RNG, manages bounded one-shot voice pool + Rocket/Freeze loops, routes through `TreeClimbAudioMixer` with +12 dB DSP headroom. |
 | **Player & Camera** | `PlayerController`, `CameraController` | Bounce physics, keyboard/touch/tilt or `IClimbInputSource` steering, powerup flight/protection, aspect-safe vertical camera follow. |
 | **Platform Generation** | `PlatformGenerator`, `PlatformerMovingPlatform`, `PlatformerBreakablePlatform` | Streaming branch placement, `LiveBranchEntry` overlap caching, pickup/enemy spawning, `EnemyProjectilePool` ownership. |
 | **Procedural Patterns** | `EncounterDirector`, `PatternPlanner`, `PatternReachability`, `BreakableFairnessValidator` | Score- and biome-paced encounter selection, deterministic slot synthesis, reachability checks, 4-tier breakable fairness enforcement. |
@@ -70,7 +71,7 @@ For exhaustive file inventories, invariants, and benchmark history, see [PROJECT
 ## 6. Runtime & Editor Tool Interaction
 
 - **Gameplay Designer** (`Tree Climb > Gameplay Designer`): Edits `GameplayProfile` assets and previews patterns offline via `PatternPreviewRenderer` (uses its own `PatternPlanner` + hash cache; never mutates live runtime PRNGs).
-- **Scenery View** (`Tree Climb > Scenery View`) & **Artist Tools** (`Tree Climb > Artist Tools`): Preview `SceneryProfile` and bark demos at arbitrary heights via `ClimbEnvironment.previewHeight` / `previewQuality` without modifying gameplay state.
+- **Scenery View** (`Tree Climb > Scenery View`) & **Artist Tools** (`Tree Climb > Artist Tools`): Preview `SceneryProfile` and bark demos at arbitrary heights via `ClimbEnvironment.previewHeight` / `previewQuality` without modifying gameplay state, and implement/audition/mix gameplay audio via the **Audio** tab (`Documentation/AUDIO_GUIDE.md`).
 - **Balance Lab** (`Tree Climb > Balance Lab`): Drives `ClimbSimulationRunner` and `ClimbPlaytestAgent` in Play Mode for multi-seed experiments, calibration, and failure replays.
 - **Verification Suites** (`Editor/Verification/`): Headless Edit Mode and Play Mode batchmode regression suites (see `AGENTS.md` for commands).
 
@@ -82,6 +83,7 @@ For exhaustive file inventories, invariants, and benchmark history, see [PROJECT
 - **New enemy behavior**: `Scripts/Enemies/` (respect `PlatformEnemy.Generation`, freeze hooks, and `ClimbBiomeProgression`).
 - **New procedural pattern**: `Scripts/Patterns/PatternData.cs` + `EncounterDirector` + `PatternPlanner` (add verification coverage in `Editor/Verification/PlatformerPatternVerification.cs`).
 - **New scenery / bark feature**: `Scripts/Environment/` + `Shaders/TreeScenery.shader` + `Editor/Inspectors/ClimbEnvironmentEditor*.cs` (keep `SceneryProfile` defaults backward-compatible).
+- **New gameplay audio cue or playback feature**: Raise events through `ClimbAudioEvents` from the authoritative gameplay script and configure playback in `Scripts/Audio/` + `Configuration/Audio/DefaultAudioProfile.asset` (see [AUDIO_GUIDE.md](AUDIO_GUIDE.md)).
 - **New editor tool**: `Editor/<ToolArea>/` in `TreeClimb.Editor` namespace (never reference `UnityEditor` from `Scripts/`).
 
 ---

@@ -644,6 +644,7 @@ namespace TreeClimb
 
                 float impact = platformVelocityY - incomingVelocityY;
 
+                ClimbAudioEvents.RaiseLand(contact.point, impact, breakable != null);
                 Feedback?.Land(contact.point, impact, collision.collider, springLanding);
                 BranchBounced?.Invoke(contact.point, impact);
                 PlatformBounced?.Invoke(collision.collider, contact.point, impact, springLanding);
@@ -734,6 +735,7 @@ namespace TreeClimb
 
             Vector2 point = new Vector2(Body.position.x, playerShape.bounds.min.y);
 
+            ClimbAudioEvents.RaiseSpring(point);
             Feedback?.Spring(point);
             SpringActivated?.Invoke(point);
             PowerupActivated?.Invoke(ClimbPowerup.Spring, point);
@@ -790,6 +792,7 @@ namespace TreeClimb
             flightRemaining = duration;
             knockbackUntil = 0f;
 
+            ClimbAudioEvents.RaiseRocketStart(Body.position);
             Feedback?.RocketStart();
             ShowPowerup(ref powerupVisual, generator.DebugRocketSprite, Vector3.down, "Active rocket");
         }
@@ -842,6 +845,7 @@ namespace TreeClimb
             float climbVelocityY = Mathf.Max(rocketSpeed * 0.35f, Body.linearVelocity.y);
             Body.linearVelocity = new Vector2(Body.linearVelocity.x, climbVelocityY);
 
+            ClimbAudioEvents.RaiseRocketStart(Body.position);
             Feedback?.RocketStart();
             ShowPowerup(ref powerupVisual, sprite, Vector3.down, "Active rocket");
             PowerupActivated?.Invoke(ClimbPowerup.Rocket, Body.position);

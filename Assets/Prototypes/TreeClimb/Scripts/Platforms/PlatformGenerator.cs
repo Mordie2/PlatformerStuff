@@ -305,8 +305,22 @@ namespace TreeClimb
             public bool isOptionalBranch;
         }
 
+        struct PatternProgressSpan
+        {
+            public int instanceId;
+            public string patternId;
+            public PatternArchetype archetype;
+            public float intensity;
+            public float startY;
+            public float endY;
+            public bool hasFinalSlot;
+            public bool entered;
+            public bool completed;
+        }
+
         public readonly List<Transform> Platforms = new List<Transform>();
         readonly List<LiveBranchEntry> liveBranches = new List<LiveBranchEntry>(48);
+        readonly List<PatternProgressSpan> activePatternSpans = new List<PatternProgressSpan>(8);
         readonly Dictionary<Collider2D, int> branchIndexByCollider = new Dictionary<Collider2D, int>(48);
         readonly EnemyProjectilePool projectilePool = new EnemyProjectilePool(EnemyProjectilePool.DefaultMaxCapacity);
         readonly List<LeafPowerup> cleanupPickups = new List<LeafPowerup>(8);
@@ -493,7 +507,7 @@ namespace TreeClimb
         public void SetRunning(bool running) => IsRunning = running;
         public void ClearRun()
         {
-            EndFreeze();
+            EndFreeze(false);
             IsRunning = false;
             projectilePool.ClearAll();
             projectilePool.ResetStats();
@@ -529,6 +543,7 @@ namespace TreeClimb
             pendingOptionalBranches.Clear();
             existingEnvelopeCache.Clear();
             activeSlotRecords.Clear();
+            activePatternSpans.Clear();
         }
 
         void OnDestroy() => projectilePool.ClearAll();
@@ -711,6 +726,98 @@ namespace TreeClimb
                 }
                 for (int i = activeSlotRecords.Count - 1; i >= 0; i--)
                     if (activeSlotRecords[i].maxY < cutoff) activeSlotRecords.RemoveAt(i);
+            }
+
+            UpdatePlayerPatternProgress(player.HighestY - platformCleanupDistance);
+        }
+
+        void RecordPatternProgressSlot(in PlannedPlatformSlot slot)
+        {
+            if (slot.isOptionalBranch || slot.patternInstanceId <= 0 || string.IsNullOrEmpty(slot.patternId))
+            {
+                return;
+            }
+
+            bool isFinalSlot = slot.indexInPattern >= slot.patternLength - 1;
+
+            for (int i = 0; i < activePatternSpans.Count; i++)
+            {
+                PatternProgressSpan span = activePatternSpans[i];
+
+                if (span.instanceId != slot.patternInstanceId)
+                {
+                    continue;
+                }
+
+                span.startY = Mathf.Min(span.startY, slot.position.y);
+                span.endY = Mathf.Max(span.endY, slot.position.y);
+                span.hasFinalSlot = span.hasFinalSlot || isFinalSlot;
+                activePatternSpans[i] = span;
+                return;
+            }
+
+            activePatternSpans.Add(new PatternProgressSpan
+            {
+                instanceId = slot.patternInstanceId,
+                patternId = slot.patternId,
+                archetype = slot.patternArchetype,
+                intensity = slot.challengeIntensity,
+                startY = slot.position.y,
+                endY = slot.position.y,
+                hasFinalSlot = isFinalSlot,
+                entered = false,
+                completed = false
+            });
+        }
+
+        void UpdatePlayerPatternProgress(float cleanupCutoffY)
+        {
+            if (activePatternSpans.Count == 0 || player == null)
+            {
+                return;
+            }
+
+            float playerPeakY = player.HighestY;
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (player.DebugFlying)
+            {
+                // Suppress audio spam when debug rocket skipping rapidly traverses multiple patterns.
+                for (int i = activePatternSpans.Count - 1; i >= 0; i--)
+                {
+                    if (activePatternSpans[i].endY <= playerPeakY + 0.1f)
+                    {
+                        activePatternSpans.RemoveAt(i);
+                    }
+                }
+
+                return;
+            }
+#endif
+
+            for (int i = activePatternSpans.Count - 1; i >= 0; i--)
+            {
+                PatternProgressSpan span = activePatternSpans[i];
+
+                if (!span.entered && playerPeakY >= span.startY - 0.1f)
+                {
+                    span.entered = true;
+                    activePatternSpans[i] = span;
+                    ClimbAudioEvents.RaisePatternEntered(span.patternId, span.archetype, span.intensity);
+                }
+
+                if (span.entered && !span.completed && span.hasFinalSlot && playerPeakY >= span.endY + 0.1f)
+                {
+                    span.completed = true;
+                    activePatternSpans.RemoveAt(i);
+                    ClimbAudioEvents.RaisePatternCompleted(span.patternId);
+                    continue;
+                }
+
+                if (span.endY < cleanupCutoffY)
+                {
+                    activePatternSpans.RemoveAt(i);
+                }
             }
         }
 
@@ -1097,7 +1204,6 @@ namespace TreeClimb
                     if (slot.indexInPattern >= slot.patternLength - 1)
                     {
                         patternTelemetry.patternsCompleted++;
-                        ClimbAudioEvents.RaisePatternCompleted(slot.patternId);
                         patternTelemetry.currentGeneratedPatternId = string.Empty;
                         patternTelemetry.currentGeneratedPatternName = "Ordinary";
                         patternTelemetry.currentGeneratedStep = 0;
@@ -1148,7 +1254,6 @@ namespace TreeClimb
                         }
                         patternTelemetry.IncrementPatternCount(selectedDef.id);
                         encounterDirector.OnPatternCommitted(selectedDef, Profile.patterns, patternTelemetry);
-                        ClimbAudioEvents.RaisePatternEntered(selectedDef.id, selectedDef.archetype, selectedDef.challengeIntensity);
 
                         for (int s = 0; s < plannedSequence.slots.Count; s++)
                             plannedQueue.Enqueue(plannedSequence.slots[s]);
@@ -1297,6 +1402,7 @@ namespace TreeClimb
                 challengeIntensity = slot.challengeIntensity,
                 isOptionalBranch = slot.isOptionalBranch
             });
+            RecordPatternProgressSlot(in slot);
             patternTelemetry.HashSlot(slot);
 
                 if (showGenerationDebug)
@@ -2000,10 +2106,12 @@ namespace TreeClimb
         internal void ActivateFreeze(Sprite sprite)
         {
             FreezeRemaining = Mathf.Max(0.1f, freezeDuration);
+            Vector2 freezePosition = player.Body != null ? player.Body.position : (Vector2)player.transform.position;
             player.ShowFreeze(sprite);
+            ClimbAudioEvents.RaiseFreezeStart(freezePosition, freezeRadius);
             player.Feedback?.FreezeStart(freezeRadius);
-            player.NotifyFreezeActivated(player.Body.position);
-            FreezeActivated?.Invoke(ClimbPowerup.Freeze, player.Body.position);
+            player.NotifyFreezeActivated(freezePosition);
+            FreezeActivated?.Invoke(ClimbPowerup.Freeze, freezePosition);
             // Resolve existing threats in the pickup callback. Later arrivals check the
             // same aura during their own physics steps, including newly spawned threats.
             GetComponentsInChildren(false, freezeTargets);
@@ -2017,9 +2125,17 @@ namespace TreeClimb
 
         internal void TickFreeze()
         {
-            if (FreezeRemaining <= 0f || !IsRunning) return;
+            if (FreezeRemaining <= 0f || !IsRunning)
+            {
+                return;
+            }
+
             FreezeRemaining = Mathf.Max(0f, FreezeRemaining - Time.fixedDeltaTime);
-            if (FreezeRemaining <= 0f) EndFreeze();
+
+            if (FreezeRemaining <= 0f)
+            {
+                EndFreeze(true);
+            }
         }
 
         internal void TryFreezeEnemy(PlatformEnemy enemy)
@@ -2041,15 +2157,29 @@ namespace TreeClimb
 
         internal void ForgetFrozenEnemy(PlatformEnemy enemy) => frozenEnemies.Remove(enemy);
 
-        void EndFreeze()
+        void EndFreeze(bool notifyExpiration)
         {
-            bool wasActive = FreezeRemaining > 0f;
             FreezeRemaining = 0f;
-            foreach (var enemy in frozenEnemies)
-                if (enemy != null) enemy.SetFrozen(false);
+
+            foreach (PlatformEnemy enemy in frozenEnemies)
+            {
+                if (enemy != null)
+                {
+                    enemy.SetFrozen(false);
+                }
+            }
+
             frozenEnemies.Clear();
-            if (player != null) player.HideFreeze();
-            if (wasActive) ClimbAudioEvents.RaiseFreezeEnd();
+
+            if (player != null)
+            {
+                player.HideFreeze();
+            }
+
+            if (notifyExpiration)
+            {
+                ClimbAudioEvents.RaiseFreezeEnd();
+            }
         }
 
         // Use the ordinary spawn and fit paths while paused, bypassing only the encounter rolls.
@@ -2087,7 +2217,7 @@ namespace TreeClimb
 
         internal void EndEncounters()
         {
-            EndFreeze();
+            EndFreeze(false);
             IsRunning = false;
             GetComponentsInChildren(false, freezeShots);
             for (int i = 0; i < freezeShots.Count; i++)

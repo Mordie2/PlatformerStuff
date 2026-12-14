@@ -204,7 +204,6 @@ namespace TreeClimb
         internal void Land(Vector2 point, float impact, Collider2D support, bool springLanding)
         {
             bool isBreakable = support != null && support.TryGetComponent<PlatformerBreakablePlatform>(out _);
-            ClimbAudioEvents.RaiseLand(point, impact, isBreakable);
             if (!Active) return;
             dirty = true;
             float qualityScale = QualityParticleScale;
@@ -234,7 +233,6 @@ namespace TreeClimb
 
         internal void Spring(Vector2 point)
         {
-            ClimbAudioEvents.RaiseSpring(point);
             if (!Active) return;
             dirty = true;
             spring.Burst(transform, point, 15, QualityParticleScale);
@@ -245,7 +243,6 @@ namespace TreeClimb
         internal void RocketStart()
         {
             Vector2 point = manager != null && manager.player != null ? (Vector2)manager.player.transform.position : Vector2.zero;
-            ClimbAudioEvents.RaiseRocketStart(point);
             if (!Active) return;
             dirty = true;
             float qScale = QualityParticleScale;
@@ -258,7 +255,6 @@ namespace TreeClimb
         internal void FreezeStart(float radius)
         {
             Vector2 pos = manager != null && manager.player != null ? (Vector2)manager.player.transform.position : Vector2.zero;
-            ClimbAudioEvents.RaiseFreezeStart(pos, radius);
             if (!Active) return;
             dirty = true;
             frost.Burst(transform, pos, 12, QualityParticleScale);
@@ -324,7 +320,6 @@ namespace TreeClimb
 
         internal void Fire(Vector2 point)
         {
-            ClimbAudioEvents.RaiseProjectileFired(point);
             if (!Active) return;
             dirty = true;
             muzzle.Burst(transform, point, 6, QualityParticleScale);

@@ -435,11 +435,6 @@ namespace TreeClimb
                 CauseRevealed = true;
                 ClimbAudioEvents.RaiseDeathCauseRevealed(context);
             }
-            if (FocusReached && !CauseRevealed)
-            {
-                CauseRevealed = true;
-                ClimbAudioEvents.RaiseDeathCauseRevealed(context);
-            }
 
             if (hasPortrait && portrait != null && portrait.enabled && animateKillerCosmetic && cosmeticAnimationIntensity > 0f && elapsed >= freeze)
             {
