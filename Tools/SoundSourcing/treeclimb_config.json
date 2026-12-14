@@ -14,9 +14,9 @@
   },
   "budget": {
     "max_search_requests": 200,
-    "max_paid_previews": 30,
+    "max_paid_previews": 0,
     "max_paid_downloads": 50,
-    "max_total_credits": 8000,
+    "max_total_credits": 5000,
     "preview_credit_cost": 100,
     "download_credit_cost": 100
   },

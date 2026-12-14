@@ -139,3 +139,11 @@ crashlytics-build.properties
 
 # TreeClimb automated playtest exports
 /PlaytestResults/
+
+# Epidemic Sound Free Developer Plan — local experimental audio & sourcing state (DO NOT COMMIT/DISTRIBUTE)
+/Tools/SoundSourcing/local_state/
+/Assets/Prototypes/TreeClimb/Audio/AgentExperiment/
+/Assets/Prototypes/TreeClimb/Audio/AgentExperiment.meta
+/Assets/Prototypes/TreeClimb/Configuration/Audio/AgentSoundDesign.asset
+/Assets/Prototypes/TreeClimb/Configuration/Audio/AgentSoundDesign.asset.meta
+
