@@ -165,3 +165,6 @@ venv/
 
 # Exported runtime packages
 *.tgz
+
+# Internal agent reports
+/AGENT_SOUND_DESIGN_REPORT.md
