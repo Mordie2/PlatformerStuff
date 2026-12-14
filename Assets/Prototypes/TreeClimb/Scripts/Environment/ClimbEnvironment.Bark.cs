@@ -55,16 +55,35 @@ namespace TreeClimb
         void RefreshBark(float logicalCenterY, float halfViewHeight, float previewOffset)
         {
             int quality = SceneryQuality;
-            var config = sceneryProfile && quality > 0 ? sceneryProfile.barkVariation : null;
+            BarkVariation config = sceneryProfile && quality > 0 ? sceneryProfile.barkVariation : null;
+
+
+            // Synchronize shader keywords and blend parameters when profile/quality changed
+
             if (dirty)
             {
-                foreach (var strip in strips) strip.index = int.MinValue;
-                varying = config != null && (config.HasTiles ||
-                    (config.heightVariation && config.regions != null && config.regions.Length > 0));
+                foreach (Strip strip in strips)
+                {
+                    strip.index = int.MinValue;
+                }
+
+                bool hasHeightRegions =
+                    config != null &&
+                    config.heightVariation &&
+                    config.regions != null &&
+                    config.regions.Length > 0;
+
+                varying = config != null && (config.HasTiles || hasHeightRegions);
+
                 if (varying)
                 {
                     bark.EnableKeyword("CLIMB_BARK_BLEND");
-                    var baseTexture = sceneryProfile && sceneryProfile.barkTexture ? sceneryProfile.barkTexture : Texture2D.grayTexture;
+
+                    Texture2D baseTexture =
+                        sceneryProfile && sceneryProfile.barkTexture
+                            ? sceneryProfile.barkTexture
+                            : Texture2D.grayTexture;
+
                     bark.SetTexture(BaseBarkTex, baseTexture);
                     bark.SetVector(BlendParamsId, config.BlendParameters());
                 }
@@ -73,28 +92,45 @@ namespace TreeClimb
                     bark.DisableKeyword("CLIMB_BARK_BLEND");
                 }
             }
+
+
+            // Rebuild visible trunk strips (banded variation or legacy single-texture mode)
+
             if (varying)
             {
                 block ??= new MaterialPropertyBlock();
+
                 float rowHeight = trunk.RowHeight;
                 int firstBand = config.Band(logicalCenterY - halfViewHeight, rowHeight);
                 int lastBand = config.Band(logicalCenterY + halfViewHeight, rowHeight);
+
                 EnsureStrips(lastBand - firstBand + 1);
+
                 for (int bandIndex = firstBand; bandIndex <= lastBand; bandIndex++)
                 {
-                    var slot = strips[(bandIndex % strips.Count + strips.Count) % strips.Count];
+                    int slotIndex = (bandIndex % strips.Count + strips.Count) % strips.Count;
+                    Strip slot = strips[slotIndex];
+
                     if (dirty || slot.index != bandIndex)
                     {
                         BuildBand(slot, config, bandIndex, rowHeight);
                         slot.index = bandIndex;
                     }
+
                     if (dirty || lastOffset != previewOffset || !slot.renderer.enabled)
+                    {
                         slot.renderer.transform.localPosition = new Vector3(0, -previewOffset, 1);
+                    }
                 }
-                foreach (var strip in strips)
+
+                foreach (Strip strip in strips)
                 {
                     bool shouldShow = strip.index >= firstBand && strip.index <= lastBand;
-                    if (strip.renderer.enabled != shouldShow) strip.renderer.enabled = shouldShow;
+
+                    if (strip.renderer.enabled != shouldShow)
+                    {
+                        strip.renderer.enabled = shouldShow;
+                    }
                 }
             }
             else
@@ -104,6 +140,7 @@ namespace TreeClimb
                 float barkOffset = config != null && config.details ? previewOffset : 0;
                 RefreshOriginal(logicalCenterY - previewOffset + barkOffset, halfViewHeight, barkOffset);
             }
+
             RefreshDetails(config, quality, logicalCenterY, halfViewHeight, previewOffset);
             lastOffset = previewOffset;
         }
@@ -112,26 +149,41 @@ namespace TreeClimb
         {
             int firstRow = config.StartRow(bandIndex, rowHeight);
             int lastRow = config.StartRow(bandIndex + 1, rowHeight);
+
             bandVertices.Clear();
             bandUV.Clear();
             bandColours.Clear();
             bandIndices.Clear();
+
+
+            // Build trunk strip geometry and per-vertex height-region tint/grain
+
             float repeatHeight = Mathf.Max(2, EffectiveBarkRepeatHeight);
+
             for (int row = firstRow; row <= lastRow; row++)
             {
                 float worldY = row * rowHeight;
                 Vector2 edges = trunk.Row(row);
                 int vertexStart = bandVertices.Count;
+
                 bandVertices.Add(new Vector3(edges.x, worldY));
                 bandVertices.Add(new Vector3(edges.y, worldY));
+
                 bandUV.Add(new Vector2(0, worldY / repeatHeight));
                 bandUV.Add(new Vector2(1, worldY / repeatHeight));
-                var region = config.Region(worldY);
+
+                BarkVariation.RegionMix region = config.Region(worldY);
                 Color vertexColour = region.Tint;
                 vertexColour.a = Mathf.Clamp(region.Grain, 0, 2);
+
                 bandColours.Add(vertexColour);
                 bandColours.Add(vertexColour);
-                if (row == lastRow) continue;
+
+                if (row == lastRow)
+                {
+                    continue;
+                }
+
                 bandIndices.Add(vertexStart);
                 bandIndices.Add(vertexStart + 2);
                 bandIndices.Add(vertexStart + 1);
@@ -139,6 +191,7 @@ namespace TreeClimb
                 bandIndices.Add(vertexStart + 2);
                 bandIndices.Add(vertexStart + 3);
             }
+
             Mesh mesh = strip.mesh;
             mesh.Clear();
             mesh.SetVertices(bandVertices);
@@ -146,13 +199,23 @@ namespace TreeClimb
             mesh.SetColors(bandColours);
             mesh.SetTriangles(bandIndices, 0);
 
+
+            // Bind adjacent band textures and blend parameters via MaterialPropertyBlock
             // Band N transitions from previous band (N - 1) into current band (N) over BlendLength.
-            var previousSample = config.Evaluate(bandIndex - 1, rowHeight);
-            var currentSample = config.Evaluate(bandIndex, rowHeight);
+
+            BarkVariation.Sample previousSample = config.Evaluate(bandIndex - 1, rowHeight);
+            BarkVariation.Sample currentSample = config.Evaluate(bandIndex, rowHeight);
+
             previousSample.uv.w = config.BandMidpoint(bandIndex - 1, rowHeight) / repeatHeight;
             currentSample.uv.w = config.BandMidpoint(bandIndex, rowHeight) / repeatHeight;
+
             block.Clear();
-            var fallbackTexture = sceneryProfile.barkTexture ? sceneryProfile.barkTexture : Texture2D.grayTexture;
+
+            Texture2D fallbackTexture =
+                sceneryProfile.barkTexture
+                    ? sceneryProfile.barkTexture
+                    : Texture2D.grayTexture;
+
             block.SetTexture(MainTexId, previousSample.tile?.texture ?? fallbackTexture);
             block.SetTexture(NextTex, currentSample.tile?.texture ?? fallbackTexture);
             block.SetVector(UvA, previousSample.uv);
@@ -160,6 +223,7 @@ namespace TreeClimb
             block.SetVector(TintA, previousSample.tint);
             block.SetVector(TintB, currentSample.tint);
             block.SetVector(FadeId, new Vector4(firstRow * rowHeight, 1 / config.BlendLength(bandIndex, rowHeight), 0, 0));
+
             strip.renderer.SetPropertyBlock(block);
         }
 

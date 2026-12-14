@@ -113,26 +113,51 @@ namespace TreeClimb
         GameplayProfile previewTuning;
 #endif
 
-        // --- Unity Lifecycle ---
+        // Unity lifecycle
 
-        void Awake() => Initialize();
+        void Awake()
+        {
+            Initialize();
+        }
 
         void OnEnable()
         {
-            if (initialized && IsGameOver) RefreshUI();
+            if (initialized && IsGameOver)
+            {
+                RefreshUI();
+            }
         }
 
-        void OnDisable() => RestoreDeathPresentation();
+        void OnDisable()
+        {
+            RestoreDeathPresentation();
+        }
 
         void OnDestroy()
         {
             deathCinematic.Dispose();
             ClimbQualitySettings.RestorePipelineSettings();
-            if (RunProfile != null) Destroy(RunProfile);
-            if (initialTuning != null) Destroy(initialTuning);
-            if (externalRunProfile != null) Destroy(externalRunProfile);
+
+            if (RunProfile != null)
+            {
+                Destroy(RunProfile);
+            }
+
+            if (initialTuning != null)
+            {
+                Destroy(initialTuning);
+            }
+
+            if (externalRunProfile != null)
+            {
+                Destroy(externalRunProfile);
+            }
+
 #if UNITY_EDITOR
-            if (previewTuning != null) Destroy(previewTuning);
+            if (previewTuning != null)
+            {
+                Destroy(previewTuning);
+            }
 #endif
         }
 
@@ -140,64 +165,142 @@ namespace TreeClimb
         // and drives score/generation/fall-check deterministically across 1x..8x timeScale.
         void FixedUpdate()
         {
-            if (State != PlatformerRunState.Playing || IsPaused) return;
+            if (State != PlatformerRunState.Playing || IsPaused)
+            {
+                return;
+            }
+
             UpdateHeightScore();
             platformGenerator.TickFreeze();
             platformGenerator.StepGenerationAndCleanup();
-            if (player.HighestY - player.Body.position.y > deathFallDistance)
+
+            float fallDistance = player.HighestY - player.Body.position.y;
+
+            if (fallDistance > deathFallDistance)
+            {
                 GameOver(ClimbDeathOrigin.Fall, player.Body.position);
+            }
         }
 
         void Update()
         {
-            if (State == PlatformerRunState.Playing && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            // Pause / resume shortcut
+
+            bool escapePressed =
+                State == PlatformerRunState.Playing &&
+                Keyboard.current != null &&
+                Keyboard.current.escapeKey.wasPressedThisFrame;
+
+            if (escapePressed)
             {
-                if (IsPaused && debugExpanded) ToggleDebugControls();
-                else if (IsPaused) ResumeRun();
-                else PauseRun();
+                if (IsPaused && debugExpanded)
+                {
+                    ToggleDebugControls();
+                }
+                else if (IsPaused)
+                {
+                    ResumeRun();
+                }
+                else
+                {
+                    PauseRun();
+                }
             }
-            if (IsPaused) return;
-            if (State == PlatformerRunState.GameOver)
+
+            if (IsPaused)
             {
-                if (!IsDeathCinematicActive && Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
-                    RestartRun();
                 return;
             }
-            if (State != PlatformerRunState.Playing) return;
+
+
+            // Game over quick restart
+
+            if (State == PlatformerRunState.GameOver)
+            {
+                bool restartPressed =
+                    !IsDeathCinematicActive &&
+                    Keyboard.current != null &&
+                    Keyboard.current.rKey.wasPressedThisFrame;
+
+                if (restartPressed)
+                {
+                    RestartRun();
+                }
+
+                return;
+            }
+
+            if (State != PlatformerRunState.Playing)
+            {
+                return;
+            }
+
+
+            // Debug rocket skip shortcut
+
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (Keyboard.current != null && Keyboard.current.f8Key.wasPressedThisFrame)
+            {
                 ActivateDebugSkip();
+            }
 #endif
-            if (interfaceView != null) interfaceView.SetScore(Score);
-            else heightLabel.text = "Score: " + Score;
+
+
+            // Live score display
+
+            if (interfaceView != null)
+            {
+                interfaceView.SetScore(Score);
+            }
+            else
+            {
+                heightLabel.text = "Score: " + Score;
+            }
         }
 
         void LateUpdate()
         {
-            if (!IsDeathCinematicActive) return;
+            if (!IsDeathCinematicActive)
+            {
+                return;
+            }
+
             bool wasFocusReached = deathCinematic.FocusReached;
-            bool cinematicFinished = deathCinematic.Advance(cameraController, player != null ? player.Feedback : null);
+            ClimbFeedback activeFeedback = player != null ? player.Feedback : null;
+            bool cinematicFinished = deathCinematic.Advance(cameraController, activeFeedback);
+
             if (!wasFocusReached && deathCinematic.FocusReached)
+            {
                 EnemyFocusReached?.Invoke(deathCinematic.FocusPoint);
+            }
+
             if (cinematicFinished && IsDeathCinematicActive)
             {
                 deathCinematic.Finish();
                 RefreshUI();
+
                 if (!resultsPresentedRaised)
                 {
                     resultsPresentedRaised = true;
                     ClimbAudioEvents.RaiseDeathResultsPresented(LastDeathContext);
                 }
+
                 DeathCinematicCompleted?.Invoke();
             }
         }
 
-        // --- Public Run Control & Configuration ---
+
+        // Public run control and configuration
 
         public void StartRun()
         {
             Initialize();
-            if (State == PlatformerRunState.Playing) return;
+
+            if (State == PlatformerRunState.Playing)
+            {
+                return;
+            }
+
             BeginRun();
         }
 
@@ -211,108 +314,237 @@ namespace TreeClimb
         {
             Initialize();
             RestoreDeathPresentation();
-            IsPaused = debugExpanded = false;
+
+            IsPaused = false;
+            debugExpanded = false;
+
             player.ResetRun(startingPosition, false);
             platformGenerator.ClearRun();
-            if (interfaceView != null) platformGenerator.ShowStartLayout(true);
+
+            if (interfaceView != null)
+            {
+                platformGenerator.ShowStartLayout(true);
+            }
+
             cameraController.ResetRun();
+
+
+            // Reset run state and diagnostics
+
             State = PlatformerRunState.NotStarted;
-            HeightScore = EnemyBonusScore = 0;
+            HeightScore = 0;
+            EnemyBonusScore = 0;
             MaximumHeight = 0f;
             LastDeathOrigin = ClimbDeathOrigin.Unknown;
             LastDeathHazardPosition = Vector2.zero;
             LastDeathContext = default;
             resultsPresentedRaised = false;
             LastResult = null;
+
             RefreshUI();
+
             // Always provide a standalone start-screen fallback; the host may unload afterward.
             ExitRequested?.Invoke();
         }
 
         public void PauseRun()
         {
-            if (State != PlatformerRunState.Playing || IsPaused) return;
+            if (State != PlatformerRunState.Playing || IsPaused)
+            {
+                return;
+            }
+
             IsPaused = true;
             debugExpanded = false;
+
             player.SetPaused(true);
             platformGenerator.SetRunning(false);
+
             RefreshUI();
         }
 
         public void ResumeRun()
         {
-            if (!IsPaused) return;
-            IsPaused = debugExpanded = false;
+            if (!IsPaused)
+            {
+                return;
+            }
+
+            IsPaused = false;
+            debugExpanded = false;
+
             player.SetPaused(false);
             platformGenerator.SetRunning(State == PlatformerRunState.Playing);
+
             RefreshUI();
         }
 
         // Fall death and lethal enemy contact share this single guarded transition.
-        public void GameOver() =>
-            GameOver(ClimbDeathOrigin.Unknown, player != null && player.Body != null ? player.Body.position : Vector2.zero);
-
-        internal void GameOver(ClimbDeathOrigin origin, Vector2 hazardPosition, PlatformEnemy enemy = null, EnemyProjectile shot = null)
+        public void GameOver()
         {
-            if (State != PlatformerRunState.Playing || IsPaused) return;
+            Vector2 playerPosition =
+                player != null && player.Body != null
+                    ? player.Body.position
+                    : Vector2.zero;
+
+            GameOver(ClimbDeathOrigin.Unknown, playerPosition);
+        }
+
+        internal void GameOver(
+            ClimbDeathOrigin origin,
+            Vector2 hazardPosition,
+            PlatformEnemy enemy = null,
+            EnemyProjectile shot = null)
+        {
+            if (State != PlatformerRunState.Playing || IsPaused)
+            {
+                return;
+            }
+
             UpdateHeightScore();
+
             State = PlatformerRunState.GameOver;
             LastDeathOrigin = origin;
             LastDeathHazardPosition = hazardPosition;
 
-            // Capture authoritative death context synchronously before despawning projectiles,
-            // stopping the player, or tearing down active encounters.
-            bool shooterVisible = enemy != null && EnemyDeathCinematic.InView(viewCamera, enemy.transform.position);
-            bool hasRecentKnockback = origin == ClimbDeathOrigin.Fall && player != null &&
-                player.HasUnrecoveredKnockback && (Time.fixedTime - player.LastKnockbackTime) <= 2.2f;
-            bool hasRecentBreakable = origin == ClimbDeathOrigin.Fall && player != null &&
-                player.LastBouncedWasBreakable && (Time.fixedTime - player.LastBouncedBreakableTime) <= 2.6f;
+
+            // Capture authoritative death context before despawning projectiles or stopping encounters
+
+            bool shooterVisible =
+                enemy != null &&
+                EnemyDeathCinematic.InView(viewCamera, enemy.transform.position);
+
+            bool hasRecentKnockback =
+                origin == ClimbDeathOrigin.Fall &&
+                player != null &&
+                player.HasUnrecoveredKnockback &&
+                (Time.fixedTime - player.LastKnockbackTime) <= 2.2f;
+
+            bool hasRecentBreakable =
+                origin == ClimbDeathOrigin.Fall &&
+                player != null &&
+                player.LastBouncedWasBreakable &&
+                (Time.fixedTime - player.LastBouncedBreakableTime) <= 2.6f;
+
+            Vector2 playerPosition =
+                player != null && player.Body != null
+                    ? player.Body.position
+                    : hazardPosition;
+
+            Vector2 knockbackPosition =
+                player != null ? player.LastKnockbackPos : Vector2.zero;
+
+            Vector2 breakablePosition =
+                player != null ? player.LastBouncedBreakablePos : Vector2.zero;
 
             LastDeathContext = ClimbDeathContext.Capture(
                 origin,
                 hazardPosition,
-                player != null && player.Body != null ? player.Body.position : hazardPosition,
+                playerPosition,
                 Score,
                 MaximumHeight,
                 enemy,
                 shot,
                 shooterVisible,
                 hasRecentKnockback,
-                player != null ? player.LastKnockbackPos : Vector2.zero,
+                knockbackPosition,
                 hasRecentBreakable,
-                player != null ? player.LastBouncedBreakablePos : Vector2.zero);
+                breakablePosition
+            );
 
-            bool isReplaying = SimulationRunner != null &&
+
+            // Determine presentation eligibility and halt active gameplay
+
+            bool isReplaying =
+                SimulationRunner != null &&
                 (SimulationRunner.Replay.IsInputReplayActive || SimulationRunner.Replay.IsRecordedPlaybackActive);
-            bool isAutomatedRun = forcedPracticeRun || player.ExternalInputSource != null;
-            bool isLiveSpectator = SimulationRunner != null && SimulationRunner.InteractiveSpectator;
-            bool isHeadless = Application.isBatchMode || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null;
-            bool canPlayCinematic = !isReplaying && isActiveAndEnabled &&
+
+            bool isAutomatedRun =
+                forcedPracticeRun ||
+                player.ExternalInputSource != null;
+
+            bool isLiveSpectator =
+                SimulationRunner != null &&
+                SimulationRunner.InteractiveSpectator;
+
+            bool isHeadless =
+                Application.isBatchMode ||
+                SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null;
+
+            bool canPlayCinematic =
+                !isReplaying &&
+                isActiveAndEnabled &&
                 deathCinematic.CanPresent(origin, isAutomatedRun, isLiveSpectator, isHeadless);
 
-            if (canPlayCinematic) deathCinematic.Begin(this, cameraController, LastDeathContext, enemy, shot);
-            if (shot != null) shot.Despawn();
+            if (canPlayCinematic)
+            {
+                deathCinematic.Begin(this, cameraController, LastDeathContext, enemy, shot);
+            }
+
+            if (shot != null)
+            {
+                shot.Despawn();
+            }
+
             player.Stop();
 
-            if ((!isAutomatedRun || isLiveSpectator) && (!isHeadless || deathCinematic.forcePresentInHeadlessForTest))
+            bool canPlayImpactFeedback =
+                (!isAutomatedRun || isLiveSpectator) &&
+                (!isHeadless || deathCinematic.forcePresentInHeadlessForTest) &&
+                !deathCinematic.reducedMotion;
+
+            if (canPlayImpactFeedback)
             {
-                if (!deathCinematic.reducedMotion)
-                {
-                    player.Feedback?.PlayDeathImpact(LastDeathContext, false, deathCinematic.playEnemyParticles, deathCinematic.playFallParticles);
-                    player.Feedback?.Shake(canPlayCinematic ? deathCinematic.shakeIntensity : 1f);
-                }
+                player.Feedback?.PlayDeathImpact(
+                    LastDeathContext,
+                    false,
+                    deathCinematic.playEnemyParticles,
+                    deathCinematic.playFallParticles
+                );
+
+                float shakeAmount = canPlayCinematic ? deathCinematic.shakeIntensity : 1f;
+                player.Feedback?.Shake(shakeAmount);
             }
 
             platformGenerator.EndEncounters();
-            int xp = practiceRun ? 0 : RunProfile != null ? RunProfile.XpAtScore(Score) : CalculateXp(Score);
-            var result = new PlatformerRunResult(Score, MaximumHeight, xp, practiceRun ? null : collectibleRewards.FinishRun(Score));
+
+
+            // Record run rewards, score, and notifications
+
+            int xp;
+
+            if (practiceRun)
+            {
+                xp = 0;
+            }
+            else if (RunProfile != null)
+            {
+                xp = RunProfile.XpAtScore(Score);
+            }
+            else
+            {
+                xp = CalculateXp(Score);
+            }
+
+            string collectibleReward = practiceRun ? null : collectibleRewards.FinishRun(Score);
+            var result = new PlatformerRunResult(Score, MaximumHeight, xp, collectibleReward);
+
             PersonalBest = !practiceRun && Scores.Record(Score);
             LastResult = result;
             resultsPresentedRaised = false;
+
             ClimbAudioEvents.RaisePlayerDeath(Score, MaximumHeight);
             DeathOccurred?.Invoke(origin, hazardPosition);
+
             RefreshUI();
-            if (!practiceRun) RunFinished?.Invoke(result);
+
+            if (!practiceRun)
+            {
+                RunFinished?.Invoke(result);
+            }
+
+
+            // Notify death presentation events
 
             if (IsDeathCinematicActive)
             {
@@ -330,8 +562,17 @@ namespace TreeClimb
         public void Configure(PlatformerGameplaySettings settings)
         {
             Initialize();
-            if (State == PlatformerRunState.Playing) throw new InvalidOperationException("Configure before starting a run.");
-            if (settings == null) return;
+
+            if (State == PlatformerRunState.Playing)
+            {
+                throw new InvalidOperationException("Configure before starting a run.");
+            }
+
+            if (settings == null)
+            {
+                return;
+            }
+
             hostOverrides.MoveSpeed = settings.MoveSpeed ?? hostOverrides.MoveSpeed;
             hostOverrides.WindStrength = settings.WindStrength ?? hostOverrides.WindStrength;
             hostOverrides.BounceStrength = settings.BounceStrength ?? hostOverrides.BounceStrength;
@@ -341,69 +582,140 @@ namespace TreeClimb
             hostOverrides.PowerupSpawnChance = settings.PowerupSpawnChance ?? hostOverrides.PowerupSpawnChance;
             hostOverrides.ScreenWrapping = settings.ScreenWrapping ?? hostOverrides.ScreenWrapping;
             hostOverrides.ControlMode = settings.ControlMode ?? hostOverrides.ControlMode;
+
             ApplyOverrides(settings);
         }
 
-        public static int CalculateXp(int score) =>
-            score < 500 ? 5 :
-            score < 1000 ? 10 :
-            score < 2000 ? 15 :
-            score < 3000 ? 20 : 30;
+        public static int CalculateXp(int score)
+        {
+            if (score < 500)
+            {
+                return 5;
+            }
+
+            if (score < 1000)
+            {
+                return 10;
+            }
+
+            if (score < 2000)
+            {
+                return 15;
+            }
+
+            if (score < 3000)
+            {
+                return 20;
+            }
+
+            return 30;
+        }
 
         public void UseKeyboard() => SetControlMode(PlatformerControlMode.Keyboard);
         public void UseDeviceTilt() => SetControlMode(PlatformerControlMode.DeviceTilt);
         public void UseTouchButtons() => SetControlMode(PlatformerControlMode.TouchButtons);
         public void CalibrateTilt() => player.CalibrateTilt();
+
         public void SetControlMode(PlatformerControlMode mode)
         {
             player.SetControlMode(mode);
             RefreshUI();
         }
 
-        // --- Practice, Automated Run & Debug Hooks ---
 
-        internal void MarkPractice() => practiceRun = true;
+        // Practice, automated run, and debug hooks
+
+        internal void MarkPractice()
+        {
+            practiceRun = true;
+        }
 
         public void SetForcedPractice(bool forced)
         {
             forcedPracticeRun = forced;
-            if (forced) practiceRun = true;
-            else externalSeedOverride = null;
+
+            if (forced)
+            {
+                practiceRun = true;
+            }
+            else
+            {
+                externalSeedOverride = null;
+            }
         }
 
         public void SetExternalRunProfile(GameplayProfile profile, int? seedOverride = null)
         {
-            if (externalRunProfile != null) Destroy(externalRunProfile);
+            if (externalRunProfile != null)
+            {
+                Destroy(externalRunProfile);
+            }
+
             externalRunProfile = null;
             externalSeedOverride = seedOverride;
+
             if (profile != null)
             {
                 externalRunProfile = Instantiate(profile);
                 externalRunProfile.hideFlags = HideFlags.HideAndDontSave;
-                if (seedOverride.HasValue) externalRunProfile.advanced.seed = seedOverride.Value;
+
+                if (seedOverride.HasValue)
+                {
+                    externalRunProfile.advanced.seed = seedOverride.Value;
+                }
+
                 SetForcedPractice(true);
             }
         }
 
         internal void AwardEnemyBonus(int points)
         {
-            if (State != PlatformerRunState.Playing || IsPaused || points <= 0) return;
+            if (State != PlatformerRunState.Playing || IsPaused || points <= 0)
+            {
+                return;
+            }
+
             EnemyBonusScore = (int)Math.Min(int.MaxValue, (long)EnemyBonusScore + points);
-            if (interfaceView != null) interfaceView.SetScore(Score);
-            else heightLabel.text = "Score: " + Score;
+
+            if (interfaceView != null)
+            {
+                interfaceView.SetScore(Score);
+            }
+            else
+            {
+                heightLabel.text = "Score: " + Score;
+            }
         }
 
         public void ToggleDebugControls()
         {
-            if (!IsPaused || !DebugControlsAvailable) return;
+            if (!IsPaused || !DebugControlsAvailable)
+            {
+                return;
+            }
+
             debugExpanded = !debugExpanded;
+
             if (debugExpanded && interfaceView == null)
             {
-                if (spawnStatus == null) CreateSpawnControls();
-                spawnStatus.text = platformGenerator.FreezeRemaining > 0f
-                    ? $"Freeze active   {platformGenerator.FreezeRemaining:F1} s remaining   {platformGenerator.FrozenEnemyCount} frozen"
-                    : "Freeze inactive";
+                if (spawnStatus == null)
+                {
+                    CreateSpawnControls();
+                }
+
+                bool freezeActive = platformGenerator.FreezeRemaining > 0f;
+
+                if (freezeActive)
+                {
+                    spawnStatus.text =
+                        $"Freeze active   {platformGenerator.FreezeRemaining:F1} s remaining   {platformGenerator.FrozenEnemyCount} frozen";
+                }
+                else
+                {
+                    spawnStatus.text = "Freeze inactive";
+                }
             }
+
             RefreshUI();
         }
 
@@ -412,60 +724,102 @@ namespace TreeClimb
         {
             platformGenerator.overrideEnemyDifficultyScore = active;
             platformGenerator.enemyDebugDifficultyScore = Mathf.Max(0, score);
-            if (active) MarkPractice();
+
+            if (active)
+            {
+                MarkPractice();
+            }
         }
 
         public void ActivateDebugSkip()
         {
-            if (!enableDebugSkip || State != PlatformerRunState.Playing || IsPaused || !player.IsAlive) return;
+            if (!enableDebugSkip || State != PlatformerRunState.Playing || IsPaused || !player.IsAlive)
+            {
+                return;
+            }
+
             MarkPractice();
-            player.StartDebugSkip(
-                startingPosition.y + MaximumHeight,
-                Mathf.Max(1, skipScoreAmount) / Mathf.Max(.01f, scoreScale),
-                Mathf.Max(.1f, skipDuration),
-                platformGenerator);
+
+            float startY = startingPosition.y + MaximumHeight;
+            float skipHeight = Mathf.Max(1, skipScoreAmount) / Mathf.Max(.01f, scoreScale);
+            float duration = Mathf.Max(.1f, skipDuration);
+
+            player.StartDebugSkip(startY, skipHeight, duration, platformGenerator);
         }
 #endif
 
 #if UNITY_EDITOR
         public void RestartPreview(GameplayProfile settings)
         {
-            if (previewTuning != null) Destroy(previewTuning);
+            if (previewTuning != null)
+            {
+                Destroy(previewTuning);
+            }
+
             previewTuning = Instantiate(settings);
             previewTuning.hideFlags = HideFlags.HideAndDontSave;
+
             RestartRun();
         }
 
         public void RestartAssigned()
         {
-            if (previewTuning != null) Destroy(previewTuning);
+            if (previewTuning != null)
+            {
+                Destroy(previewTuning);
+            }
+
             previewTuning = null;
+
             RestartRun();
         }
 #endif
 
-        // --- Internal Implementation ---
+
+        // Internal implementation
 
         void Initialize()
         {
-            if (initialized) return;
+            if (initialized)
+            {
+                return;
+            }
+
             initialized = true;
+
             ClimbQualitySettings.EnsureInitialized();
             ClimbQualitySettings.ApplyActivePipelineSettings();
+
             Scores = new ClimbScores();
             ClimbGhostController.EnsureOn(this);
-            if (interfaceView != null) interfaceView.Bind(this);
+
+            if (interfaceView != null)
+            {
+                interfaceView.Bind(this);
+            }
+
             startingPosition = player.transform.position;
             cameraController = viewCamera.GetComponent<CameraController>();
             cameraController.CaptureStart();
+
             player.Feedback = GetComponent<ClimbFeedback>();
             platformGenerator.gameManager = this;
             platformGenerator.Initialize();
-            if (interfaceView != null) platformGenerator.ShowStartLayout(true);
+
+            if (interfaceView != null)
+            {
+                platformGenerator.ShowStartLayout(true);
+            }
+
             player.ResetRun(startingPosition, false);
             State = PlatformerRunState.NotStarted;
+
             // Editor defaults remain keyboard; standalone Android starts with tilt.
-            if (Application.isMobilePlatform) player.SetControlMode(PlatformerControlMode.DeviceTilt);
+            if (Application.isMobilePlatform)
+            {
+                player.SetControlMode(PlatformerControlMode.DeviceTilt);
+            }
+
             RefreshUI();
         }
 
@@ -473,32 +827,49 @@ namespace TreeClimb
         {
             RestoreDeathPresentation();
             ResolveTuning();
-            IsPaused = debugExpanded = false;
+
+            IsPaused = false;
+            debugExpanded = false;
             State = PlatformerRunState.Playing;
+
             MaximumHeight = 0f;
-            HeightScore = EnemyBonusScore = 0;
+            HeightScore = 0;
+            EnemyBonusScore = 0;
             LastDeathOrigin = ClimbDeathOrigin.Unknown;
             LastDeathHazardPosition = Vector2.zero;
             LastDeathContext = default;
             resultsPresentedRaised = false;
             LastResult = null;
+
             player.ResetRun(startingPosition, true);
             cameraController.ResetRun();
-            if (interfaceView != null) platformGenerator.ShowStartLayout(false);
+
+            if (interfaceView != null)
+            {
+                platformGenerator.ShowStartLayout(false);
+            }
+
             platformGenerator.ResetRun();
             Physics2D.SyncTransforms();
+
             RefreshUI();
             RunStarted?.Invoke();
         }
 
         void ResolveTuning()
         {
-            var sourceProfile = externalRunProfile != null ? externalRunProfile : gameplayProfile;
+            GameplayProfile sourceProfile =
+                externalRunProfile != null ? externalRunProfile : gameplayProfile;
+
             // Practice flags accumulate with |= so debug/preview/agent runs can never leak XP or highscores.
             practiceRun = forcedPracticeRun || externalRunProfile != null;
+
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            practiceRun |= platformGenerator.overrideEnemyDifficultyScore || platformGenerator.HasPatternDebugOverrides;
+            practiceRun |=
+                platformGenerator.overrideEnemyDifficultyScore ||
+                platformGenerator.HasPatternDebugOverrides;
 #endif
+
 #if UNITY_EDITOR
             if (previewTuning != null)
             {
@@ -506,47 +877,90 @@ namespace TreeClimb
                 practiceRun = true;
             }
 #endif
+
             if (sourceProfile != null && initialTuning == null)
             {
                 initialTuning = ScriptableObject.CreateInstance<GameplayProfile>();
                 initialTuning.hideFlags = HideFlags.HideAndDontSave;
                 initialTuning.CaptureComponents(this, true);
             }
-            if (sourceProfile == null) sourceProfile = initialTuning;
-            if (RunProfile != null) Destroy(RunProfile);
+
+            if (sourceProfile == null)
+            {
+                sourceProfile = initialTuning;
+            }
+
+            if (RunProfile != null)
+            {
+                Destroy(RunProfile);
+            }
+
             // Clone the active profile so runtime overrides never mutate serialized ScriptableObject assets.
             RunProfile = sourceProfile != null ? Instantiate(sourceProfile) : null;
+
             if (RunProfile != null)
             {
                 RunProfile.hideFlags = HideFlags.HideAndDontSave;
                 RunProfile.Apply(this, cameraController);
-                practiceRun |= RunProfile.rewards.practice ||
-                    (RunProfile.patterns != null && RunProfile.patterns.enableExperimentalSkillAssist);
+
+                bool experimentalAssistEnabled =
+                    RunProfile.patterns != null &&
+                    RunProfile.patterns.enableExperimentalSkillAssist;
+
+                practiceRun |= RunProfile.rewards.practice || experimentalAssistEnabled;
+
                 if (!RunProfile.player.keepCurrentControls)
+                {
                     player.SetControlMode(RunProfile.player.controlMode);
+                }
             }
+
             ApplyOverrides(hostOverrides);
+
             if (externalSeedOverride.HasValue)
+            {
                 platformGenerator.seed = externalSeedOverride.Value;
+            }
         }
 
         void UpdateHeightScore()
         {
             float previousMaximum = MaximumHeight;
             float currentHeight = Mathf.Max(0f, player.Body.position.y - startingPosition.y);
-            MaximumHeight = Mathf.Max(MaximumHeight, player.HighestY - startingPosition.y, currentHeight);
+
+            MaximumHeight = Mathf.Max(
+                MaximumHeight,
+                player.HighestY - startingPosition.y,
+                currentHeight
+            );
+
             // Camera look-ahead keeps the player below the upper quarter in this prototype.
             // Use rising world height so following downward never blocks or creates score.
-            if (player.Body.linearVelocity.y > 0f && currentHeight > previousMaximum)
+            bool reachedNewPeakWhileRising =
+                player.Body.linearVelocity.y > 0f &&
+                currentHeight > previousMaximum;
+
+            if (reachedNewPeakWhileRising)
+            {
                 HeightScore = Mathf.Max(HeightScore, Mathf.FloorToInt(currentHeight * scoreScale));
+            }
         }
 
         void RestoreDeathPresentation()
         {
             bool interrupted = IsDeathCinematicActive;
+
             deathCinematic.Restore(cameraController);
-            if (player != null) player.Feedback?.ClearDeathEffects();
-            if (interrupted) DeathCinematicCompleted?.Invoke();
+
+            if (player != null)
+            {
+                player.Feedback?.ClearDeathEffects();
+            }
+
+            if (interrupted)
+            {
+                DeathCinematicCompleted?.Invoke();
+            }
         }
 
         void RefreshUI()
@@ -556,40 +970,114 @@ namespace TreeClimb
                 interfaceView.Refresh(debugExpanded);
                 return;
             }
-            startPanel.SetActive(State == PlatformerRunState.NotStarted);
-            playingPanel.SetActive(State == PlatformerRunState.Playing);
-            gameOverPanel.SetActive(IsGameOver && !IsDeathCinematicActive);
-            pausePanel.SetActive(State == PlatformerRunState.Playing && IsPaused);
+
+
+            // Game state panels
+
+            bool showStartPanel = State == PlatformerRunState.NotStarted;
+            bool showPlayingPanel = State == PlatformerRunState.Playing;
+            bool showGameOverPanel = IsGameOver && !IsDeathCinematicActive;
+            bool showPausePanel = State == PlatformerRunState.Playing && IsPaused;
+
+            startPanel.SetActive(showStartPanel);
+            playingPanel.SetActive(showPlayingPanel);
+            gameOverPanel.SetActive(showGameOverPanel);
+            pausePanel.SetActive(showPausePanel);
+
+
+            // Debug controls
+
+            bool showDebugPanel = IsPaused && debugExpanded && DebugControlsAvailable;
+            string debugPrefix = debugExpanded ? "[-] " : "[+] ";
+
             debugToggleButton.SetActive(DebugControlsAvailable);
-            debugControlsPanel.SetActive(IsPaused && debugExpanded && DebugControlsAvailable);
-            debugToggleLabel.text = (debugExpanded ? "[-] " : "[+] ") + "Debug Controls";
-            touchControls.SetActive(State == PlatformerRunState.Playing && !IsPaused && player.controlMode == PlatformerControlMode.TouchButtons);
-            calibrateButton.SetActive(player.controlMode == PlatformerControlMode.DeviceTilt);
+            debugControlsPanel.SetActive(showDebugPanel);
+            debugToggleLabel.text = debugPrefix + "Debug Controls";
+
+
+            // Player input controls
+
+            bool showTouchControls =
+                State == PlatformerRunState.Playing &&
+                !IsPaused &&
+                player.controlMode == PlatformerControlMode.TouchButtons;
+
+            bool showCalibrateButton =
+                player.controlMode == PlatformerControlMode.DeviceTilt;
+
+            touchControls.SetActive(showTouchControls);
+            calibrateButton.SetActive(showCalibrateButton);
+
+
+            // Score and control mode labels
+
             heightLabel.text = "Score: " + Score;
-            controlModeLabel.text = "Controls: " + (player.controlMode == PlatformerControlMode.Keyboard ? "Keyboard" :
-                player.controlMode == PlatformerControlMode.TouchButtons ? "Touch buttons" :
-                player.TiltAvailable ? "Device tilt" : "Tilt unavailable - choose Touch");
+
+            string controlModeDescription;
+
+            if (player.controlMode == PlatformerControlMode.Keyboard)
+            {
+                controlModeDescription = "Keyboard";
+            }
+            else if (player.controlMode == PlatformerControlMode.TouchButtons)
+            {
+                controlModeDescription = "Touch buttons";
+            }
+            else if (player.TiltAvailable)
+            {
+                controlModeDescription = "Device tilt";
+            }
+            else
+            {
+                controlModeDescription = "Tilt unavailable - choose Touch";
+            }
+
+            controlModeLabel.text = "Controls: " + controlModeDescription;
+
+
+            // Final game over results
+
             if (LastResult.HasValue)
             {
-                var result = LastResult.Value;
+                PlatformerRunResult result = LastResult.Value;
                 string headline = LastDeathContext.headline;
-                finalHeightLabel.text = string.IsNullOrEmpty(headline)
-                    ? "GAME OVER\n\nScore: " + result.FinalScore + "\nXP earned: " + result.XpReward
-                    : "GAME OVER\n" + headline + "\n\nScore: " + result.FinalScore + "\nXP earned: " + result.XpReward;
+                string summaryText;
+
+                if (string.IsNullOrEmpty(headline))
+                {
+                    summaryText =
+                        "GAME OVER\n\nScore: " + result.FinalScore +
+                        "\nXP earned: " + result.XpReward;
+                }
+                else
+                {
+                    summaryText =
+                        "GAME OVER\n" + headline +
+                        "\n\nScore: " + result.FinalScore +
+                        "\nXP earned: " + result.XpReward;
+                }
+
                 if (result.CollectibleReward != null)
-                    finalHeightLabel.text += "\n<size=26>Collectible discovered: " + result.CollectibleReward + "</size>";
+                {
+                    summaryText +=
+                        "\n<size=26>Collectible discovered: " + result.CollectibleReward + "</size>";
+                }
+
+                finalHeightLabel.text = summaryText;
             }
         }
 
         void CreateSpawnControls()
         {
-            var template = calibrateButton.GetComponent<Button>();
+            Button template = calibrateButton.GetComponent<Button>();
+
             AddSpawnButton(template, 0, "Spring", ClimbPowerup.Spring, default);
             AddSpawnButton(template, 1, "Freeze", ClimbPowerup.Freeze, default);
             AddSpawnButton(template, 2, "Rocket", ClimbPowerup.Rocket, default);
             AddSpawnButton(template, 3, "Static enemy", null, PlatformEnemyType.Static);
             AddSpawnButton(template, 4, "Moving enemy", null, PlatformEnemyType.Moving);
             AddSpawnButton(template, 5, "Shooter", null, PlatformEnemyType.Shooting);
+
             spawnStatus = Instantiate(controlModeLabel, debugControlsPanel.transform);
             spawnStatus.name = "Spawn feedback";
             spawnStatus.rectTransform.anchoredPosition = new Vector2(0f, -269f);
@@ -598,42 +1086,99 @@ namespace TreeClimb
 
         void AddSpawnButton(Button template, int index, string label, ClimbPowerup? pickup, PlatformEnemyType enemy)
         {
-            var button = Instantiate(template, debugControlsPanel.transform);
+            Button button = Instantiate(template, debugControlsPanel.transform);
             button.name = "Spawn " + label;
-            var rect = (RectTransform)button.transform;
+
+            RectTransform rect = (RectTransform)button.transform;
             rect.anchoredPosition = new Vector2((index % 3 - 1) * 218f, -145f - index / 3 * 62f);
             rect.sizeDelta = new Vector2(205f, 54f);
+
             button.GetComponentInChildren<Text>(true).text = label;
             button.onClick = new Button.ButtonClickedEvent();
+
             button.onClick.AddListener(() =>
             {
                 bool placed = platformGenerator.DebugSpawn(pickup, enemy);
-                if (placed) MarkPractice();
-                spawnStatus.text = placed ? label + " spawned above you" : "No free branch nearby. Climb a little higher.";
+
+                if (placed)
+                {
+                    MarkPractice();
+                }
+
+                spawnStatus.text = placed
+                    ? label + " spawned above you"
+                    : "No free branch nearby. Climb a little higher.";
             });
+
             button.gameObject.SetActive(true);
         }
 
         void ApplyOverrides(PlatformerGameplaySettings settings)
         {
-            if (settings.MoveSpeed.HasValue) player.moveSpeed = Mathf.Max(0.1f, settings.MoveSpeed.Value);
-            if (settings.WindStrength.HasValue) player.windStrength = settings.WindStrength.Value;
-            if (settings.BounceStrength.HasValue) player.bounceSpeed = Mathf.Max(0.1f, settings.BounceStrength.Value);
-            if (settings.MinimumPlatformSpacing.HasValue) platformGenerator.minimumVerticalSpacing = Mathf.Max(0.1f, settings.MinimumPlatformSpacing.Value);
-            if (settings.MaximumPlatformSpacing.HasValue) platformGenerator.maximumVerticalSpacing = Mathf.Max(0.1f, settings.MaximumPlatformSpacing.Value);
-            if (settings.EnemySpawnChance.HasValue) platformGenerator.SetEnemySpawnChance(settings.EnemySpawnChance.Value);
-            if (settings.PowerupSpawnChance.HasValue) platformGenerator.powerupSpawnChance = Mathf.Clamp01(settings.PowerupSpawnChance.Value);
+            if (settings.MoveSpeed.HasValue)
+            {
+                player.moveSpeed = Mathf.Max(0.1f, settings.MoveSpeed.Value);
+            }
+
+            if (settings.WindStrength.HasValue)
+            {
+                player.windStrength = settings.WindStrength.Value;
+            }
+
+            if (settings.BounceStrength.HasValue)
+            {
+                player.bounceSpeed = Mathf.Max(0.1f, settings.BounceStrength.Value);
+            }
+
+            if (settings.MinimumPlatformSpacing.HasValue)
+            {
+                platformGenerator.minimumVerticalSpacing = Mathf.Max(0.1f, settings.MinimumPlatformSpacing.Value);
+            }
+
+            if (settings.MaximumPlatformSpacing.HasValue)
+            {
+                platformGenerator.maximumVerticalSpacing = Mathf.Max(0.1f, settings.MaximumPlatformSpacing.Value);
+            }
+
+            if (settings.EnemySpawnChance.HasValue)
+            {
+                platformGenerator.SetEnemySpawnChance(settings.EnemySpawnChance.Value);
+            }
+
+            if (settings.PowerupSpawnChance.HasValue)
+            {
+                platformGenerator.powerupSpawnChance = Mathf.Clamp01(settings.PowerupSpawnChance.Value);
+            }
+
             if (RunProfile != null)
             {
-                foreach (var stage in RunProfile.stages)
+                foreach (GameplayStage stage in RunProfile.stages)
                 {
-                    if (stage == null) continue;
-                    if (settings.PowerupSpawnChance.HasValue && GameplayStage.Total(stage.Pickups(RunProfile)) > 0)
+                    if (stage == null)
+                    {
+                        continue;
+                    }
+
+                    bool hasStagePickups =
+                        settings.PowerupSpawnChance.HasValue &&
+                        GameplayStage.Total(stage.Pickups(RunProfile)) > 0;
+
+                    if (hasStagePickups)
+                    {
                         stage.pickupChance = Mathf.Clamp01(settings.PowerupSpawnChance.Value);
+                    }
                 }
             }
-            if (settings.ScreenWrapping.HasValue) player.screenWrapping = settings.ScreenWrapping.Value;
-            if (settings.ControlMode.HasValue) SetControlMode(settings.ControlMode.Value);
+
+            if (settings.ScreenWrapping.HasValue)
+            {
+                player.screenWrapping = settings.ScreenWrapping.Value;
+            }
+
+            if (settings.ControlMode.HasValue)
+            {
+                SetControlMode(settings.ControlMode.Value);
+            }
         }
     }
 }

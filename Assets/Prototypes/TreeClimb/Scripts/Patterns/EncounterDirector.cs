@@ -88,27 +88,69 @@ namespace TreeClimb
             out float startChance,
             out float recoveryPreference)
         {
-            if (stage != null && stage.patternSettings != null && stage.patternSettings.overridePatternSettings)
+            bool useStageOverride =
+                stage != null &&
+                stage.patternSettings != null &&
+                stage.patternSettings.overridePatternSettings;
+
+            if (useStageOverride)
             {
                 startChance = stage.patternSettings.patternStartChance;
                 recoveryPreference = stage.patternSettings.recoveryPreference;
             }
+            else if (score < 1000)
+            {
+                startChance = 0.05f;
+                recoveryPreference = 0.90f;
+            }
+            else if (score < 2500)
+            {
+                startChance = 0.10f;
+                recoveryPreference = 0.75f;
+            }
+            else if (score < 5000)
+            {
+                startChance = 0.15f;
+                recoveryPreference = 0.70f;
+            }
+            else if (score < 10000)
+            {
+                startChance = 0.20f;
+                recoveryPreference = 0.55f;
+            }
+            else if (score < 15000)
+            {
+                startChance = 0.25f;
+                recoveryPreference = 0.50f;
+            }
+            else if (score < 20000)
+            {
+                startChance = 0.30f;
+                recoveryPreference = 0.45f;
+            }
+            else if (score < 25000)
+            {
+                startChance = 0.35f;
+                recoveryPreference = 0.38f;
+            }
+            else if (score < 35000)
+            {
+                startChance = 0.40f;
+                recoveryPreference = 0.34f;
+            }
+            else if (score < 50000)
+            {
+                startChance = 0.45f;
+                recoveryPreference = 0.26f;
+            }
             else
             {
-                if (score < 1000) { startChance = 0.05f; recoveryPreference = 0.90f; }
-                else if (score < 2500) { startChance = 0.10f; recoveryPreference = 0.75f; }
-                else if (score < 5000) { startChance = 0.15f; recoveryPreference = 0.70f; }
-                else if (score < 10000) { startChance = 0.20f; recoveryPreference = 0.55f; }
-                else if (score < 15000) { startChance = 0.25f; recoveryPreference = 0.50f; }
-                else if (score < 20000) { startChance = 0.30f; recoveryPreference = 0.45f; }
-                else if (score < 25000) { startChance = 0.35f; recoveryPreference = 0.38f; }
-                else if (score < 35000) { startChance = 0.40f; recoveryPreference = 0.34f; }
-                else if (score < 50000) { startChance = 0.45f; recoveryPreference = 0.26f; }
-                else { startChance = 0.50f; recoveryPreference = 0.22f; }
+                startChance = 0.50f;
+                recoveryPreference = 0.22f;
             }
 
-            float freq = tuning != null ? tuning.frequencyMultiplier : 1f;
-            startChance = Mathf.Clamp01(startChance * Mathf.Max(0f, freq));
+            float frequencyMultiplier = tuning != null ? tuning.frequencyMultiplier : 1f;
+            startChance = Mathf.Clamp01(startChance * Mathf.Max(0f, frequencyMultiplier));
             recoveryPreference = Mathf.Clamp01(recoveryPreference);
         }
 

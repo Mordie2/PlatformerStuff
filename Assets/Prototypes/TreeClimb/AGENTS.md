@@ -14,6 +14,12 @@ Primary working root for the endless vertical climbing prototype (`Unity 6000.3.
    - Do not alter jump/spring/rocket physics, collider envelopes, sprite pivots, or `PatternReachability` constraints without explicit design approval.
    - Any debug force/skip/preset/visual-override mode (e.g., `+10k` rocket skip, `PatternDebugOverlay` overrides) must mark the run as Practice (`0 XP`, no persistent collectibles/highscores).
 6. **Zero-alloc hot paths**: Avoid per-frame LINQ, temporary `List<>`/`Queue<>` allocations, `GetComponent` inside `Update`/`FixedUpdate`, or `string.Format` in hot UI/feedback loops.
+7. **Visual readability over compactness** (see `.editorconfig` and `Documentation/DEVELOPER_GUIDE.md`):
+   - Prefer spacious vertical formatting; never compress code to reduce line count.
+   - Separate distinct logical operations with one blank line and major sections inside substantial methods with two blank lines and concise section comments.
+   - Always use explicit `{ }` braces for `if`/`else`/`for`/`foreach`/`while`, including single-statement early returns.
+   - Avoid nested ternary expressions; use explicit `if`/`else if`/`else`.
+   - Extract descriptive intermediate booleans and variables for long conditions or multi-step expressions (preserving short-circuit and float evaluation order), and wrap long calls cleanly (~100–120 char guideline).
 
 ## Quick Verification Commands
 

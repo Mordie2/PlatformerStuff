@@ -88,7 +88,85 @@ For exhaustive file inventories, invariants, and benchmark history, see [PROJECT
 
 ## 8. Coding Conventions, Performance, Determinism & Serialization
 
-- **Coding conventions**: Enforced via root `.editorconfig` scoped to `Assets/Prototypes/TreeClimb/**` — C# 9.0 max, 4-space indentation, Allman braces, `camelCase` fields (no `_` prefix), `PascalCase` types/methods/properties, `TreeClimb` (runtime) and `TreeClimb.Editor` (editor) namespaces (except `TreeSceneryShaderGUI` and legacy scenery editors kept global for shader/Unity references), no `#region` blocks.
+### Visual Readability & Formatting Conventions
+
+Enforced where supported by the root `.editorconfig` (scoped to `Assets/Prototypes/TreeClimb/**`). Additional human-readability rules that cannot be enforced automatically:
+
+1. **Visual readability takes priority over compactness** — do not optimize for minimum line count.
+2. **Separate logical operations with whitespace** — use one blank line between distinct operations and around control-flow blocks; use two blank lines between major logical sections inside substantial methods.
+3. **Always use explicit braces** — wrap single-statement `if`, `else`, `for`, `foreach`, and `while` bodies in `{ }` (including early returns).
+4. **Avoid nested ternary expressions** — replace chained or nested `? :` operators with explicit `if`/`else if`/`else` (simple single-condition ternaries remain fine).
+5. **Extract descriptive intermediate variables** — name complex boolean conditions and multi-step calculations while preserving short-circuit and floating-point evaluation order.
+6. **Keep line lengths comfortable (~100–120 chars)** — format long method calls, constructors, initializers, editor GUI blocks, and shader expressions vertically.
+7. **Use concise section comments** — divide substantial methods and field groups with short navigation headings (no decorative banners).
+8. **Preserve naming & namespaces** — C# 9.0 max, 4-space indentation, Allman braces, `camelCase` fields (no `_` prefix), `PascalCase` types/methods/properties, `TreeClimb` (runtime) and `TreeClimb.Editor` (editor) namespaces (except `TreeSceneryShaderGUI` and legacy scenery editors kept global for shader/Unity references), no `#region` blocks.
+9. **Preserve performance, behaviour, and determinism** — formatting must never add allocations, alter execution order, or change RNG/physics math.
+
+#### Representative Examples
+
+**Separating conditions & replacing nested ternaries:**
+
+```csharp
+// Avoid: dense, nested ternary, inline compound boolean
+touchControls.SetActive(State == PlatformerRunState.Playing && !IsPaused && player.controlMode == PlatformerControlMode.TouchButtons);
+controlModeLabel.text = "Controls: " + (player.controlMode == PlatformerControlMode.Keyboard ? "Keyboard" :
+    player.controlMode == PlatformerControlMode.TouchButtons ? "Touch buttons" :
+    player.TiltAvailable ? "Device tilt" : "Tilt unavailable - choose Touch");
+
+// Prefer: explicit intermediate boolean and clear control flow
+bool showTouchControls =
+    State == PlatformerRunState.Playing &&
+    !IsPaused &&
+    player.controlMode == PlatformerControlMode.TouchButtons;
+
+touchControls.SetActive(showTouchControls);
+
+string controlModeDescription;
+
+if (player.controlMode == PlatformerControlMode.Keyboard)
+{
+    controlModeDescription = "Keyboard";
+}
+else if (player.controlMode == PlatformerControlMode.TouchButtons)
+{
+    controlModeDescription = "Touch buttons";
+}
+else if (player.TiltAvailable)
+{
+    controlModeDescription = "Device tilt";
+}
+else
+{
+    controlModeDescription = "Tilt unavailable - choose Touch";
+}
+
+controlModeLabel.text = "Controls: " + controlModeDescription;
+```
+
+**Explicit braces & separated control flow:**
+
+```csharp
+// Avoid
+if (!IsAlive || IsPaused) return;
+if (player.HighestY - player.Body.position.y > deathFallDistance)
+    GameOver(ClimbDeathOrigin.Fall, player.Body.position);
+
+// Prefer
+if (!IsAlive || IsPaused)
+{
+    return;
+}
+
+float fallDistance = player.HighestY - player.Body.position.y;
+
+if (fallDistance > deathFallDistance)
+{
+    GameOver(ClimbDeathOrigin.Fall, player.Body.position);
+}
+```
+
+### Performance, Determinism & Serialization
+
 - **Performance (Android target)**:
   - Keep `Update` / `FixedUpdate` / `LateUpdate` allocation-free (no per-frame LINQ, temporary collections, `GetComponent`, or `string.Format`).
   - Cache `Shader.PropertyToID` values and reuse `MaterialPropertyBlock` and scratch lists.

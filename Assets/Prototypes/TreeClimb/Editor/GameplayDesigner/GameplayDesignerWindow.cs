@@ -69,75 +69,223 @@ namespace TreeClimb.Editor
         }
         void OnGUI()
         {
-            if (manager == null) manager = FindFirstObjectByType<GameManager>();
-            if (selected == null) selected = manager != null && manager.gameplayProfile != null ? manager.gameplayProfile : Default;
+            if (manager == null)
+            {
+                manager = FindFirstObjectByType<GameManager>();
+            }
+
+            if (selected == null)
+            {
+                selected =
+                    manager != null && manager.gameplayProfile != null
+                        ? manager.gameplayProfile
+                        : Default;
+            }
+
+
+            // Window header and quick tool links
+
             using (new EditorGUILayout.HorizontalScope())
             {
                 EditorGUILayout.LabelField("Gameplay Designer", EditorStyles.boldLabel);
-                if (GUILayout.Button(new GUIContent("Scenery View", "Open live environment & atmosphere designer"), EditorStyles.miniButton, GUILayout.Width(92)))
+
+                GUIContent sceneryButton = new GUIContent(
+                    "Scenery View",
+                    "Open live environment & atmosphere designer"
+                );
+
+                if (GUILayout.Button(sceneryButton, EditorStyles.miniButton, GUILayout.Width(92)))
+                {
                     SceneryViewWindow.Open();
-                if (GUILayout.Button(new GUIContent("Artist Tools", "Open Artist Tools asset navigation hub"), EditorStyles.miniButton, GUILayout.Width(82)))
+                }
+
+                GUIContent artistToolsButton = new GUIContent(
+                    "Artist Tools",
+                    "Open Artist Tools asset navigation hub"
+                );
+
+                if (GUILayout.Button(artistToolsButton, EditorStyles.miniButton, GUILayout.Width(82)))
+                {
                     TreeClimbArtistToolsWindow.Open();
+                }
             }
-            manager = (GameManager)EditorGUILayout.ObjectField("Scene game manager", manager, typeof(GameManager), true);
-            var choice = (GameplayProfile)EditorGUILayout.ObjectField("Profile", selected, typeof(GameplayProfile), false);
-            if (choice != selected) SelectProfile(choice);
+
+
+            // Scene manager and profile selection
+
+            manager = (GameManager)EditorGUILayout.ObjectField(
+                "Scene game manager",
+                manager,
+                typeof(GameManager),
+                true
+            );
+
+            GameplayProfile choice = (GameplayProfile)EditorGUILayout.ObjectField(
+                "Profile",
+                selected,
+                typeof(GameplayProfile),
+                false
+            );
+
+            if (choice != selected)
+            {
+                SelectProfile(choice);
+            }
+
             if (Application.isPlaying && draft == null && selected != null)
             {
                 draft = Instantiate(selected);
                 draft.hideFlags = HideFlags.HideAndDontSave;
             }
+
             ProfileBar();
-            if (Target == null) return;
-            if (settings == null || settings.targetObject != Target) settings = new SerializedObject(Target);
+
+            if (Target == null)
+            {
+                return;
+            }
+
+
+            // Active profile tabs and body
+
+            if (settings == null || settings.targetObject != Target)
+            {
+                settings = new SerializedObject(Target);
+            }
+
             settings.Update();
-            int next = GUILayout.Toolbar(tab, Tabs);
-            if (next != tab) { tab = next; scroll = Vector2.zero; }
+
+            int nextTab = GUILayout.Toolbar(tab, Tabs);
+
+            if (nextTab != tab)
+            {
+                tab = nextTab;
+                scroll = Vector2.zero;
+            }
+
             scroll = EditorGUILayout.BeginScrollView(scroll);
             EditorGUILayout.Space();
+
             switch (tab)
             {
-                case 0: Overview(); break;
-                case 1: Platforms(); break;
-                case 2: Enemies(); break;
-                case 3: Powerups(); break;
-                case 4: patternTab.Draw(Target, settings, manager); break;
-                case 5: Player(); break;
-                case 6: Progression(); break;
-                case 7: Rewards(); break;
-                case 8: Advanced(); break;
+                case 0:
+                    Overview();
+                    break;
+                case 1:
+                    Platforms();
+                    break;
+                case 2:
+                    Enemies();
+                    break;
+                case 3:
+                    Powerups();
+                    break;
+                case 4:
+                    patternTab.Draw(Target, settings, manager);
+                    break;
+                case 5:
+                    Player();
+                    break;
+                case 6:
+                    Progression();
+                    break;
+                case 7:
+                    Rewards();
+                    break;
+                case 8:
+                    Advanced();
+                    break;
             }
-            if (tab > 0) ResetSection();
+
+            if (tab > 0)
+            {
+                ResetSection();
+            }
+
             EditorGUILayout.EndScrollView();
             settings.ApplyModifiedProperties();
         }
 
         void ProfileBar()
         {
-            bool play = Application.isPlaying;
+            bool isPlaying = Application.isPlaying;
+
+
+            // Asset creation, duplication, capture, and save actions
+
             using (new EditorGUILayout.HorizontalScope())
             {
-                if (GUILayout.Button("New from default")) SaveCopy(Default, "NewGameplay");
+                if (GUILayout.Button("New from default"))
+                {
+                    SaveCopy(Default, "NewGameplay");
+                }
+
                 using (new EditorGUI.DisabledScope(Target == null))
-                    if (GUILayout.Button(play ? "Save draft as…" : "Duplicate…")) SaveCopy(Target, "GameplayCopy");
-                using (new EditorGUI.DisabledScope(manager == null || manager.player == null || manager.platformGenerator == null || manager.viewCamera == null))
-                    if (GUILayout.Button("Capture effective…")) Capture();
+                {
+                    string copyLabel = isPlaying ? "Save draft as…" : "Duplicate…";
+
+                    if (GUILayout.Button(copyLabel))
+                    {
+                        SaveCopy(Target, "GameplayCopy");
+                    }
+                }
+
+                bool cannotCaptureScene =
+                    manager == null ||
+                    manager.player == null ||
+                    manager.platformGenerator == null ||
+                    manager.viewCamera == null;
+
+                using (new EditorGUI.DisabledScope(cannotCaptureScene))
+                {
+                    if (GUILayout.Button("Capture effective…"))
+                    {
+                        Capture();
+                    }
+                }
+
                 using (new EditorGUI.DisabledScope(selected == null))
                 {
-                    if (GUILayout.Button("Locate")) EditorGUIUtility.PingObject(selected);
-                    using (new EditorGUI.DisabledScope(play))
-                        if (GUILayout.Button("Save asset")) AssetDatabase.SaveAssetIfDirty(selected);
+                    if (GUILayout.Button("Locate"))
+                    {
+                        EditorGUIUtility.PingObject(selected);
+                    }
+
+                    using (new EditorGUI.DisabledScope(isPlaying))
+                    {
+                        if (GUILayout.Button("Save asset"))
+                        {
+                            AssetDatabase.SaveAssetIfDirty(selected);
+                        }
+                    }
                 }
             }
+
+
+            // Active scene binding and Play Mode preview controls
+
             using (new EditorGUILayout.HorizontalScope())
             {
-                EditorGUILayout.LabelField("Scene profile", manager != null && manager.gameplayProfile != null ? manager.gameplayProfile.name : "Component fallback");
+                string sceneProfileName =
+                    manager != null && manager.gameplayProfile != null
+                        ? manager.gameplayProfile.name
+                        : "Component fallback";
+
+                EditorGUILayout.LabelField("Scene profile", sceneProfileName);
+
                 using (new EditorGUI.DisabledScope(manager == null || Target == null))
                 {
-                    if (play)
+                    if (isPlaying)
                     {
-                        if (GUILayout.Button("Restart with draft")) manager.RestartPreview(draft);
-                        if (GUILayout.Button("Restart assigned")) manager.RestartAssigned();
+                        if (GUILayout.Button("Restart with draft"))
+                        {
+                            manager.RestartPreview(draft);
+                        }
+
+                        if (GUILayout.Button("Restart assigned"))
+                        {
+                            manager.RestartAssigned();
+                        }
                     }
                     else if (GUILayout.Button("Assign to scene"))
                     {
@@ -148,15 +296,35 @@ namespace TreeClimb.Editor
                     }
                 }
             }
+
+
+            // Role warning / status banner
+
             string selectedPath = selected != null ? AssetDatabase.GetAssetPath(selected) : string.Empty;
             bool isProduction = string.Equals(selectedPath, DefaultPath, StringComparison.OrdinalIgnoreCase);
             bool isSceneActive = manager != null && selected != null && manager.gameplayProfile == selected;
-            string roleNote = play
-                ? "Temporary Play Mode draft. Restart with draft applies edits for a practice run. Save draft as… keeps a separate asset."
-                : isProduction
-                    ? (isSceneActive ? "[PRODUCTION PROFILE — Active in Scene] Changes here affect the live game. Coordinate gameplay tuning edits with a developer." : "[PRODUCTION PROFILE] Standard game tuning asset.")
-                    : "[SANDBOX / EXPERIMENTAL / REFERENCE PROFILE] Safe for testing or comparison; does not affect the live scene unless assigned.";
-            EditorGUILayout.HelpBox(roleNote, isProduction && !play ? MessageType.Warning : MessageType.Info);
+
+            string roleNote;
+
+            if (isPlaying)
+            {
+                roleNote = "Temporary Play Mode draft. Restart with draft applies edits for a practice run. Save draft as… keeps a separate asset.";
+            }
+            else if (isProduction && isSceneActive)
+            {
+                roleNote = "[PRODUCTION PROFILE — Active in Scene] Changes here affect the live game. Coordinate gameplay tuning edits with a developer.";
+            }
+            else if (isProduction)
+            {
+                roleNote = "[PRODUCTION PROFILE] Standard game tuning asset.";
+            }
+            else
+            {
+                roleNote = "[SANDBOX / EXPERIMENTAL / REFERENCE PROFILE] Safe for testing or comparison; does not affect the live scene unless assigned.";
+            }
+
+            MessageType bannerType = isProduction && !isPlaying ? MessageType.Warning : MessageType.Info;
+            EditorGUILayout.HelpBox(roleNote, bannerType);
         }
         void Capture()
         {

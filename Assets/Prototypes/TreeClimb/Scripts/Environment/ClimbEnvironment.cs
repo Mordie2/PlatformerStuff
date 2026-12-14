@@ -183,25 +183,50 @@ namespace TreeClimb
         void LateUpdate() => Refresh();
         public void Refresh()
         {
-            if (viewCamera == null || sceneryShader == null) return;
+            if (viewCamera == null || sceneryShader == null)
+            {
+                return;
+            }
+
             using (ClimbProfilerMarkers.SceneryRefresh.Auto())
             {
+                // Lazily build runtime scenery container, shared materials, and viewport quad
+
                 if (generated == null)
                 {
                     generated = new GameObject("Generated forest");
                     generated.hideFlags = HideFlags.HideAndDontSave;
                     generated.transform.SetParent(transform, false);
+
                     bark = new Material(sceneryShader) { hideFlags = HideFlags.HideAndDontSave };
                     forest = new Material(sceneryShader) { hideFlags = HideFlags.HideAndDontSave };
+
                     quad = new Mesh { name = "Forest viewport", hideFlags = HideFlags.HideAndDontSave };
-                    quad.vertices = new[] { new Vector3(-1,-1), new Vector3(1,-1), new Vector3(-1,1), new Vector3(1,1) };
-                    quad.triangles = new[] { 0,2,1,1,2,3 };
+                    quad.vertices = new[]
+                    {
+                        new Vector3(-1, -1),
+                        new Vector3(1, -1),
+                        new Vector3(-1, 1),
+                        new Vector3(1, 1)
+                    };
+                    quad.triangles = new[] { 0, 2, 1, 1, 2, 3 };
+
                     sky = CreateRenderer("Forest layers", quad, forest, -30);
                     dirty = true;
                 }
+
                 if (generated.activeSelf != sceneryRenderingEnabled)
+                {
                     generated.SetActive(sceneryRenderingEnabled);
-                if (!sceneryRenderingEnabled) return;
+                }
+
+                if (!sceneryRenderingEnabled)
+                {
+                    return;
+                }
+
+
+                // Detect profile, seed, or repeat-height changes and push material properties
 
                 dirty |= renderedSeed != trunk.seed;
                 dirty |= renderedProfile != sceneryProfile;
@@ -214,6 +239,7 @@ namespace TreeClimb
                     lastRevision = sceneryProfile.revision;
                 }
 #endif
+
                 if (dirty || !Application.isPlaying)
                 {
                     renderedSeed = trunk.seed;
@@ -221,49 +247,81 @@ namespace TreeClimb
                     renderedBarkRepeatHeight = EffectiveBarkRepeatHeight;
                     ApplyVisualSettings();
                 }
+
+
+                // Position viewport backdrop quad and update per-frame altitude uniforms
+
                 Vector3 eye = viewCamera.transform.position;
-                float half = viewCamera.orthographicSize;
+                float halfViewHeight = viewCamera.orthographicSize;
+
                 sky.position = new Vector3(eye.x, eye.y, 2);
-                sky.localScale = new Vector3(half * viewCamera.aspect + 0.02f, half + 0.02f, 1);
+                sky.localScale = new Vector3(halfViewHeight * viewCamera.aspect + 0.02f, halfViewHeight + 0.02f, 1);
+
                 float previewOffset = 0f;
 
 #if UNITY_EDITOR
                 if (!Application.isPlaying && previewHeightEnabled)
+                {
                     previewOffset = previewHeight - eye.y;
+                }
 #endif
 
+                float logicalEyeY = eye.y + previewOffset;
+
                 forest.SetFloat(PreviewHeightOffsetId, previewOffset);
-                forest.SetFloat(EyeYId, eye.y + previewOffset);
-                forest.SetFloat(HalfViewId, half);
-                SceneryAtmosphere.ApplyAltitude(forest, sceneryProfile ? sceneryProfile.atmosphere : null,
-                    eye.y + previewOffset - EffectiveCanopyHeights.x);
-                RefreshBark(eye.y + previewOffset, half, previewOffset);
+                forest.SetFloat(EyeYId, logicalEyeY);
+                forest.SetFloat(HalfViewId, halfViewHeight);
+
+                SceneryAtmosphere.ApplyAltitude(
+                    forest,
+                    sceneryProfile ? sceneryProfile.atmosphere : null,
+                    logicalEyeY - EffectiveCanopyHeights.x
+                );
+
+                RefreshBark(logicalEyeY, halfViewHeight, previewOffset);
                 dirty = false;
             }
         }
 
-        void RefreshOriginal(float y, float half, float shift)
+        void RefreshOriginal(float logicalCenterY, float halfViewHeight, float verticalShift)
         {
-            float height = trunk.RowHeight * TrunkProfile.Subdivisions;
-            int first = Mathf.FloorToInt((y - half) / height) - 1;
-            int count = Mathf.CeilToInt(2f * half / height) + 4;
-            EnsureStrips(count);
+            float stripHeight = trunk.RowHeight * TrunkProfile.Subdivisions;
+            int firstStrip = Mathf.FloorToInt((logicalCenterY - halfViewHeight) / stripHeight) - 1;
+            int neededStrips = Mathf.CeilToInt(2f * halfViewHeight / stripHeight) + 4;
+
+            EnsureStrips(neededStrips);
+
             // Keep the high-water camera capacity and reuse its slots in either direction.
-            for (int i = first; i < first + strips.Count; i++)
+            for (int stripIndex = firstStrip; stripIndex < firstStrip + strips.Count; stripIndex++)
             {
-                int slot = (i % strips.Count + strips.Count) % strips.Count;
-                var strip = strips[slot];
-                if (dirty || lastOffset != shift || (shift != 0 && strip.index == int.MinValue))
-                    strip.renderer.transform.localPosition = new Vector3(0, -shift, 1);
-                if (!dirty && strip.index == i) continue;
-                strip.index = i;
+                int slotIndex = (stripIndex % strips.Count + strips.Count) % strips.Count;
+                Strip strip = strips[slotIndex];
+
+                bool needsPositionUpdate =
+                    dirty ||
+                    lastOffset != verticalShift ||
+                    (verticalShift != 0 && strip.index == int.MinValue);
+
+                if (needsPositionUpdate)
+                {
+                    strip.renderer.transform.localPosition = new Vector3(0, -verticalShift, 1);
+                }
+
+                if (!dirty && strip.index == stripIndex)
+                {
+                    continue;
+                }
+
+                strip.index = stripIndex;
+
                 if (dirty)
                 {
                     strip.renderer.enabled = true;
                     strip.renderer.SetPropertyBlock(null);
                     strip.mesh.Clear(false);
                 }
-                BuildStrip(strip.mesh, i);
+
+                BuildStrip(strip.mesh, stripIndex);
             }
         }
 

@@ -41,13 +41,21 @@ namespace TreeClimb
 
         void LateUpdate()
         {
-            if (FixedFollowManagedExternally || lastFixedStepFrame == Time.frameCount) return;
+            if (FixedFollowManagedExternally || lastFixedStepFrame == Time.frameCount)
+            {
+                return;
+            }
+
             StepFollow(Time.deltaTime);
         }
 
         public void CaptureStart()
         {
-            if (capturedStart) return;
+            if (capturedStart)
+            {
+                return;
+            }
+
             capturedStart = true;
             startingPosition = transform.position;
             viewCamera = GetComponent<Camera>();
@@ -57,17 +65,21 @@ namespace TreeClimb
         {
             CaptureStart();
             EndDeathFocus();
+
             verticalVelocity = 0f;
             lastFixedStepFrame = -1;
             transform.position = startingPosition;
+
             SyncOrthoSize();
         }
 
         internal void BeginDeathFocus(Vector3 subject, float sizeFraction)
         {
             focusStart = transform.position;
+
             // Use the rendered side of the wrap boundary. Only the player wraps.
             focusEnd = focusStart + Vector3.ProjectOnPlane(subject - focusStart, transform.forward);
+
             originalSize = viewCamera.orthographicSize;
             closeSize = originalSize * Mathf.Clamp(sizeFraction, .15f, 1f);
             focusing = true;
@@ -81,10 +93,15 @@ namespace TreeClimb
 
         internal void EndDeathFocus()
         {
-            if (!focusing) return;
+            if (!focusing)
+            {
+                return;
+            }
+
             focusing = false;
             transform.position = focusStart;
             viewCamera.orthographicSize = originalSize;
+
             SyncOrthoSize();
         }
 
@@ -97,39 +114,86 @@ namespace TreeClimb
         void SyncOrthoSize()
         {
             float aspect = viewCamera.aspect;
-            if (!Mathf.Approximately(aspect, cachedAspect) ||
+
+            bool framingChanged =
+                !Mathf.Approximately(aspect, cachedAspect) ||
                 !Mathf.Approximately(minimumHalfHeight, cachedMinHeight) ||
-                !Mathf.Approximately(minimumHalfWidth, cachedMinWidth))
+                !Mathf.Approximately(minimumHalfWidth, cachedMinWidth);
+
+            if (framingChanged)
             {
                 cachedAspect = aspect;
                 cachedMinHeight = minimumHalfHeight;
                 cachedMinWidth = minimumHalfWidth;
-                viewCamera.orthographicSize = Mathf.Max(minimumHalfHeight, minimumHalfWidth / Mathf.Max(0.01f, aspect));
+
+                float widthDrivenHalfHeight = minimumHalfWidth / Mathf.Max(0.01f, aspect);
+                viewCamera.orthographicSize = Mathf.Max(minimumHalfHeight, widthDrivenHalfHeight);
             }
         }
 
         void StepFollow(float deltaTime)
         {
-            if (focusing) return;
+            if (focusing)
+            {
+                return;
+            }
+
             using (ClimbProfilerMarkers.CameraUpdate.Auto())
             {
                 SyncOrthoSize();
-                if (!player.IsAlive || player.IsPaused) return;
+
+                if (!player.IsAlive || player.IsPaused)
+                {
+                    return;
+                }
+
+
+                // Compute dead-zone adjusted target height
+
                 float currentY = transform.position.y;
+
                 // Automated/batch runs read Rigidbody2D.position directly so interpolation lag
                 // never creates frame-rate-dependent camera drift across 1x..8x timeScale.
-                float playerY = FixedFollowManagedExternally && player.Body != null
-                    ? player.Body.position.y
-                    : player.transform.position.y;
+                float playerY =
+                    FixedFollowManagedExternally && player.Body != null
+                        ? player.Body.position.y
+                        : player.transform.position.y;
+
                 float desiredY = playerY + lookAhead;
                 float targetY = currentY;
-                if (desiredY > currentY + verticalDeadZone) targetY = desiredY - verticalDeadZone;
-                else if (desiredY < currentY - verticalDeadZone) targetY = desiredY + verticalDeadZone;
+
+                if (desiredY > currentY + verticalDeadZone)
+                {
+                    targetY = desiredY - verticalDeadZone;
+                }
+                else if (desiredY < currentY - verticalDeadZone)
+                {
+                    targetY = desiredY + verticalDeadZone;
+                }
+
+
+                // Smooth vertical camera movement
+
                 float followTime = targetY < currentY ? downwardSmoothTime : smoothTime;
+
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-                if (player.DebugFlying) followTime = Mathf.Min(followTime, .05f);
+                if (player.DebugFlying)
+                {
+                    followTime = Mathf.Min(followTime, .05f);
+                }
 #endif
-                float nextY = Mathf.SmoothDamp(currentY, targetY, ref verticalVelocity, followTime, float.PositiveInfinity, Mathf.Max(0.0001f, deltaTime));
+
+                float clampedDeltaTime = Mathf.Max(0.0001f, deltaTime);
+
+                float nextY = Mathf.SmoothDamp(
+                    currentY,
+                    targetY,
+                    ref verticalVelocity,
+                    followTime,
+                    float.PositiveInfinity,
+                    clampedDeltaTime
+                );
+
                 transform.position = new Vector3(0f, nextY, -10f);
             }
         }

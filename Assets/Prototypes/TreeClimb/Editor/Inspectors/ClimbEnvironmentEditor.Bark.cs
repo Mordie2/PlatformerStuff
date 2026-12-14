@@ -13,14 +13,26 @@ public partial class ClimbEnvironmentEditor
 
     void DrawBarkPanel(SerializedObject data)
     {
+        // Quick profile / demo switcher
+
         int selected = Array.IndexOf(Examples, data.targetObject.name);
+
         if (selected >= 0 && AssetDatabase.GetAssetPath(data.targetObject) != Profiles + Examples[selected] + ".asset")
+        {
             selected = -1;
-        int choice = EditorGUILayout.Popup(new GUIContent("Switch profile", "Assign a demo to this scene or restore Test. Undo restores the previous assignment."),
-            selected, Examples);
+        }
+
+        GUIContent switcherLabel = new GUIContent(
+            "Switch profile",
+            "Assign a demo to this scene or restore Test. Undo restores the previous assignment."
+        );
+
+        int choice = EditorGUILayout.Popup(switcherLabel, selected, Examples);
+
         if (choice >= 0 && choice != selected)
         {
-            var profile = AssetDatabase.LoadAssetAtPath<SceneryProfile>(Profiles + Examples[choice] + ".asset");
+            SceneryProfile profile = AssetDatabase.LoadAssetAtPath<SceneryProfile>(Profiles + Examples[choice] + ".asset");
+
             if (profile)
             {
                 serializedObject.FindProperty("sceneryProfile").objectReferenceValue = profile;
@@ -30,35 +42,67 @@ public partial class ClimbEnvironmentEditor
             }
         }
 
-        if (Section(ref baseOpen, "Base Appearance")) DrawBark(data);
-        var barkProperty = data.FindProperty("barkVariation");
+
+        // Base bark appearance
+
+        if (Section(ref baseOpen, "Base Appearance"))
+        {
+            DrawBark(data);
+        }
+
+        SerializedProperty barkProperty = data.FindProperty("barkVariation");
+
         if (barkProperty == null)
         {
             EditorGUILayout.HelpBox("Create or assign a profile to configure bark variation.", MessageType.Info);
             return;
         }
 
+
+        // Texture variation section
+
         if (Section(ref tilesOpen, "Texture Variation"))
         {
             Field(barkProperty, "enabled", "Enable variation");
             Seed(barkProperty, "seed");
             Field(barkProperty, "variationMode", "Variation mode");
-            if (barkProperty.FindPropertyRelative("variationMode").enumValueIndex == (int)BarkVariationMode.ContinuousGrain)
+
+            bool isContinuousGrain =
+                barkProperty.FindPropertyRelative("variationMode").enumValueIndex ==
+                (int)BarkVariationMode.ContinuousGrain;
+
+            if (isContinuousGrain)
+            {
                 Field(barkProperty, "baseGrainStrength", "Base grain strength");
+            }
+
             Field(barkProperty, "length", "Average length");
             Field(barkProperty, "randomness", "Length randomness");
             Field(barkProperty, "blendDistance", "Blend distance");
             Field(barkProperty, "transitionSoftness", "Transition softness");
             Field(barkProperty, "organicBoundaryStrength", "Organic boundary");
+
             if (barkProperty.FindPropertyRelative("organicBoundaryStrength").floatValue > 0.001f)
+            {
                 Field(barkProperty, "transitionNoiseScale", "Transition noise scale");
+            }
+
             Field(barkProperty, "offsetRandomness", "Horizontal jitter");
             Field(barkProperty, "repeatRandomness", "Repeat jitter");
             Field(barkProperty, "colourVariation", "Colour variation");
             Field(barkProperty, "preventImmediateRepeats", "Prevent repeats");
-            EditorGUILayout.HelpBox("For seamless transitions, match brightness, contrast and vertical groove scale across bark textures, keep Horizontal jitter low, or switch to Continuous Grain when mixing contrasting artwork.", MessageType.None);
+
+            EditorGUILayout.HelpBox(
+                "For seamless transitions, match brightness, contrast and vertical groove scale across bark textures, keep Horizontal jitter low, or switch to Continuous Grain when mixing contrasting artwork.",
+                MessageType.None
+            );
+
             Entries(barkProperty.FindPropertyRelative("tiles"), "texture");
         }
+
+
+        // Detail overlays section
+
         if (Section(ref detailsOpen, "Detail Overlays"))
         {
             Field(barkProperty, "details", "Enable details");
@@ -72,16 +116,32 @@ public partial class ClimbEnvironmentEditor
             Field(barkProperty, "maxVisible", "Maximum visible");
             Field(barkProperty, "edgePadding");
             Field(barkProperty, "fadeDistance");
+
             Entries(barkProperty.FindPropertyRelative("overlays"), "detail");
         }
+
+
+        // Height variation regions section
+
         if (Section(ref regionsOpen, "Height Variation"))
         {
             Field(barkProperty, "heightVariation", "Enable regions");
-            EditorGUILayout.HelpBox("Values multiply the base settings. White and 1 inherit the base. Starts are sorted by height. Scores exclude bonuses.", MessageType.Info);
+
+            EditorGUILayout.HelpBox(
+                "Values multiply the base settings. White and 1 inherit the base. Starts are sorted by height. Scores exclude bonuses.",
+                MessageType.Info
+            );
+
             Entries(barkProperty.FindPropertyRelative("regions"), "region");
         }
+
+
+        // Preview and diagnostics
+
         if (previewWindow && Section(ref diagnosticsOpen, "Preview and Diagnostics"))
+        {
             previewWindow.DrawBarkPreview(((SceneryProfile)data.targetObject).barkVariation);
+        }
     }
 
     enum ListAction { None, MoveUp, MoveDown, Duplicate, Remove }

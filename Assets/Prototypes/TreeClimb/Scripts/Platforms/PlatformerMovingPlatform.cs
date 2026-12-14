@@ -78,10 +78,16 @@ namespace TreeClimb
         {
             float distance = TravelDistance;
             Vector2 current = Body != null ? Body.position : (Vector2)transform.position;
-            if (distance <= 0f || movementSpeed <= 0f || seconds <= 0f) return current;
+
+            if (distance <= 0f || movementSpeed <= 0f || seconds <= 0f)
+            {
+                return current;
+            }
+
             float speed = ActualSpeed;
             Vector2 center = PathCenter;
             float offset;
+
             if (axis == PlatformerMovementAxis.Horizontal)
             {
                 float ramp = TurnDistance;
@@ -89,9 +95,19 @@ namespace TreeClimb
                 float futurePhase = Mathf.Repeat(phase + speed * seconds, 2f * leg);
                 float distanceAlongLeg = Mathf.PingPong(futurePhase, leg);
                 float remainingInLeg = leg - distanceAlongLeg;
-                offset = distanceAlongLeg < 2f * ramp ? distanceAlongLeg * distanceAlongLeg / (4f * ramp) - distance :
-                    remainingInLeg < 2f * ramp ? distance - remainingInLeg * remainingInLeg / (4f * ramp) :
-                    distanceAlongLeg - ramp - distance;
+
+                if (distanceAlongLeg < 2f * ramp)
+                {
+                    offset = distanceAlongLeg * distanceAlongLeg / (4f * ramp) - distance;
+                }
+                else if (remainingInLeg < 2f * ramp)
+                {
+                    offset = distance - remainingInLeg * remainingInLeg / (4f * ramp);
+                }
+                else
+                {
+                    offset = distanceAlongLeg - ramp - distance;
+                }
             }
             else
             {
@@ -99,7 +115,10 @@ namespace TreeClimb
                 float futurePhase = Mathf.Repeat(phase + speed * seconds, distance * 4f + dwell);
                 offset = Mathf.PingPong(Mathf.Max(0f, futurePhase - dwell) + distance, distance * 2f) - distance;
             }
-            return center + (axis == PlatformerMovementAxis.Horizontal ? Vector2.right : Vector2.up) * offset;
+
+            Vector2 axisDirection = axis == PlatformerMovementAxis.Horizontal ? Vector2.right : Vector2.up;
+
+            return center + axisDirection * offset;
         }
 
         void Awake()
@@ -142,13 +161,25 @@ namespace TreeClimb
             configuredFixedTime = Time.fixedTime;
             firstStepApplied = false;
             float ramp = TurnDistance;
+
             if (ramp > 0f)
             {
                 float length = TravelDistance * 2f;
                 float start = Mathf.Clamp(Origin.x - PathCenter.x + TravelDistance, 0f, length);
+
                 // Invert the turnaround curve so a boundary-shifted path starts at the spawn position.
-                phase = start < ramp ? Mathf.Sqrt(4f * ramp * start) :
-                    start > length - ramp ? length + 2f * ramp - Mathf.Sqrt(4f * ramp * (length - start)) : start + ramp;
+                if (start < ramp)
+                {
+                    phase = Mathf.Sqrt(4f * ramp * start);
+                }
+                else if (start > length - ramp)
+                {
+                    phase = length + 2f * ramp - Mathf.Sqrt(4f * ramp * (length - start));
+                }
+                else
+                {
+                    phase = start + ramp;
+                }
             }
         }
 
@@ -156,31 +187,60 @@ namespace TreeClimb
         {
             StepStartTop = Body.position.y + Shape.offset.y * transform.lossyScale.y + HalfHeight;
             StepVelocity = Vector2.zero;
-            if (generator != null && !generator.IsRunning) { Body.linearVelocity = Vector2.zero; return; }
+
+            if (generator != null && !generator.IsRunning)
+            {
+                Body.linearVelocity = Vector2.zero;
+                return;
+            }
+
             float distance = TravelDistance;
             Vector2 target = Body.position;
+
             if (distance > 0f && movementSpeed > 0f)
             {
                 float speed = ActualSpeed;
+
                 if (!firstStepApplied)
                 {
                     // Align phase for platforms spawned mid-frame during multi-step (2x..8x) simulation.
                     firstStepApplied = true;
-                    int missedTicks = Mathf.Clamp(Mathf.RoundToInt((Time.fixedTime - configuredFixedTime) / Time.fixedDeltaTime) - 1, 0, 16);
-                    if (missedTicks > 0) phase += missedTicks * speed * Time.fixedDeltaTime;
+                    int missedTicks = Mathf.Clamp(
+                        Mathf.RoundToInt((Time.fixedTime - configuredFixedTime) / Time.fixedDeltaTime) - 1,
+                        0,
+                        16
+                    );
+
+                    if (missedTicks > 0)
+                    {
+                        phase += missedTicks * speed * Time.fixedDeltaTime;
+                    }
                 }
+
                 Vector2 center = PathCenter;
                 float offset;
+
                 if (axis == PlatformerMovementAxis.Horizontal)
                 {
                     float ramp = TurnDistance;
                     float leg = 2f * (distance + ramp);
                     phase = Mathf.Repeat(phase + speed * Time.fixedDeltaTime, 2f * leg);
+
                     float distanceAlongLeg = Mathf.PingPong(phase, leg);
                     float remainingInLeg = leg - distanceAlongLeg;
-                    offset = distanceAlongLeg < 2f * ramp ? distanceAlongLeg * distanceAlongLeg / (4f * ramp) - distance :
-                        remainingInLeg < 2f * ramp ? distance - remainingInLeg * remainingInLeg / (4f * ramp) :
-                        distanceAlongLeg - ramp - distance;
+
+                    if (distanceAlongLeg < 2f * ramp)
+                    {
+                        offset = distanceAlongLeg * distanceAlongLeg / (4f * ramp) - distance;
+                    }
+                    else if (remainingInLeg < 2f * ramp)
+                    {
+                        offset = distance - remainingInLeg * remainingInLeg / (4f * ramp);
+                    }
+                    else
+                    {
+                        offset = distanceAlongLeg - ramp - distance;
+                    }
                 }
                 else
                 {
@@ -188,9 +248,12 @@ namespace TreeClimb
                     phase = Mathf.Repeat(phase + speed * Time.fixedDeltaTime, distance * 4f + dwell);
                     offset = Mathf.PingPong(Mathf.Max(0f, phase - dwell) + distance, distance * 2f) - distance;
                 }
-                target = center + (axis == PlatformerMovementAxis.Horizontal ? Vector2.right : Vector2.up) * offset;
+
+                Vector2 axisDirection = axis == PlatformerMovementAxis.Horizontal ? Vector2.right : Vector2.up;
+                target = center + axisDirection * offset;
                 StepVelocity = (target - Body.position) / Time.fixedDeltaTime;
             }
+
             UpdatePlayerCollision();
             Body.MovePosition(target);
         }

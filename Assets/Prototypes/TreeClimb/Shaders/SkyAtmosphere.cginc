@@ -29,22 +29,38 @@ float3 CellRandom(float2 cellId)
 }
 
 // Renders one drifting parallax cloud layer tiled in jittered cells so sprites never clip across cell edges.
-half3 Cloud(half3 sky, sampler2D artwork, float2 local, float salt, float4 shape,
-    float4 motion, half3 tint, float opacity)
+half3 Cloud(
+    half3 sky,
+    sampler2D artwork,
+    float2 local,
+    float salt,
+    float4 shape,
+    float4 motion,
+    half3 tint,
+    float opacity)
 {
     float2 dimensions = float2(shape.x, shape.x / max(.05, shape.y));
     float2 cellSize = dimensions * float2(1.33, 2.45) / max(.05, shape.z);
-    float2 cellCoord = (local + float2(-_Time.y * motion.x, (_EyeY - _Canopy.x) * motion.y)
-        - motion.zw) / cellSize + float2(salt * .31, salt);
+
+    float2 driftOffset = float2(-_Time.y * motion.x, (_EyeY - _Canopy.x) * motion.y);
+    float2 cellCoord = (local + driftOffset - motion.zw) / cellSize + float2(salt * .31, salt);
+
     float3 random = CellRandom(floor(cellCoord) + salt);
     float2 spriteSize = dimensions * lerp(.68, 1.18, random.z);
     float2 spriteCentre = spriteSize * .5 + random.xy * (cellSize - spriteSize);
+
     float2 uv = (frac(cellCoord) * cellSize - spriteCentre) / spriteSize + .5;
-    if (random.x < .5) uv.x = 1 - uv.x;
+
+    if (random.x < .5)
+    {
+        uv.x = 1 - uv.x;
+    }
+
     float2 insideCell = saturate(min(uv, 1 - uv) * 55);
     half4 cloud = tex2D(artwork, saturate(uv));
-    return lerp(sky, tint * lerp(half3(1, 1, 1), cloud.rgb, shape.w),
-        opacity * cloud.a * insideCell.x * insideCell.y);
+    half3 cloudColor = tint * lerp(half3(1, 1, 1), cloud.rgb, shape.w);
+
+    return lerp(sky, cloudColor, opacity * cloud.a * insideCell.x * insideCell.y);
 }
 
 // Composites open-sky gradient, sun glow/shafts, far/near clouds, and distant canopy crown silhouette.
@@ -53,48 +69,89 @@ half3 SkyBackdrop(half3 sky, float2 local, float2 viewUV, float rise, out float 
 {
     forestVisibility = 1;
 
-    // Open-sky and high-altitude sky gradient.
+
+    // Open-sky and high-altitude sky gradient
+
     UNITY_BRANCH if (_SkyWeights.x > 0)
     {
         half3 horizon = lerp(_OpenHorizon.rgb, _HighHorizon.rgb, _SkyWeights.y);
         half3 zenith = lerp(_OpenZenith.rgb, _HighZenith.rgb, _SkyWeights.y);
-        sky = lerp(sky, lerp(horizon, zenith, smoothstep(0, 1, rise)), _SkyWeights.x);
+        half3 targetSky = lerp(horizon, zenith, smoothstep(0, 1, rise));
+
+        sky = lerp(sky, targetSky, _SkyWeights.x);
     }
 
-    // Aspect-corrected sun glow and diagonal light shafts.
+
+    // Aspect-corrected sun glow and diagonal light shafts
+
     UNITY_BRANCH if (_AirWeights.z > 0)
     {
         float2 delta = viewUV - _Glow.xy;
         delta.x *= unity_OrthoParams.x / max(.001, unity_OrthoParams.y);
+
         float radius = max(.01, _Glow.z);
         float glow = 1 - smoothstep(radius * (1 - _Glow.w), radius, length(delta));
+
         float stripe = abs(frac(dot(delta, _Shaft.xy) * 4.7 + .05 * sin(_Time.y * .09)) - .5) * 2;
         float shaft = 1 - smoothstep(_Shaft.z * (1 - _Shaft.w), _Shaft.z, stripe);
-        sky = lerp(sky, _GlowTint.rgb, saturate(_AirWeights.z *
-            (glow * _LightStrength.x + shaft * _LightStrength.y * (.25 + .75 * rise))));
+
+        float lightWeight = saturate(
+            _AirWeights.z *
+            (glow * _LightStrength.x + shaft * _LightStrength.y * (.25 + .75 * rise))
+        );
+
+        sky = lerp(sky, _GlowTint.rgb, lightWeight);
     }
 
-    // Parallax cloud layers (uniform-branched to skip texture reads when altitude opacity is zero).
-    UNITY_BRANCH if (_SkyWeights.z > 0)
-        sky = Cloud(sky, _FarCloudTex, local, _Seed + 8.31, _FarCloudShape, _FarCloudMotion,
-            _FarCloudTint.rgb, _SkyWeights.z);
-    UNITY_BRANCH if (_SkyWeights.w > 0)
-        sky = Cloud(sky, _NearCloudTex, local, _Seed + 54.76, _NearCloudShape, _NearCloudMotion,
-            _NearCloudTint.rgb, _SkyWeights.w);
 
-    // Distant canopy crown silhouette (textured artwork or procedural ridge fallback).
+    // Parallax cloud layers (uniform-branched to skip texture reads when altitude opacity is zero)
+
+    UNITY_BRANCH if (_SkyWeights.z > 0)
+    {
+        sky = Cloud(
+            sky,
+            _FarCloudTex,
+            local,
+            _Seed + 8.31,
+            _FarCloudShape,
+            _FarCloudMotion,
+            _FarCloudTint.rgb,
+            _SkyWeights.z
+        );
+    }
+
+    UNITY_BRANCH if (_SkyWeights.w > 0)
+    {
+        sky = Cloud(
+            sky,
+            _NearCloudTex,
+            local,
+            _Seed + 54.76,
+            _NearCloudShape,
+            _NearCloudMotion,
+            _NearCloudTint.rgb,
+            _SkyWeights.w
+        );
+    }
+
+
+    // Distant canopy crown silhouette (textured artwork or procedural ridge fallback)
+
     UNITY_BRANCH if (_AirWeights.y > 0)
     {
         float2 crownCoord = (local + float2(0, (_EyeY - _Canopy.x) * _CrownShape.y) - _CrownOffset.xy) / _CrownShape.x;
         float mask;
         half3 crownColor = _CrownTint.rgb;
+
         UNITY_BRANCH if (_CrownShape.z > .5)
         {
             float y = crownCoord.y * _CrownShape.w + .5;
             float2 uv = float2(crownCoord.x + .5, y);
+
             half4 crown = tex2D(_CrownTex, saturate(uv));
             float2 edge = smoothstep(0, .055, min(uv, 1 - uv));
             mask = crown.a * edge.x * edge.y;
+
             // Keep lower trunks in the mist and clear them above the horizon.
             forestVisibility -= _AirWeights.y * edge.x * smoothstep(.18, .57, y);
             crownColor = lerp(crown.rgb, crownColor, .30);
@@ -106,12 +163,18 @@ half3 SkyBackdrop(half3 sky, float2 local, float2 viewUV, float rise, out float 
             float ridge = .16 * sin(x * 3.1) + .075 * sin(x * 8.6);
             float crown = abs(frac(x * 2.9 + .09 * sin(x * 6)) * 2 - 1);
             float tuft = abs(frac(x * 8.3 + .14 * sin(x * 13)) * 2 - 1);
-            ridge += .095 * sqrt(saturate(1 - crown * crown))
-                + .026 * (1 - tuft * tuft) + .008 * sin(x * 62);
+
+            ridge +=
+                .095 * sqrt(saturate(1 - crown * crown)) +
+                .026 * (1 - tuft * tuft) +
+                .008 * sin(x * 62);
+
             mask = 1 - smoothstep(ridge - .006, ridge + .006, crownCoord.y);
         }
+
         sky = lerp(sky, crownColor, _AirWeights.y * mask);
     }
+
     return sky;
 }
 

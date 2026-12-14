@@ -74,8 +74,24 @@ namespace TreeClimb
         internal void SetShotWarning(bool warning, float pulse = 0f)
         {
             IsShowingShotWarning = !IsFrozen && warning;
-            if (art != null) art.color = IsFrozen ? new Color(0.45f, 0.88f, 1f) :
-                warning ? Color.Lerp(new Color(1f, .87f, .35f), new Color(1f, .98f, .88f), pulse) : normalColor;
+
+            if (art == null)
+            {
+                return;
+            }
+
+            if (IsFrozen)
+            {
+                art.color = new Color(0.45f, 0.88f, 1f);
+            }
+            else if (warning)
+            {
+                art.color = Color.Lerp(new Color(1f, .87f, .35f), new Color(1f, .98f, .88f), pulse);
+            }
+            else
+            {
+                art.color = normalColor;
+            }
         }
         public Vector2 PredictPositionAfter(float seconds)
         {
@@ -236,43 +252,129 @@ namespace TreeClimb
         }
         void HandleContact(PlayerController player)
         {
-            if (!IsAlive || player == null || !player.IsAlive || player.IsPaused || !player.Body.simulated) return;
-            if (generator == null) generator = GetComponentInParent<PlatformGenerator>();
-            var manager = generator != null ? generator.gameManager : null;
-            if (manager == null || manager.State != PlatformerRunState.Playing || manager.IsPaused || !generator.IsRunning) return;
-            if (player.IsFlying) return;
-            if (StepTime == Time.fixedTime && player.CrossesTop(StepStartBounds, StepVelocity))
+            bool invalidContact =
+                !IsAlive ||
+                player == null ||
+                !player.IsAlive ||
+                player.IsPaused ||
+                !player.Body.simulated;
+
+            if (invalidContact)
+            {
+                return;
+            }
+
+            if (generator == null)
+            {
+                generator = GetComponentInParent<PlatformGenerator>();
+            }
+
+            GameManager manager = generator != null ? generator.gameManager : null;
+
+            bool runInactive =
+                manager == null ||
+                manager.State != PlatformerRunState.Playing ||
+                manager.IsPaused ||
+                !generator.IsRunning;
+
+            if (runInactive || player.IsFlying)
+            {
+                return;
+            }
+
+
+            // Resolve top stomp before lethal/knockback damage
+
+            bool playerStompedEnemy =
+                StepTime == Time.fixedTime &&
+                player.CrossesTop(StepStartBounds, StepVelocity);
+
+            if (playerStompedEnemy)
             {
                 // Defeat first: no later trigger/collision callback can damage or reward twice.
-                alive = false; shape.enabled = false;
+                alive = false;
+                shape.enabled = false;
                 Generation++;
-                var shooter = GetComponent<PlatformEnemyShooter>();
-                if (shooter != null) shooter.StopAttacking();
+
+                PlatformEnemyShooter shooter = GetComponent<PlatformEnemyShooter>();
+
+                if (shooter != null)
+                {
+                    shooter.StopAttacking();
+                }
+
                 player.BounceFromEnemy(stompBounceStrength);
+
                 int previousBonus = manager.EnemyBonusScore;
                 manager.AwardEnemyBonus(killScoreReward);
                 int deltaBonus = manager.EnemyBonusScore - previousBonus;
+
                 player.Feedback?.Stomp(transform.position, deltaBonus);
                 player.NotifyEnemyStomped(this, transform.position, deltaBonus);
                 ClimbAudioEvents.RaiseEnemyStomp(transform.position, enemyType, deltaBonus);
+
                 Destroy(gameObject);
                 return;
             }
+
+
+            // Check freeze, protection, and overlapping defensive pickups
+
             generator.TryFreezeEnemy(this);
-            if (IsFrozen || player.ProtectedFromEnemies) return;
-            if (!IsLethal && touchingPlayers.Contains(player)) return;
+
+            if (IsFrozen || player.ProtectedFromEnemies)
+            {
+                return;
+            }
+
+            if (!IsLethal && touchingPlayers.Contains(player))
+            {
+                return;
+            }
+
             player.CollectOverlappingDefences();
-            if (IsFrozen || player.ProtectedFromEnemies) return;
+
+            if (IsFrozen || player.ProtectedFromEnemies)
+            {
+                return;
+            }
+
+
+            // Apply lethal death or non-lethal knockback
+
             if (IsLethal)
             {
-                var origin = Type == PlatformEnemyType.Static ? ClimbDeathOrigin.StaticEnemy :
-                    Type == PlatformEnemyType.Shooting ? ClimbDeathOrigin.ShootingEnemy : ClimbDeathOrigin.MovingEnemy;
+                ClimbDeathOrigin origin;
+
+                if (Type == PlatformEnemyType.Static)
+                {
+                    origin = ClimbDeathOrigin.StaticEnemy;
+                }
+                else if (Type == PlatformEnemyType.Shooting)
+                {
+                    origin = ClimbDeathOrigin.ShootingEnemy;
+                }
+                else
+                {
+                    origin = ClimbDeathOrigin.MovingEnemy;
+                }
+
                 manager.GameOver(origin, transform.position, this);
             }
             else if (touchingPlayers.Add(player))
             {
-                if (player.TryApplyEnemyKnockback(transform.position.x, horizontalKnockback, verticalKnockback, knockbackCooldown, steeringSuppression))
+                bool appliedKnockback = player.TryApplyEnemyKnockback(
+                    transform.position.x,
+                    horizontalKnockback,
+                    verticalKnockback,
+                    knockbackCooldown,
+                    steeringSuppression
+                );
+
+                if (appliedKnockback)
+                {
                     player.NotifyEnemyKnockback(this, transform.position);
+                }
             }
         }
         static PlayerController GetPlayer(Collider2D other) => other.attachedRigidbody != null ?

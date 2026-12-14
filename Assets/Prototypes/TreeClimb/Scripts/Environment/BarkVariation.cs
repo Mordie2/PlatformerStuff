@@ -169,13 +169,22 @@ namespace TreeClimb
 
         public RegionMix Region(float worldY)
         {
-            if (!heightVariation || regions == null) return default;
+            if (!heightVariation || regions == null)
+            {
+                return default;
+            }
+
             BarkRegion previousRegion = null;
             BarkRegion activeRegion = null;
             float nextRegionStart = float.PositiveInfinity;
-            foreach (var region in regions)
+
+            foreach (BarkRegion region in regions)
             {
-                if (region == null || !region.enabled || !float.IsFinite(region.startHeight)) continue;
+                if (region == null || !region.enabled || !float.IsFinite(region.startHeight))
+                {
+                    continue;
+                }
+
                 if (region.startHeight > worldY)
                 {
                     nextRegionStart = Mathf.Min(nextRegionStart, region.startHeight);
@@ -183,7 +192,10 @@ namespace TreeClimb
                 else if (activeRegion == null || region.startHeight >= activeRegion.startHeight)
                 {
                     if (activeRegion != null && region.startHeight > activeRegion.startHeight)
+                    {
                         previousRegion = activeRegion;
+                    }
+
                     activeRegion = region;
                 }
                 else if (previousRegion == null || region.startHeight >= previousRegion.startHeight)
@@ -191,10 +203,21 @@ namespace TreeClimb
                     previousRegion = region;
                 }
             }
-            if (activeRegion == null) return default;
-            float transitionHeight = float.IsFinite(activeRegion.transition) ? Mathf.Max(.01f, activeRegion.transition) : .01f;
+
+            if (activeRegion == null)
+            {
+                return default;
+            }
+
+            float transitionHeight =
+                float.IsFinite(activeRegion.transition)
+                    ? Mathf.Max(.01f, activeRegion.transition)
+                    : .01f;
+
             float clampedDuration = Mathf.Min(transitionHeight, nextRegionStart - activeRegion.startHeight);
-            return new RegionMix(previousRegion, activeRegion, Mathf.SmoothStep(0, 1, (worldY - activeRegion.startHeight) / clampedDuration));
+            float blendProgress = Mathf.SmoothStep(0, 1, (worldY - activeRegion.startHeight) / clampedDuration);
+
+            return new RegionMix(previousRegion, activeRegion, blendProgress);
         }
 
         static float Weight(BarkArtwork artwork, float worldY, RegionMix region)
@@ -333,44 +356,94 @@ namespace TreeClimb
         public bool Place(int slotIndex, TrunkProfile trunk, out Placement placement)
         {
             placement = default;
-            if (!details) return false;
-            float worldY = (slotIndex + .5f + (Roll(detailSeed, slotIndex, 1) - .5f) / 3) * Pitch;
-            var region = Region(worldY);
-            if (Roll(detailSeed, slotIndex, 2) >= Mathf.Clamp01(density * region.Density)) return false;
-            var detail = Pick(overlays, worldY, region, Roll(detailSeed, slotIndex, 3));
-            if (detail == null) return false;
 
-            float width = Mathf.Clamp(RollRange(scaleRange, slotIndex, 4) * RollRange(detail.scale, slotIndex, 5) * region.Scale, .05f, 4);
+            if (!details)
+            {
+                return false;
+            }
+
+
+            // Determine vertical slot position and evaluate density + overlay choice
+
+            float worldY = (slotIndex + .5f + (Roll(detailSeed, slotIndex, 1) - .5f) / 3) * Pitch;
+            RegionMix region = Region(worldY);
+
+            if (Roll(detailSeed, slotIndex, 2) >= Mathf.Clamp01(density * region.Density))
+            {
+                return false;
+            }
+
+            BarkDetail detail = Pick(overlays, worldY, region, Roll(detailSeed, slotIndex, 3));
+
+            if (detail == null)
+            {
+                return false;
+            }
+
+
+            // Compute rotated bounding extents for this overlay
+
+            float combinedScale =
+                RollRange(scaleRange, slotIndex, 4) *
+                RollRange(detail.scale, slotIndex, 5) *
+                region.Scale;
+
+            float width = Mathf.Clamp(combinedScale, .05f, 4);
             float height = width * detail.texture.height / detail.texture.width;
             float angleDegrees = RollRange(rotationRange, slotIndex, 6);
-            if (!float.IsFinite(width) || !float.IsFinite(angleDegrees)) return false;
 
-            // Compute axis-aligned bounding half-extents of the rotated overlay quad.
+            if (!float.IsFinite(width) || !float.IsFinite(angleDegrees))
+            {
+                return false;
+            }
+
             float cosAngle = Mathf.Abs(Mathf.Cos(angleDegrees * Mathf.Deg2Rad));
             float sinAngle = Mathf.Abs(Mathf.Sin(angleDegrees * Mathf.Deg2Rad));
             float halfExtentX = (width * cosAngle + height * sinAngle) * .5f;
             float halfExtentY = (height * cosAngle + width * sinAngle) * .5f;
+
             float fitScale = Mathf.Min(1, Pitch * .33f / halfExtentY);
             halfExtentY *= fitScale;
 
-            // Intersect all piecewise-linear trunk rows touched by the rotated rectangle so the overlay stays inside the bark silhouette.
+
+            // Intersect all piecewise-linear trunk rows touched by the rotated rectangle
+            // so the overlay stays cleanly inside the bark silhouette.
+
             float trunkLeft = float.NegativeInfinity;
             float trunkRight = float.PositiveInfinity;
+            int firstRow = Mathf.FloorToInt((worldY - halfExtentY) / trunk.RowHeight);
             int lastRow = Mathf.CeilToInt((worldY + halfExtentY) / trunk.RowHeight);
-            for (int row = Mathf.FloorToInt((worldY - halfExtentY) / trunk.RowHeight); row <= lastRow; row++)
+
+            for (int row = firstRow; row <= lastRow; row++)
             {
-                var rowEdges = trunk.Row(row);
+                Vector2 rowEdges = trunk.Row(row);
                 trunkLeft = Mathf.Max(trunkLeft, rowEdges.x);
                 trunkRight = Mathf.Min(trunkRight, rowEdges.y);
             }
+
             float availableHalfWidth = (trunkRight - trunkLeft) * .5f - Mathf.Clamp(edgePadding, 0, .5f);
-            if (availableHalfWidth <= .025f) return false;
+
+            if (availableHalfWidth <= .025f)
+            {
+                return false;
+            }
+
+
+            // Place horizontally within the safe corridor and compute final tint/opacity
 
             fitScale = Mathf.Min(fitScale, availableHalfWidth / halfExtentX);
-            float worldX = (trunkLeft + trunkRight) * .5f + (Roll(detailSeed, slotIndex, 7) * 2 - 1) *
-                (availableHalfWidth - halfExtentX * fitScale) * Mathf.Clamp01(horizontalDistribution);
+
+            float normalizedOffset = Roll(detailSeed, slotIndex, 7) * 2 - 1;
+            float maxHorizontalTravel = availableHalfWidth - halfExtentX * fitScale;
+            float worldX = (trunkLeft + trunkRight) * .5f + normalizedOffset * maxHorizontalTravel * Mathf.Clamp01(horizontalDistribution);
+
             Color tint = detail.tint * region.Tint;
-            tint.a = Mathf.Clamp01(detail.tint.a * RollRange(opacityRange, slotIndex, 8) * RollRange(detail.opacity, slotIndex, 9));
+            tint.a = Mathf.Clamp01(
+                detail.tint.a *
+                RollRange(opacityRange, slotIndex, 8) *
+                RollRange(detail.opacity, slotIndex, 9)
+            );
+
             placement = new Placement
             {
                 art = detail,
@@ -380,6 +453,7 @@ namespace TreeClimb
                 radiusY = halfExtentY,
                 colour = tint
             };
+
             return tint.a > 0;
         }
     }

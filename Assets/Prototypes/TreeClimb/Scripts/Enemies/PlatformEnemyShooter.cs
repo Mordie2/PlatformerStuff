@@ -58,50 +58,129 @@ namespace TreeClimb
         }
         void FixedUpdate()
         {
-            if (!initialized) Initialize();
-            if (stopped || !enemy.IsAlive || enemy.IsFrozen || enemy.Type != PlatformEnemyType.Shooting || generator == null || !generator.IsRunning) return;
-            var manager = generator.gameManager;
-            if (manager == null || manager.State != PlatformerRunState.Playing || manager.IsPaused) return;
-            var target = manager.player;
-            if (target == null || !target.IsAlive || !target.gameObject.activeInHierarchy || projectilePrefab == null) return;
+            if (!initialized)
+            {
+                Initialize();
+            }
+
+            bool shooterInactive =
+                stopped ||
+                !enemy.IsAlive ||
+                enemy.IsFrozen ||
+                enemy.Type != PlatformEnemyType.Shooting ||
+                generator == null ||
+                !generator.IsRunning;
+
+            if (shooterInactive)
+            {
+                return;
+            }
+
+            GameManager manager = generator.gameManager;
+
+            if (manager == null || manager.State != PlatformerRunState.Playing || manager.IsPaused)
+            {
+                return;
+            }
+
+            PlayerController target = manager.player;
+
+            if (target == null || !target.IsAlive || !target.gameObject.activeInHierarchy || projectilePrefab == null)
+            {
+                return;
+            }
+
+
+            // Enforce Sky-biome silence while player is below SkyEntryY
+
             if (!generator.AllowDiagnosticShooterOverride)
             {
-                var biome = generator.CurrentBiomeSnapshot;
-                if (biome.requireSkyForShooters && target.Body != null && target.Body.position.y < biome.skyEntryY)
+                ClimbBiomeSnapshot biome = generator.CurrentBiomeSnapshot;
+
+                bool playerBelowSky =
+                    biome.requireSkyForShooters &&
+                    target.Body != null &&
+                    target.Body.position.y < biome.skyEntryY;
+
+                if (playerBelowSky)
                 {
                     enemy.SetShotWarning(false);
                     anticipationRaised = false;
                     return;
                 }
             }
+
+
+            // Verify shooting range and mutual screen visibility
+
             Vector2 origin = enemy.CurrentPhysicsBounds.center;
             Vector2 aim = target.Body.position - origin;
-            if (aim.sqrMagnitude < 0.0001f || aim.sqrMagnitude > maximumShootingDistance * maximumShootingDistance ||
-                !Visible(manager.viewCamera, origin) || !Visible(manager.viewCamera, target.Body.position))
+            float maxDistanceSqr = maximumShootingDistance * maximumShootingDistance;
+
+            bool cannotTargetPlayer =
+                aim.sqrMagnitude < 0.0001f ||
+                aim.sqrMagnitude > maxDistanceSqr ||
+                !Visible(manager.viewCamera, origin) ||
+                !Visible(manager.viewCamera, target.Body.position);
+
+            if (cannotTargetPlayer)
             {
                 enemy.SetShotWarning(false);
                 anticipationRaised = false;
                 return;
             }
+
+
+            // Advance shot countdown and telegraph anticipation
+
             remaining -= Time.fixedDeltaTime;
-            var feedback = target.Feedback;
-            float pulse = feedback != null && feedback.Active && feedback.pulseShooters ?
-                Mathf.PingPong((anticipation - remaining) * 7f, 1f) : 0f;
-            bool warning = remaining > 0f && remaining <= anticipation;
-            enemy.SetShotWarning(warning, pulse);
-            if (warning && !anticipationRaised)
+
+            ClimbFeedback feedback = target.Feedback;
+
+            bool shouldPulse = feedback != null && feedback.Active && feedback.pulseShooters;
+            float pulse = shouldPulse
+                ? Mathf.PingPong((anticipation - remaining) * 7f, 1f)
+                : 0f;
+
+            bool isWarning = remaining > 0f && remaining <= anticipation;
+            enemy.SetShotWarning(isWarning, pulse);
+
+            if (isWarning && !anticipationRaised)
             {
                 anticipationRaised = true;
                 ClimbAudioEvents.RaiseEnemyAnticipation(origin);
             }
-            if (remaining > 0f) return;
+
+            if (remaining > 0f)
+            {
+                return;
+            }
+
+
+            // Fire pooled projectile toward player
+
             anticipationRaised = false;
             remaining = Mathf.Max(0.1f, fireInterval);
-            var direction = aim.normalized;
-            float muzzleOffset = Mathf.Min(enemy.CurrentPhysicsBounds.extents.magnitude + projectileSize * 0.5f + 0.025f, aim.magnitude * 0.5f);
-            Vector3 spawnPos = origin + direction * muzzleOffset;
-            var projectile = generator.AcquireProjectile(projectilePrefab, spawnPos);
-            projectile.Configure(this, enemy, generator, direction * projectileSpeed, projectileLifetime, projectileSize);
+
+            Vector2 direction = aim.normalized;
+
+            float muzzleOffset = Mathf.Min(
+                enemy.CurrentPhysicsBounds.extents.magnitude + projectileSize * 0.5f + 0.025f,
+                aim.magnitude * 0.5f
+            );
+
+            Vector3 spawnPosition = origin + direction * muzzleOffset;
+            EnemyProjectile projectile = generator.AcquireProjectile(projectilePrefab, spawnPosition);
+
+            projectile.Configure(
+                this,
+                enemy,
+                generator,
+                direction * projectileSpeed,
+                projectileLifetime,
+                projectileSize
+            );
+
             feedback?.Fire(projectile.transform.position);
             ShotsFired++;
         }

@@ -39,40 +39,71 @@ namespace TreeClimb
 
             void Emit(Transform owner, Vector2 position, int count, bool unscaled)
             {
-                if (prefab == null || count <= 0) return;
+                if (prefab == null || count <= 0)
+                {
+                    return;
+                }
+
                 using (ClimbProfilerMarkers.FeedbackEmit.Auto())
                 {
                     if (emitter == null)
                     {
                         emitter = Instantiate(prefab, owner);
-                        var main = emitter.main;
+
+                        ParticleSystem.MainModule main = emitter.main;
                         main.simulationSpace = ParticleSystemSimulationSpace.World;
                         main.useUnscaledTime = unscaled;
-                        var emission = emitter.emission;
-                        emission.enabled = false; // Manual bursts only, including for replacement prefabs.
+
+                        // Manual bursts only, including for replacement prefabs.
+                        ParticleSystem.EmissionModule emission = emitter.emission;
+                        emission.enabled = false;
                     }
                     else
                     {
-                        var main = emitter.main;
-                        if (main.useUnscaledTime != unscaled) main.useUnscaledTime = unscaled;
+                        ParticleSystem.MainModule main = emitter.main;
+
+                        if (main.useUnscaledTime != unscaled)
+                        {
+                            main.useUnscaledTime = unscaled;
+                        }
                     }
+
                     emitter.transform.position = position;
-                    if (!emitter.isPlaying) emitter.Play(false);
+
+                    if (!emitter.isPlaying)
+                    {
+                        emitter.Play(false);
+                    }
+
                     emitter.Emit(count);
                 }
             }
 
             public void SetPaused(bool paused)
             {
-                if (emitter == null) return;
-                if (paused && emitter.isPlaying) emitter.Pause(false);
-                else if (!paused && emitter.isPaused) emitter.Play(false);
+                if (emitter == null)
+                {
+                    return;
+                }
+
+                if (paused && emitter.isPlaying)
+                {
+                    emitter.Pause(false);
+                }
+                else if (!paused && emitter.isPaused)
+                {
+                    emitter.Play(false);
+                }
             }
 
             public void Clear()
             {
                 fractionalCount = 0f;
-                if (emitter != null) emitter.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+                if (emitter != null)
+                {
+                    emitter.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+                }
             }
         }
 
@@ -369,77 +400,176 @@ namespace TreeClimb
         {
             if (!feedbackEnabled)
             {
-                if (dirty) ResetFeedback();
+                if (dirty)
+                {
+                    ResetFeedback();
+                }
+
                 return;
             }
-            if (manager.IsPaused) return;
+
+            if (manager.IsPaused)
+            {
+                return;
+            }
+
             float deltaTime = Time.deltaTime;
             float unscaledDeltaTime = Time.unscaledDeltaTime;
-            shakeTime = Mathf.Max(0f, shakeTime - (manager.IsDeathCinematicActive ? unscaledDeltaTime : deltaTime));
+
+            float shakeDelta = manager.IsDeathCinematicActive ? unscaledDeltaTime : deltaTime;
+            shakeTime = Mathf.Max(0f, shakeTime - shakeDelta);
+
+
+            // Death recoil squash animation (runs in unscaled time during death cinematic)
+
             if (manager.IsDeathCinematicActive && deathPoseTime > 0f && playerArt != null)
             {
                 deathPoseTime = Mathf.Max(0f, deathPoseTime - unscaledDeltaTime);
+
                 float progress = 1f - deathPoseTime / DeathPoseDuration;
                 float recoil = -.24f * Mathf.Sin(Mathf.PI * (1f - progress)) * squashAndStretch;
-                playerArt.transform.localScale = Vector3.Scale(artScale, new Vector3(1f / (1f + recoil), 1f + recoil, 1f));
-                if (deathPoseTime <= 0f) playerArt.transform.localScale = artScale;
+                Vector3 scaleMultiplier = new Vector3(1f / (1f + recoil), 1f + recoil, 1f);
+
+                playerArt.transform.localScale = Vector3.Scale(artScale, scaleMultiplier);
+
+                if (deathPoseTime <= 0f)
+                {
+                    playerArt.transform.localScale = artScale;
+                }
             }
-            if (manager.State != PlatformerRunState.Playing) return;
-            var player = manager.player;
-            bool isStreaming = player.IsFlying || manager.platformGenerator.FreezeRemaining > 0f;
-            if (!dirty && !isStreaming && poseTime <= 0f && branchArt == null && waveTime <= 0f && shakeTime <= 0f)
+
+            if (manager.State != PlatformerRunState.Playing)
+            {
                 return;
+            }
+
+            PlayerController player = manager.player;
+            bool isStreaming = player.IsFlying || manager.platformGenerator.FreezeRemaining > 0f;
+
+            bool nothingActive =
+                !dirty &&
+                !isStreaming &&
+                poseTime <= 0f &&
+                branchArt == null &&
+                waveTime <= 0f &&
+                shakeTime <= 0f;
+
+            if (nothingActive)
+            {
+                return;
+            }
 
             using (ClimbProfilerMarkers.FeedbackUpdate.Auto())
             {
                 Vector2 playerPosition = player.transform.position;
+
+
+                // Continuous flight and freeze particle streams
+
                 if (isStreaming)
                 {
                     dirty = true;
                     streamTime += deltaTime;
+
                     float qualityScale = QualityParticleScale;
+
                     if (player.IsFlying)
                     {
                         rocket.Stream(transform, playerPosition + Vector2.down * .42f, 45f, deltaTime, qualityScale);
+
                         float sideOffset = Mathf.Sin(streamTime * 24f) < 0f ? -.36f : .36f;
                         slipstream.Stream(transform, playerPosition + new Vector2(sideOffset, .12f), 18f, deltaTime, qualityScale);
                     }
+
                     if (manager.platformGenerator.FreezeRemaining > 0f)
                     {
                         Vector2 orbit = new Vector2(Mathf.Cos(streamTime * 9f), Mathf.Sin(streamTime * 9f));
                         frost.Stream(transform, playerPosition + orbit * .46f, 11f, deltaTime, qualityScale);
                     }
                 }
+
+
+                // Player bounce squash-and-stretch
+
                 if (poseTime > 0f && playerArt != null)
                 {
                     poseTime = Mathf.Max(0f, poseTime - deltaTime);
-                    float progress = 1f - poseTime / Mathf.Max(.05f, animationDuration);
-                    float stretch = (progress < .25f ? -.15f * (1f - progress * 4f) :
-                        .13f * Mathf.Sin(Mathf.PI * (progress - .25f) / .75f)) * poseStrength * squashAndStretch;
-                    playerArt.transform.localScale = Vector3.Scale(artScale, new Vector3(1f / (1f + stretch), 1f + stretch, 1f));
+
+                    float safeDuration = Mathf.Max(.05f, animationDuration);
+                    float progress = 1f - poseTime / safeDuration;
+
+                    float curveValue;
+
+                    if (progress < .25f)
+                    {
+                        curveValue = -.15f * (1f - progress * 4f);
+                    }
+                    else
+                    {
+                        curveValue = .13f * Mathf.Sin(Mathf.PI * (progress - .25f) / .75f);
+                    }
+
+                    float stretch = curveValue * poseStrength * squashAndStretch;
+                    Vector3 scaleMultiplier = new Vector3(1f / (1f + stretch), 1f + stretch, 1f);
+
+                    playerArt.transform.localScale = Vector3.Scale(artScale, scaleMultiplier);
                 }
+
+
+                // Branch landing flex
+
                 if (branchArt != null)
                 {
                     branchTime = Mathf.Max(0f, branchTime - deltaTime);
-                    float bend = bendBranches ? .12f * Mathf.Sin(Mathf.PI * branchTime / Mathf.Max(.05f, animationDuration)) : 0f;
+
+                    float safeDuration = Mathf.Max(.05f, animationDuration);
+                    float bend = bendBranches
+                        ? .12f * Mathf.Sin(Mathf.PI * branchTime / safeDuration)
+                        : 0f;
+
                     branchArt.localScale = Vector3.Scale(branchScale, new Vector3(1f, 1f - bend, 1f));
                     branchArt.localPosition = branchPosition + Vector3.up * (branchScale.y * branchAnchorY * bend);
-                    if (branchTime <= 0f) RestoreBranch();
+
+                    if (branchTime <= 0f)
+                    {
+                        RestoreBranch();
+                    }
                 }
+
+
+                // Freeze shockwave ring
+
                 if (waveTime > 0f)
                 {
                     waveTime = Mathf.Max(0f, waveTime - deltaTime);
                     DrawWave();
                 }
+
+
+                // Floating enemy stomp score popups
+
                 for (int i = 0; i < scores.Length; i++)
                 {
-                    var label = scores[i];
-                    if (label == null || !label.gameObject.activeSelf) continue;
+                    TextMesh label = scores[i];
+
+                    if (label == null || !label.gameObject.activeSelf)
+                    {
+                        continue;
+                    }
+
                     scoreAge[i] += deltaTime;
-                    float progress = Mathf.Clamp01(scoreAge[i] / Mathf.Max(.1f, floatingScoreDuration));
+
+                    float safeLifetime = Mathf.Max(.1f, floatingScoreDuration);
+                    float progress = Mathf.Clamp01(scoreAge[i] / safeLifetime);
+                    float alpha = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.4f, 1f, progress));
+
                     label.transform.position += Vector3.up * (1.45f * deltaTime);
-                    label.color = new Color(1f, .94f, .68f, 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.4f, 1f, progress)));
-                    if (progress >= 1f || !showEnemyScore) label.gameObject.SetActive(false);
+                    label.color = new Color(1f, .94f, .68f, alpha);
+
+                    if (progress >= 1f || !showEnemyScore)
+                    {
+                        label.gameObject.SetActive(false);
+                    }
                 }
             }
         }

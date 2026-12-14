@@ -130,9 +130,15 @@ namespace TreeClimb
 
         void Update()
         {
-            if (!IsAlive || IsPaused) return;
+            if (!IsAlive || IsPaused)
+            {
+                return;
+            }
+
             if (ExternalInputSource == null)
+            {
                 horizontalInput = SampleHumanInput(Time.deltaTime);
+            }
         }
 
         public void SetExternalInputSource(IClimbInputSource source)
@@ -147,62 +153,153 @@ namespace TreeClimb
             switch (controlMode)
             {
                 case PlatformerControlMode.Keyboard:
-                    var keyboard = Keyboard.current;
-                    return keyboard == null ? 0f :
-                        ((keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed) ? 1f : 0f) -
-                        ((keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) ? 1f : 0f);
+                {
+                    Keyboard keyboard = Keyboard.current;
+
+                    if (keyboard == null)
+                    {
+                        return 0f;
+                    }
+
+                    float rightInput = (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed) ? 1f : 0f;
+                    float leftInput = (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) ? 1f : 0f;
+
+                    return rightInput - leftInput;
+                }
+
                 case PlatformerControlMode.TouchButtons:
-                    return (touchRight ? 1f : 0f) - (touchLeft ? 1f : 0f);
+                {
+                    float rightInput = touchRight ? 1f : 0f;
+                    float leftInput = touchLeft ? 1f : 0f;
+
+                    return rightInput - leftInput;
+                }
+
                 default:
-                    float tilt = TiltAvailable ? ReadTilt() - neutralTilt : 0f;
-                    float amount = Mathf.Max(0f, Mathf.Abs(tilt) - tiltDeadZone) / (1f - tiltDeadZone);
-                    float target = Mathf.Clamp(amount * tiltSensitivity, 0f, 1f) * Mathf.Sign(tilt) * (invertTilt ? -1f : 1f);
-                    smoothedTilt = Mathf.Lerp(smoothedTilt, target,
-                        tiltSmoothing <= 0f ? 1f : 1f - Mathf.Exp(-tiltSmoothing * deltaTime));
+                {
+                    float rawTilt = TiltAvailable ? ReadTilt() - neutralTilt : 0f;
+                    float adjustedTilt = Mathf.Max(0f, Mathf.Abs(rawTilt) - tiltDeadZone) / (1f - tiltDeadZone);
+                    float direction = Mathf.Sign(rawTilt) * (invertTilt ? -1f : 1f);
+                    float targetInput = Mathf.Clamp(adjustedTilt * tiltSensitivity, 0f, 1f) * direction;
+
+                    float blendFactor =
+                        tiltSmoothing <= 0f
+                            ? 1f
+                            : 1f - Mathf.Exp(-tiltSmoothing * deltaTime);
+
+                    smoothedTilt = Mathf.Lerp(smoothedTilt, targetInput, blendFactor);
+
                     return smoothedTilt;
+                }
             }
         }
 
         float ReadTilt()
         {
-            Sensor sensor = GravitySensor.current != null ? (Sensor)GravitySensor.current : Accelerometer.current;
-            if (sensor == null) return 0f;
-            if (ownedSensor != null && ownedSensor != sensor) ReleaseSensor();
+            Sensor sensor =
+                GravitySensor.current != null
+                    ? (Sensor)GravitySensor.current
+                    : Accelerometer.current;
+
+            if (sensor == null)
+            {
+                return 0f;
+            }
+
+            if (ownedSensor != null && ownedSensor != sensor)
+            {
+                ReleaseSensor();
+            }
+
             if (!sensor.enabled)
             {
                 InputSystem.EnableDevice(sensor);
                 ownedSensor = sensor;
             }
-            return sensor is GravitySensor gravity ? gravity.gravity.ReadValue().x :
-                ((Accelerometer)sensor).acceleration.ReadValue().x;
+
+            if (sensor is GravitySensor gravitySensor)
+            {
+                return gravitySensor.gravity.ReadValue().x;
+            }
+
+            return ((Accelerometer)sensor).acceleration.ReadValue().x;
         }
 
-        public void CalibrateTilt() { neutralTilt = ReadTilt(); ResetInput(); }
+        public void CalibrateTilt()
+        {
+            neutralTilt = ReadTilt();
+            ResetInput();
+        }
+
         public void SetControlMode(PlatformerControlMode mode)
         {
             controlMode = mode;
             ResetInput();
-            if (mode == PlatformerControlMode.DeviceTilt) ReadTilt();
-            else ReleaseSensor();
+
+            if (mode == PlatformerControlMode.DeviceTilt)
+            {
+                ReadTilt();
+            }
+            else
+            {
+                ReleaseSensor();
+            }
         }
+
         public void SetTouchLeft(bool held) => touchLeft = held;
         public void SetTouchRight(bool held) => touchRight = held;
-        public void ResetInput() { horizontalInput = smoothedTilt = 0f; touchLeft = touchRight = false; }
+
+        public void ResetInput()
+        {
+            horizontalInput = 0f;
+            smoothedTilt = 0f;
+            touchLeft = false;
+            touchRight = false;
+        }
+
         void ReleaseSensor()
         {
-            if (ownedSensor != null && ownedSensor.added) InputSystem.DisableDevice(ownedSensor);
+            if (ownedSensor != null && ownedSensor.added)
+            {
+                InputSystem.DisableDevice(ownedSensor);
+            }
+
             ownedSensor = null;
         }
-        void OnDisable() { ResetInput(); ReleaseSensor(); }
-        void OnApplicationFocus(bool focused) { if (!focused) ResetInput(); }
-        void OnApplicationPause(bool paused) { if (paused) ResetInput(); }
+
+        void OnDisable()
+        {
+            ResetInput();
+            ReleaseSensor();
+        }
+
+        void OnApplicationFocus(bool focused)
+        {
+            if (!focused)
+            {
+                ResetInput();
+            }
+        }
+
+        void OnApplicationPause(bool paused)
+        {
+            if (paused)
+            {
+                ResetInput();
+            }
+        }
 
         public void SetPaused(bool paused)
         {
-            if (IsPaused == paused) return;
+            if (IsPaused == paused)
+            {
+                return;
+            }
+
             IsPaused = paused;
             Feedback?.SetPaused(paused);
             ResetInput();
+
             if (paused)
             {
                 pausedVelocity = Body.linearVelocity;
@@ -212,9 +309,10 @@ namespace TreeClimb
             }
             else
             {
-                float duration = Time.fixedTime - pausedAt;
-                knockbackUntil += duration;
-                enemyKnockbackCooldownUntil += duration;
+                float pauseDuration = Time.fixedTime - pausedAt;
+                knockbackUntil += pauseDuration;
+                enemyKnockbackCooldownUntil += pauseDuration;
+
                 Body.linearVelocity = pausedVelocity;
                 Body.angularVelocity = pausedAngularVelocity;
                 Body.simulated = IsAlive;
@@ -225,23 +323,51 @@ namespace TreeClimb
         {
             IsPaused = false;
             Feedback?.ResetFeedback();
-            if (Body == null) Body = GetComponent<Rigidbody2D>();
+
+            if (Body == null)
+            {
+                Body = GetComponent<Rigidbody2D>();
+            }
+
+
+            // Reset body position and velocity
+
             Body.simulated = false;
             Teleport(position);
             Body.linearVelocity = Vector2.zero;
             Body.angularVelocity = 0f;
+
+
+            // Reset run statistics and bounce/knockback history
+
             HighestY = position.y;
             BounceCount = 0;
-            LastBounceSpeed = verticalSpeedBeforePhysics = knockbackUntil = enemyKnockbackCooldownUntil = 0f;
-            LastBouncedWasBreakable = HasUnrecoveredKnockback = false;
-            LastBouncedBreakableTime = LastKnockbackTime = float.NegativeInfinity;
-            LastBouncedBreakablePos = LastKnockbackPos = Vector2.zero;
+            LastBounceSpeed = 0f;
+            verticalSpeedBeforePhysics = 0f;
+            knockbackUntil = 0f;
+            enemyKnockbackCooldownUntil = 0f;
+
+            LastBouncedWasBreakable = false;
+            HasUnrecoveredKnockback = false;
+            LastBouncedBreakableTime = float.NegativeInfinity;
+            LastKnockbackTime = float.NegativeInfinity;
+            LastBouncedBreakablePos = Vector2.zero;
+            LastKnockbackPos = Vector2.zero;
             LastBouncedBranchId = 0;
             HasBoost = false;
+
             ClearPowerups();
-            lastBounceFixedTime = lastStompFixedTime = StepTime = float.NegativeInfinity;
+
+            lastBounceFixedTime = float.NegativeInfinity;
+            lastStompFixedTime = float.NegativeInfinity;
+            StepTime = float.NegativeInfinity;
             bouncedContacts.Clear();
+
             ResetInput();
+
+
+            // Activate simulation when starting play
+
             IsAlive = playing;
             Body.gravityScale = gravityScale;
             Body.simulated = playing;
@@ -250,7 +376,7 @@ namespace TreeClimb
         void Teleport(Vector2 position)
         {
             // Reset interpolation history; never sweep a MovePosition across the level.
-            var interpolation = Body.interpolation;
+            RigidbodyInterpolation2D interpolation = Body.interpolation;
             Body.interpolation = RigidbodyInterpolation2D.None;
             Body.position = position;
             transform.position = new Vector3(position.x, position.y, transform.position.z);
@@ -259,19 +385,30 @@ namespace TreeClimb
 
         void FixedUpdate()
         {
-            if (!IsAlive || IsPaused) return;
+            if (!IsAlive || IsPaused)
+            {
+                return;
+            }
+
             HighestY = Mathf.Max(HighestY, Body.position.y);
-            var velocity = Body.linearVelocity;
+
+            Vector2 velocity = Body.linearVelocity;
             float deltaTime = Time.fixedDeltaTime;
+
+
+            // Update rocket flight and post-flight enemy protection
+
             if (IsFlying)
             {
                 Body.gravityScale = 0f;
+
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 if (DebugFlying)
                 {
                     float remainingHeight = debugTargetY - Body.position.y;
                     velocity.y = Mathf.Min(debugClimbSpeed, Mathf.Max(0f, remainingHeight) / deltaTime);
                     flightRemaining = 2f * deltaTime;
+
                     if (remainingHeight <= .001f)
                     {
                         AlignForLanding();
@@ -282,9 +419,17 @@ namespace TreeClimb
                 }
                 else
 #endif
-                velocity.y = Mathf.MoveTowards(Mathf.Max(0f, velocity.y), rocketSpeed, rocketSpeed * 6f * deltaTime);
+                {
+                    velocity.y = Mathf.MoveTowards(
+                        Mathf.Max(0f, velocity.y),
+                        rocketSpeed,
+                        rocketSpeed * 6f * deltaTime
+                    );
+                }
+
                 flightGenerator.EnsureFlightCoverage(Body.position.y + velocity.y * deltaTime);
                 flightRemaining = Mathf.Max(0f, flightRemaining - deltaTime);
+
                 if (!IsFlying)
                 {
                     protectionRemaining = rocketExitProtection;
@@ -297,32 +442,76 @@ namespace TreeClimb
                 Body.gravityScale = gravityScale;
                 protectionRemaining = Mathf.Max(0f, protectionRemaining - deltaTime);
             }
-            if (powerupVisual != null) powerupVisual.enabled = IsFlying;
+
+            if (powerupVisual != null)
+            {
+                powerupVisual.enabled = IsFlying;
+            }
+
+
+            // Apply horizontal steering and screen wrapping
+
             if (ExternalInputSource != null)
-                horizontalInput = Mathf.Clamp(ExternalInputSource.SampleHorizontalInput(this, deltaTime), -1f, 1f);
+            {
+                horizontalInput = Mathf.Clamp(
+                    ExternalInputSource.SampleHorizontalInput(this, deltaTime),
+                    -1f,
+                    1f
+                );
+            }
+
             float steeringMultiplier = IsFlying ? rocketSteeringMultiplier : 1f;
+
             if (Time.fixedTime >= knockbackUntil)
-                velocity.x = Mathf.MoveTowards(velocity.x, horizontalInput * moveSpeed * steeringMultiplier + windStrength,
-                    (Mathf.Abs(horizontalInput) < 0.001f ? deceleration : acceleration) * Time.fixedDeltaTime);
+            {
+                float targetVelocityX = horizontalInput * moveSpeed * steeringMultiplier + windStrength;
+                float responseRate = Mathf.Abs(horizontalInput) < 0.001f ? deceleration : acceleration;
+
+                velocity.x = Mathf.MoveTowards(velocity.x, targetVelocityX, responseRate * Time.fixedDeltaTime);
+            }
+
             if (Mathf.Abs(Body.position.x) > horizontalLimit)
             {
                 if (screenWrapping)
-                    Teleport(new Vector2(Mathf.Repeat(Body.position.x + horizontalLimit, horizontalLimit * 2f) - horizontalLimit, Body.position.y));
+                {
+                    float wrappedX =
+                        Mathf.Repeat(Body.position.x + horizontalLimit, horizontalLimit * 2f) - horizontalLimit;
+
+                    Teleport(new Vector2(wrappedX, Body.position.y));
+                }
                 else
                 {
-                    Teleport(new Vector2(Mathf.Clamp(Body.position.x, -horizontalLimit, horizontalLimit), Body.position.y));
-                    if (Mathf.Sign(velocity.x) == Mathf.Sign(Body.position.x)) velocity.x = 0f;
+                    float clampedX = Mathf.Clamp(Body.position.x, -horizontalLimit, horizontalLimit);
+                    Teleport(new Vector2(clampedX, Body.position.y));
+
+                    if (Mathf.Sign(velocity.x) == Mathf.Sign(Body.position.x))
+                    {
+                        velocity.x = 0f;
+                    }
                 }
             }
+
             Body.linearVelocity = velocity;
+
+
             // Snapshot pre-solver vertical speed and collider bounds so TryBounce and CrossesTop
             // inspect incoming motion before Unity's Physics2D solver modifies velocity.
+
             verticalSpeedBeforePhysics = velocity.y;
-            if (playerShape == null) playerShape = GetComponent<BoxCollider2D>();
+
+            if (playerShape == null)
+            {
+                playerShape = GetComponent<BoxCollider2D>();
+            }
+
             Vector3 scale = transform.lossyScale;
             float scaledHalfHeight = playerShape.size.y * Mathf.Abs(scale.y) * 0.5f;
             Vector2 scaledOffset = new Vector2(playerShape.offset.x * scale.x, playerShape.offset.y * scale.y);
-            Vector2 scaledSize = new Vector2(playerShape.size.x * Mathf.Abs(scale.x), playerShape.size.y * Mathf.Abs(scale.y));
+            Vector2 scaledSize = new Vector2(
+                playerShape.size.x * Mathf.Abs(scale.x),
+                playerShape.size.y * Mathf.Abs(scale.y)
+            );
+
             feetBeforePhysics = Body.position.y + scaledOffset.y - scaledHalfHeight;
             StepStartBounds = new Bounds(Body.position + scaledOffset, scaledSize);
             StepVelocity = velocity + Physics2D.gravity * (Body.gravityScale * Time.fixedDeltaTime);
@@ -332,37 +521,116 @@ namespace TreeClimb
         void OnCollisionEnter2D(Collision2D collision) => TryBounce(collision);
         void OnCollisionStay2D(Collision2D collision) => TryBounce(collision);
         void OnCollisionExit2D(Collision2D collision) => bouncedContacts.Remove(collision.collider);
+
         void TryBounce(Collision2D collision)
         {
-            if (!IsAlive || IsPaused || IsFlying || lastBounceFixedTime == Time.fixedTime ||
-                collision.collider.GetComponent<PlatformEffector2D>() == null) return;
+            bool cannotBounce =
+                !IsAlive ||
+                IsPaused ||
+                IsFlying ||
+                lastBounceFixedTime == Time.fixedTime ||
+                collision.collider.GetComponent<PlatformEffector2D>() == null;
+
+            if (cannotBounce)
+            {
+                return;
+            }
+
+
+            // Resolve any enemy standing on this branch before landing bounce
+
             contactEnemies.Clear();
             collision.collider.GetComponentsInChildren(false, contactEnemies);
+
             for (int i = 0; i < contactEnemies.Count; i++)
+            {
                 contactEnemies[i].ResolvePlatformContact(this);
+            }
+
             contactEnemies.Clear();
-            if (!IsAlive || lastBounceFixedTime == Time.fixedTime || bouncedContacts.Contains(collision.collider) || verticalSpeedBeforePhysics > 0f) return;
-            var mover = collision.collider.GetComponent<PlatformerMovingPlatform>();
-            float platformVelocityY = mover != null ? mover.StepVelocity.y :
-                collision.rigidbody != null ? collision.rigidbody.linearVelocity.y : 0f;
+
+            bool skipLanding =
+                !IsAlive ||
+                lastBounceFixedTime == Time.fixedTime ||
+                bouncedContacts.Contains(collision.collider) ||
+                verticalSpeedBeforePhysics > 0f;
+
+            if (skipLanding)
+            {
+                return;
+            }
+
+
+            // Validate incoming relative velocity and one-way surface clearance
+
+            PlatformerMovingPlatform mover = collision.collider.GetComponent<PlatformerMovingPlatform>();
+
+            float platformVelocityY;
+
+            if (mover != null)
+            {
+                platformVelocityY = mover.StepVelocity.y;
+            }
+            else if (collision.rigidbody != null)
+            {
+                platformVelocityY = collision.rigidbody.linearVelocity.y;
+            }
+            else
+            {
+                platformVelocityY = 0f;
+            }
+
             float incomingVelocityY = verticalSpeedBeforePhysics - Gravity * Time.fixedDeltaTime;
-            if (incomingVelocityY - platformVelocityY > 0f) return;
+
+            if (incomingVelocityY - platformVelocityY > 0f)
+            {
+                return;
+            }
+
             // Use incoming geometry and motion, not velocity already changed by the solver.
-            if (mover != null && feetBeforePhysics < mover.StepStartTop - Physics2D.defaultContactOffset * 2f) return;
-            var breakable = collision.collider.GetComponent<PlatformerBreakablePlatform>();
-            if (breakable != null && breakable.IsBreaking) return;
+            if (mover != null && feetBeforePhysics < mover.StepStartTop - Physics2D.defaultContactOffset * 2f)
+            {
+                return;
+            }
+
+            PlatformerBreakablePlatform breakable = collision.collider.GetComponent<PlatformerBreakablePlatform>();
+
+            if (breakable != null && breakable.IsBreaking)
+            {
+                return;
+            }
+
+
+            // Apply bounce on first upward-facing contact
+
             for (int i = 0; i < collision.contactCount; i++)
             {
-                var contact = collision.GetContact(i);
-                if (contact.normal.y < 0.5f) continue;
-                var pickup = collision.collider.GetComponentInChildren<LeafPowerup>();
+                ContactPoint2D contact = collision.GetContact(i);
+
+                if (contact.normal.y < 0.5f)
+                {
+                    continue;
+                }
+
+                LeafPowerup pickup = collision.collider.GetComponentInChildren<LeafPowerup>();
                 bool springLanding = pickup != null && pickup.TryLandOnBase(this);
+
                 if (!springLanding)
-                    ApplyBounce(HasBoost ? boostedBounceSpeed : bounceSpeed, false);
+                {
+                    float takeoffSpeed = HasBoost ? boostedBounceSpeed : bounceSpeed;
+                    ApplyBounce(takeoffSpeed, false);
+                }
+
                 bouncedContacts.Add(collision.collider);
-                if (mover != null) mover.ReleaseBouncingPlayer();
+
+                if (mover != null)
+                {
+                    mover.ReleaseBouncingPlayer();
+                }
+
                 HasUnrecoveredKnockback = false;
                 LastBouncedBranchId = collision.collider.GetInstanceID();
+
                 if (breakable != null)
                 {
                     LastBouncedWasBreakable = true;
@@ -373,14 +641,22 @@ namespace TreeClimb
                 {
                     LastBouncedWasBreakable = false;
                 }
+
                 float impact = platformVelocityY - incomingVelocityY;
+
                 Feedback?.Land(contact.point, impact, collision.collider, springLanding);
                 BranchBounced?.Invoke(contact.point, impact);
                 PlatformBounced?.Invoke(collision.collider, contact.point, impact, springLanding);
-                if (breakable != null) breakable.OnPlayerBounce();
+
+                if (breakable != null)
+                {
+                    breakable.OnPlayerBounce();
+                }
+
                 break;
             }
         }
+
         // One bounce writer, with enemy stomps taking priority over a same-step platform landing.
         void ApplyBounce(float strength, bool stomp)
         {
@@ -389,64 +665,131 @@ namespace TreeClimb
                 boostBeforeBounce = HasBoost;
                 BounceCount++;
             }
-            if (stomp) HasBoost = boostBeforeBounce; else HasBoost = false;
-            if (stomp) { HasUnrecoveredKnockback = false; LastBouncedWasBreakable = false; }
+
+            if (stomp)
+            {
+                HasBoost = boostBeforeBounce;
+                HasUnrecoveredKnockback = false;
+                LastBouncedWasBreakable = false;
+            }
+            else
+            {
+                HasBoost = false;
+            }
+
             LastBounceSpeed = Mathf.Max(0.1f, strength);
             Body.linearVelocity = new Vector2(Body.linearVelocity.x, LastBounceSpeed);
             lastBounceFixedTime = Time.fixedTime;
-            if (stomp) lastStompFixedTime = Time.fixedTime;
+
+            if (stomp)
+            {
+                lastStompFixedTime = Time.fixedTime;
+            }
         }
+
         internal bool BounceFromEnemy(float strength)
         {
-            if (!IsAlive || IsPaused) return false;
-            if (lastStompFixedTime == Time.fixedTime) return true;
+            if (!IsAlive || IsPaused)
+            {
+                return false;
+            }
+
+            if (lastStompFixedTime == Time.fixedTime)
+            {
+                return true;
+            }
+
             ApplyBounce(strength, true);
+
             return true;
         }
-        public void CollectBoost() { if (IsAlive && !IsPaused) HasBoost = true; }
+
+        public void CollectBoost()
+        {
+            if (IsAlive && !IsPaused)
+            {
+                HasBoost = true;
+            }
+        }
+
         // A pickup and a hazard can enter on the same step. Resolve the pickup before damage
         // regardless of the order in which the physics engine dispatches trigger callbacks.
         internal void CollectOverlappingDefences()
         {
             defenceOverlaps.Clear();
             playerShape.Overlap(defenceFilter, defenceOverlaps);
+
             for (int i = 0; i < defenceOverlaps.Count; i++)
-                if (defenceOverlaps[i].TryGetComponent<LeafPowerup>(out var pickup)) pickup.TryCollectDefence(playerShape);
+            {
+                if (defenceOverlaps[i].TryGetComponent<LeafPowerup>(out LeafPowerup pickup))
+                {
+                    pickup.TryCollectDefence(playerShape);
+                }
+            }
         }
+
         internal void BounceFromSpring()
         {
             ApplyBounce(bounceSpeed * springSpeedMultiplier, false);
+
             Vector2 point = new Vector2(Body.position.x, playerShape.bounds.min.y);
+
             Feedback?.Spring(point);
             SpringActivated?.Invoke(point);
             PowerupActivated?.Invoke(ClimbPowerup.Spring, point);
         }
+
         internal void NotifyFreezeActivated(Vector2 point) => PowerupActivated?.Invoke(ClimbPowerup.Freeze, point);
         internal void NotifyEnemyStomped(PlatformEnemy enemy, Vector2 pos, int reward) => EnemyStomped?.Invoke(enemy, pos, reward);
         internal void NotifyEnemyKnockback(PlatformEnemy enemy, Vector2 pos) => EnemyKnockedBack?.Invoke(enemy, pos);
+
         // Check horizontal overlap at the instant descending feet cross the top.
         internal bool CrossesTop(Bounds target, Vector2 targetVelocity)
         {
-            if (StepTime != Time.fixedTime || StepVelocity.y >= 0f) return false;
+            if (StepTime != Time.fixedTime || StepVelocity.y >= 0f)
+            {
+                return false;
+            }
+
             Vector2 relativeTravel = (StepVelocity - targetVelocity) * Time.fixedDeltaTime;
             float verticalGap = StepStartBounds.min.y - target.max.y;
             float tolerance = Physics2D.defaultContactOffset * 2f;
-            if (relativeTravel.y >= 0f || verticalGap < -tolerance || verticalGap > -relativeTravel.y + 0.001f) return false;
+
+            bool outOfVerticalWindow =
+                relativeTravel.y >= 0f ||
+                verticalGap < -tolerance ||
+                verticalGap > -relativeTravel.y + 0.001f;
+
+            if (outOfVerticalWindow)
+            {
+                return false;
+            }
+
             float horizontalTravelAtCrossing = relativeTravel.x * Mathf.Clamp01(verticalGap / -relativeTravel.y);
             float inset = StepStartBounds.size.x * 0.1f;
-            return Mathf.Min(StepStartBounds.max.x - inset + horizontalTravelAtCrossing, target.max.x) -
-                Mathf.Max(StepStartBounds.min.x + inset + horizontalTravelAtCrossing, target.min.x) > tolerance;
+
+            float overlapRight = Mathf.Min(StepStartBounds.max.x - inset + horizontalTravelAtCrossing, target.max.x);
+            float overlapLeft = Mathf.Max(StepStartBounds.min.x + inset + horizontalTravelAtCrossing, target.min.x);
+
+            return overlapRight - overlapLeft > tolerance;
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal void StartDebugSkip(float peak, float height, float duration, PlatformGenerator generator)
         {
-            debugTargetY = (DebugFlying ? debugTargetY : Mathf.Max(peak, HighestY, Body.position.y)) + height;
+            float baseHeight =
+                DebugFlying
+                    ? debugTargetY
+                    : Mathf.Max(peak, HighestY, Body.position.y);
+
+            debugTargetY = baseHeight + height;
             debugClimbSpeed = (DebugFlying ? height : debugTargetY - Body.position.y) / duration;
+
             DebugFlying = true;
             flightGenerator = generator;
             flightRemaining = duration;
             knockbackUntil = 0f;
+
             Feedback?.RocketStart();
             ShowPowerup(ref powerupVisual, generator.DebugRocketSprite, Vector3.down, "Active rocket");
         }
@@ -455,95 +798,170 @@ namespace TreeClimb
         {
             float highestBranchTop = float.NegativeInfinity;
             float landingX = Body.position.x;
+
             foreach (Transform branch in flightGenerator.Platforms)
             {
-                if (!branch || !branch.TryGetComponent<BoxCollider2D>(out var surface) || !surface.isActiveAndEnabled) continue;
+                if (!branch || !branch.TryGetComponent<BoxCollider2D>(out BoxCollider2D surface) || !surface.isActiveAndEnabled)
+                {
+                    continue;
+                }
+
                 Bounds bounds = surface.bounds;
-                if (bounds.max.y >= playerShape.bounds.min.y - .05f || bounds.max.y <= highestBranchTop) continue;
+
+                if (bounds.max.y >= playerShape.bounds.min.y - .05f || bounds.max.y <= highestBranchTop)
+                {
+                    continue;
+                }
+
                 highestBranchTop = bounds.max.y;
                 landingX = bounds.center.x;
             }
-            Teleport(new Vector2(Mathf.Clamp(landingX, -horizontalLimit, horizontalLimit), Body.position.y));
+
+            float clampedLandingX = Mathf.Clamp(landingX, -horizontalLimit, horizontalLimit);
+            Teleport(new Vector2(clampedLandingX, Body.position.y));
         }
 #endif
+
         internal void StartRocket(Sprite sprite, PlatformGenerator generator)
         {
             flightGenerator = generator;
+
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (DebugFlying) return;
+            if (DebugFlying)
+            {
+                return;
+            }
 #endif
+
             flightRemaining = Mathf.Max(0.1f, rocketDuration);
             knockbackUntil = 0f;
             HasUnrecoveredKnockback = false;
             LastBouncedWasBreakable = false;
+
             // Start climbing on collection, including when caught on the way down.
-            Body.linearVelocity = new Vector2(Body.linearVelocity.x, Mathf.Max(rocketSpeed * 0.35f, Body.linearVelocity.y));
+            float climbVelocityY = Mathf.Max(rocketSpeed * 0.35f, Body.linearVelocity.y);
+            Body.linearVelocity = new Vector2(Body.linearVelocity.x, climbVelocityY);
+
             Feedback?.RocketStart();
             ShowPowerup(ref powerupVisual, sprite, Vector3.down, "Active rocket");
             PowerupActivated?.Invoke(ClimbPowerup.Rocket, Body.position);
         }
+
         internal void ShowFreeze(Sprite sprite) => ShowPowerup(ref freezeVisual, sprite, Vector3.up, "Freeze aura");
+
         internal void HideFreeze()
         {
-            if (freezeVisual != null) freezeVisual.enabled = false;
+            if (freezeVisual != null)
+            {
+                freezeVisual.enabled = false;
+            }
         }
+
         void ShowPowerup(ref SpriteRenderer visual, Sprite sprite, Vector3 offset, string visualName)
         {
             if (visual == null)
             {
                 visual = new GameObject(visualName).AddComponent<SpriteRenderer>();
                 visual.transform.SetParent(transform, false);
-                var art = GetComponentInChildren<SpriteRenderer>();
+
+                SpriteRenderer art = GetComponentInChildren<SpriteRenderer>();
+
                 if (art != null)
                 {
                     visual.sharedMaterial = art.sharedMaterial;
                     visual.sortingLayerID = art.sortingLayerID;
                     visual.sortingOrder = art.sortingOrder + 2;
                 }
+
                 visual.transform.localPosition = offset * 0.72f;
                 visual.transform.localScale = Vector3.one * 0.86f;
             }
+
             visual.sprite = sprite;
             visual.enabled = true;
         }
+
         void ClearPowerups()
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             DebugFlying = false;
 #endif
-            flightRemaining = protectionRemaining = 0f;
+
+            flightRemaining = 0f;
+            protectionRemaining = 0f;
             HideFreeze();
             flightGenerator = null;
-            if (powerupVisual != null) powerupVisual.enabled = false;
+
+            if (powerupVisual != null)
+            {
+                powerupVisual.enabled = false;
+            }
+
             Body.gravityScale = gravityScale;
         }
-        public bool TryApplyEnemyKnockback(float enemyX, float horizontal, float vertical, float cooldown, float steeringSuppression = 0.2f)
+
+        public bool TryApplyEnemyKnockback(
+            float enemyX,
+            float horizontal,
+            float vertical,
+            float cooldown,
+            float steeringSuppression = 0.2f)
         {
             horizontal = Mathf.Max(0f, horizontal);
             vertical = Mathf.Max(0f, vertical);
-            if (!IsAlive || IsPaused || !Body.simulated || Time.fixedTime < enemyKnockbackCooldownUntil ||
-                (horizontal == 0f && vertical == 0f)) return false;
+
+            bool cannotApply =
+                !IsAlive ||
+                IsPaused ||
+                !Body.simulated ||
+                Time.fixedTime < enemyKnockbackCooldownUntil ||
+                (horizontal == 0f && vertical == 0f);
+
+            if (cannotApply)
+            {
+                return false;
+            }
+
             float direction = Body.position.x < enemyX ? -1f : 1f;
+
             // An opposing incoming velocity must not cancel the outward hit. Keep
             // faster outward motion, and preserve zero-axis/no-hit behavior.
-            var velocity = Body.linearVelocity;
-            if (horizontal > 0f) velocity.x = direction * Mathf.Max(horizontal, direction * velocity.x);
-            if (vertical > 0f) velocity.y -= vertical;
+            Vector2 velocity = Body.linearVelocity;
+
+            if (horizontal > 0f)
+            {
+                velocity.x = direction * Mathf.Max(horizontal, direction * velocity.x);
+            }
+
+            if (vertical > 0f)
+            {
+                velocity.y -= vertical;
+            }
+
             Body.linearVelocity = velocity;
-            if (horizontal > 0f) knockbackUntil = Time.fixedTime + Mathf.Max(0f, steeringSuppression);
+
+            if (horizontal > 0f)
+            {
+                knockbackUntil = Time.fixedTime + Mathf.Max(0f, steeringSuppression);
+            }
+
             enemyKnockbackCooldownUntil = Time.fixedTime + Mathf.Max(0f, cooldown);
             HasUnrecoveredKnockback = true;
             LastKnockbackTime = Time.fixedTime;
             LastKnockbackPos = Body.position;
+
             ClimbAudioEvents.RaisePlayerKnockback(Body.position);
+
             return true;
         }
+
         public void Stop()
         {
             IsAlive = false;
             Feedback?.StopGameplayEffects();
             ClearPowerups();
             ResetInput();
+
             Body.linearVelocity = Vector2.zero;
             Body.simulated = false;
         }

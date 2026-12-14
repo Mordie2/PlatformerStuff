@@ -237,27 +237,40 @@ Properties
             {
                 #if defined(CLIMB_BARK_DETAIL)
                     // Premultiplied-alpha detail overlay (knots, moss, lichen) drawn on top of trunk strips.
+
                     half4 art = tex2D(_MainTex, i.uv);
                     half alpha = art.a * _BarkTint0.a;
-                    half3 detail = _BarkMode > .5 ? art.rgb : lerp(_BarkDark.rgb, _BarkLight.rgb, art.r);
+
+                    half3 detail =
+                        _BarkMode > .5
+                            ? art.rgb
+                            : lerp(_BarkDark.rgb, _BarkLight.rgb, art.r);
+
                     return half4(detail * _BarkTint0.rgb * alpha, alpha);
 
                 #elif defined(CLIMB_BARK_BLEND)
-                    // Procedural bark band blending between previous band (_MainTex) and current band (_NextBark).
+                    // Coordinate setup and cylindrical edge darkening
+
                     float u = i.uv.x;
-                    // Smooth darkening near trunk silhouette edges (u near 0 or 1) for cylindrical depth.
                     float edge = saturate(min(u, 1.0 - u) * 7.0);
                     float bend = 0.026 * sin(i.uv.y * 3.0 + _Seed);
                     float seedFrac = frac(_Seed);
 
-                    // Quintic smootherstep over the band's linear blend progress [0..1].
+
+                    // Linear and quintic blend progress across the band transition
+
                     float linearBlend = saturate(i.blend);
-                    float smoothBlend = linearBlend * linearBlend * linearBlend * (linearBlend * (linearBlend * 6.0 - 15.0) + 10.0);
+                    float smoothBlend =
+                        linearBlend * linearBlend * linearBlend *
+                        (linearBlend * (linearBlend * 6.0 - 15.0) + 10.0);
+
 
                     // Keep vertical grooves aligned for modest horizontal jitter, releasing gracefully
                     // if an offset jump would cause noticeable diagonal shear over a short blend.
+
                     float horizontalDelta = _BarkUV1.x - _BarkUV0.x;
                     float grooveFlowAmount = saturate(1.0 - max(0.0, abs(horizontalDelta) * _BarkFade.y - 0.012) / 0.018);
+
                     float uA = u + bend + _BarkUV0.x + horizontalDelta * smoothBlend * grooveFlowAmount;
                     float uB = u + bend + _BarkUV1.x - horizontalDelta * (1.0 - smoothBlend) * grooveFlowAmount;
 
@@ -265,124 +278,183 @@ Properties
                     float vA = (i.uv.y - _BarkUV0.w) * _BarkUV0.y + frac(_BarkUV0.w) + seedFrac;
                     float vB = (i.uv.y - _BarkUV1.w) * _BarkUV1.y + frac(_BarkUV1.w) + seedFrac;
 
+
+                    // Sample adjacent band textures
+
                     half3 texA = tex2D(_MainTex, float2(uA, vA)).rgb;
                     half3 texB = tex2D(_NextBark, float2(uB, vB)).rgb;
 
+
                     // World-space vertically elongated organic mask + grain-aligned bias.
                     // Strictly reaches 0 at i.blend <= 0 and 1 at i.blend >= 1 for seam-free boundaries.
+
                     float softness = clamp(_BarkBlendParams.x, 0.15, 1.0);
                     float organic = saturate(_BarkBlendParams.y);
                     float noiseY = i.uv.y * max(0.1, _BarkBlendParams.z);
-                    float wave = 0.55 * sin(u * 12.5663706 + noiseY * 0.9 + _Seed * 1.7)
-                               + 0.30 * sin(u * 31.4159265 - noiseY * 1.4 + _Seed * 3.1)
-                               + 0.15 * cos(u * 56.5486678 + noiseY * 2.3 + _Seed * 0.6);
+
+                    float wave =
+                        0.55 * sin(u * 12.5663706 + noiseY * 0.9 + _Seed * 1.7) +
+                        0.30 * sin(u * 31.4159265 - noiseY * 1.4 + _Seed * 3.1) +
+                        0.15 * cos(u * 56.5486678 + noiseY * 2.3 + _Seed * 0.6);
+
                     float grainA = _BarkMode > 0.5 ? dot(texA, half3(0.299, 0.587, 0.114)) : texA.r;
                     float grainB = _BarkMode > 0.5 ? dot(texB, half3(0.299, 0.587, 0.114)) : texB.r;
+
                     float grainBias = clamp((grainB - grainA) * 1.6, -1.0, 1.0);
                     float organicMask = clamp(wave * 0.65 + grainBias * 0.35, -1.0, 1.0);
 
                     float localSpan = max(0.15, (1.0 - 0.70 * organic) * softness);
                     float localStart = (1.0 - localSpan) * (0.5 - 0.5 * organicMask * organic);
                     float localProgress = saturate((linearBlend - localStart) / localSpan);
-                    float blendWeight = localProgress * localProgress * localProgress * (localProgress * (localProgress * 6.0 - 15.0) + 10.0);
 
-                    // Continuous Grain mode blends a persistent _BaseBark sample when _BarkBlendParams.w > 0.
+                    float blendWeight =
+                        localProgress * localProgress * localProgress *
+                        (localProgress * (localProgress * 6.0 - 15.0) + 10.0);
+
+
+                    // Colour mapping, Continuous Grain anchoring, and final output
+
                     half baseWeight = saturate(_BarkBlendParams.w);
+
                     if (_BarkMode > 0.5)
                     {
                         half shade = lerp(1.0, 0.65 + 0.35 * edge, _BarkShadeStrength);
                         half3 colA = texA * _BarkTint.rgb * shade;
                         half3 colB = texB * _BarkTint.rgb * shade;
+
                         half3 blended = lerp(colA * _BarkTint0.rgb, colB * _BarkTint1.rgb, blendWeight);
+
                         UNITY_BRANCH if (baseWeight > 0.001)
                         {
-                            half3 baseCol = tex2D(_BaseBark, float2(u + bend, i.uv.y + seedFrac)).rgb * _BarkTint.rgb * shade;
+                            half3 baseCol =
+                                tex2D(_BaseBark, float2(u + bend, i.uv.y + seedFrac)).rgb *
+                                _BarkTint.rgb *
+                                shade;
+
                             half3 tintMix = lerp(_BarkTint0.rgb, _BarkTint1.rgb, blendWeight);
                             blended = lerp(blended, baseCol * tintMix, baseWeight);
                         }
+
                         return half4(blended * i.region.rgb, 1.0);
                     }
                     else
                     {
                         float baseLight = 0.28 + 0.36 * edge + 0.17 * sin(u * 4.0);
                         float gain = _Detail * 0.82 * i.region.a;
+
                         UNITY_BRANCH if (baseWeight > 0.001)
                         {
                             half baseGrain = tex2D(_BaseBark, float2(u + bend, i.uv.y + seedFrac)).r;
-                            float variationDeviation = lerp((texA.r - 0.47) * _BarkUV0.z, (texB.r - 0.47) * _BarkUV1.z, blendWeight);
+
+                            float variationDeviation = lerp(
+                                (texA.r - 0.47) * _BarkUV0.z,
+                                (texB.r - 0.47) * _BarkUV1.z,
+                                blendWeight
+                            );
+
                             float baseDeviation = baseGrain - 0.47;
+
                             // Slight contrast boost compensates for variance averaging when mixing two grain signals.
                             float contrastBoost = 1.0 + 0.55 * baseWeight * (1.0 - baseWeight);
                             float combinedDeviation = lerp(variationDeviation, baseDeviation, baseWeight) * contrastBoost;
+
                             half3 shaded = lerp(_BarkDark.rgb, _BarkLight.rgb, saturate(baseLight + combinedDeviation * gain));
                             half3 tintMix = lerp(_BarkTint0.rgb, _BarkTint1.rgb, blendWeight);
+
                             return half4(shaded * tintMix * i.region.rgb, 1.0);
                         }
+
                         half3 bandA = lerp(_BarkDark.rgb, _BarkLight.rgb, saturate(baseLight + (texA.r - 0.47) * gain * _BarkUV0.z));
                         half3 bandB = lerp(_BarkDark.rgb, _BarkLight.rgb, saturate(baseLight + (texB.r - 0.47) * gain * _BarkUV1.z));
+
                         return half4(lerp(bandA * _BarkTint0.rgb, bandB * _BarkTint1.rgb, blendWeight) * i.region.rgb, 1.0);
                     }
 
                 #elif !defined(CLIMB_FOREST)
-                    // Default single-texture trunk bark strip (Low quality or bark variation disabled).
+                    // Default single-texture trunk bark strip (Low quality or bark variation disabled)
+
                     float u = i.uv.x;
                     float edge = saturate(min(u, 1 - u) * 7);
-                    float2 barkUV = float2(u + .026 * sin(i.uv.y * 3 + _Seed), i.uv.y + frac(_Seed));
+
+                    float2 barkUV = float2(
+                        u + .026 * sin(i.uv.y * 3 + _Seed),
+                        i.uv.y + frac(_Seed)
+                    );
+
                     half4 bark = tex2D(_MainTex, barkUV);
 
-                    // Full-colour artist-created artwork.
+
+                    // Full-colour artist-created artwork
+
                     if (_BarkMode > 0.5)
                     {
                         float shade = lerp(1.0, 0.65 + 0.35 * edge, _BarkShadeStrength);
                         half3 color = bark.rgb * _BarkTint.rgb;
+
                         return half4(color * shade, 1);
                     }
 
-                    // Original grayscale colour mapping.
+
+                    // Original grayscale colour mapping
+
                     float grain = bark.r;
                     float light = .28 + .36 * edge + .17 * sin(u * 4) + (grain - .47) * _Detail * .82;
+
                     return half4(lerp(_BarkDark.rgb, _BarkLight.rgb, saturate(light)), 1);
 
                 #else
-                    // CLIMB_FOREST: Sky gradient, atmosphere, and 3 altitude-faded parallax forest layers.
+                    // World coordinates and environmental height progression
+
                     float2 world = i.world;
                     world.y += _PreviewHeightOffset;
 
-                    // Environmental height progression (0 = lower forest, 1 = open sky above canopy).
                     float canopy = smoothstep(_Canopy.x, max(_Canopy.x + 0.01, _Canopy.y), world.y);
                     float rise = saturate(.5 + (world.y - _EyeY) / (2 * max(1, _HalfView)));
                     float beam = .5 + .5 * sin(world.x * .65 + (world.y - _EyeY) * .24 + _EyeY * .025 + _Seed);
 
-                    // Sky palette and directional sunlight glow.
+
+                    // Sky palette and directional sunlight glow
+
                     half3 sky = lerp(_LowSky.rgb, _HighSky.rgb, canopy);
                     sky = lerp(sky * (1.0 - _SkyGradientStrength), sky, rise);
+
                     float sunAmount = saturate((.05 + .19 * rise) * (.45 + .55 * beam * beam) * _SunStrength);
                     sky = lerp(sky, _Sun.rgb, sunAmount);
+
+
+                    // Atmospheric sky backdrop (clouds, glow/shafts, distant canopy crown)
 
                     float2 local = float2(world.x, world.y - _EyeY);
                     float forestVisibility;
                     sky = SkyBackdrop(sky, local, i.uv, rise, forestVisibility);
 
-                    // Interpolate forest layer visibility by height and distant crown mask.
+
+                    // Forest layer opacity and optional canopy palette shift
+
                     float3 opacity = saturate(lerp(_LowerLayerOpacity.xyz, _CanopyLayerOpacity.xyz, canopy));
                     opacity *= forestVisibility;
 
-                    // Optional height-based canopy palette shift.
                     float paletteBlend = canopy * _CanopyPaletteEnabled;
                     half3 farTint = lerp(_FarColor.rgb, _CanopyFarColor.rgb, paletteBlend);
                     half3 middleTint = lerp(_MidColor.rgb, _CanopyMiddleColor.rgb, paletteBlend);
                     half3 nearTint = lerp(_NearColor.rgb, _CanopyNearColor.rgb, paletteBlend);
 
+
                     // Above the forest the active profile has zero canopy opacity.
                     // A uniform branch skips all three forest texture reads there.
+
                     bool drawForest = _EyeY - _HalfView - .03 < _Canopy.y || any(_CanopyLayerOpacity.xyz > 0);
+
                     UNITY_BRANCH if (drawForest && opacity.x > 0.001)
                     {
                         half4 farLayer = tex2D(_Far, layerUV(world, _Parallax.x, _Repeats.x, _Seed));
                         sky = BlendForestLayer(sky, farLayer, farTint, _FarMode, opacity.x);
                     }
 
-                    UNITY_BRANCH if (_AirWeights.x > 0 && _SceneryQuality >= 0.5) sky = Haze(sky, local);
+                    UNITY_BRANCH if (_AirWeights.x > 0 && _SceneryQuality >= 0.5)
+                    {
+                        sky = Haze(sky, local);
+                    }
 
                     UNITY_BRANCH if (drawForest)
                     {
@@ -395,6 +467,7 @@ Properties
                         // Fade near leaves out along the central climbing corridor (_NearFade.x..y).
                         float margin = smoothstep(_NearFade.x, max(_NearFade.x + .01, _NearFade.y), abs(world.x));
                         float nearAlpha = opacity.z * margin * _Density;
+
                         if (nearAlpha > 0.001)
                         {
                             half4 nearLayer = tex2D(_Near, layerUV(world, _Parallax.z, _Repeats.z, _Seed * .27 + .38));
@@ -402,9 +475,14 @@ Properties
                         }
                     }
 
-                    UNITY_BRANCH if (_AirWeights.w > 0 && _SceneryQuality >= 0.5) sky = Motes(sky, local);
 
-                    // Optional upper-screen darkening (fades out once open-sky gradient takes over).
+                    // Floating motes and upper-screen shading
+
+                    UNITY_BRANCH if (_AirWeights.w > 0 && _SceneryQuality >= 0.5)
+                    {
+                        sky = Motes(sky, local);
+                    }
+
                     sky *= 1.0 - _TopShade * (1.0 - _SkyWeights.x) * smoothstep(.86, 1.0, rise);
 
                     return half4(sky, 1);
