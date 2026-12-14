@@ -1,0 +1,458 @@
+{
+  "project_name": "TreeClimb",
+  "api": {
+    "base_url": "https://api.epidemicsound.com",
+    "api_key_env": "EPIDEMIC_SOUND_API_KEY",
+    "partner_user_id": "treeclimb-experiment-01",
+    "timeout_seconds": 25,
+    "min_request_interval_seconds": 0.25,
+    "cdn_download_interval_seconds": 2.2,
+    "cache_ttl_minutes": 55,
+    "include_explicit": false,
+    "download_format": "mp3",
+    "download_quality": "high"
+  },
+  "budget": {
+    "max_search_requests": 200,
+    "max_paid_previews": 30,
+    "max_paid_downloads": 50,
+    "max_total_credits": 8000,
+    "preview_credit_cost": 100,
+    "download_credit_cost": 100
+  },
+  "paths": {
+    "state_dir": "local_state",
+    "raw_downloads_dir": "local_state/raw_downloads",
+    "processed_dir": "local_state/processed",
+    "provenance_path": "local_state/provenance_manifest.json",
+    "unity_manifest_path": "local_state/unity_audio_manifest.json"
+  },
+  "global_negative_keywords": [
+    "gunshot",
+    "gore",
+    "blood",
+    "scream",
+    "horror",
+    "zombie",
+    "monster",
+    "explosion",
+    "trailer",
+    "cinematic boom",
+    "traffic",
+    "highway",
+    "crowd",
+    "speech",
+    "dialogue",
+    "voice",
+    "siren",
+    "chainsaw",
+    "rifle",
+    "gun",
+    "punch face",
+    "bone break"
+  ],
+  "events": [
+    {
+      "slot_id": "Land_Normal",
+      "event_id": "Land",
+      "display_name": "Landing (Normal Branch)",
+      "category": "Player",
+      "target_duration_min": 0,
+      "target_duration_max": 1,
+      "hard_duration_max": 3,
+      "desired_variations": 5,
+      "is_loop": false,
+      "positive_keywords": ["wood", "tap", "knock", "branch", "twig", "soft", "hollow", "light", "hit", "impact", "stick", "log"],
+      "negative_keywords": ["door", "crash", "smash", "falling tree", "axe", "chop", "fire", "rain", "footsteps", "stairs", "floor"],
+      "queries": [
+        "short soft hollow wooden impact on a small tree branch with subtle natural resonance",
+        "light wooden tap with a soft transient and minimal room ambience",
+        "small wooden stick or twig soft knock dry acoustic",
+        "wood block light tap soft hollow wood knock single hit",
+        "small wooden branch thump soft organic impact short"
+      ]
+    },
+    {
+      "slot_id": "Land_Breakable",
+      "event_id": "Land",
+      "display_name": "Landing Override (Breakable Weak Branch)",
+      "category": "Player",
+      "target_duration_min": 0,
+      "target_duration_max": 2,
+      "hard_duration_max": 4,
+      "desired_variations": 2,
+      "is_loop": false,
+      "positive_keywords": ["wood", "creak", "twig", "branch", "dry", "brittle", "crack", "bend", "stress", "small"],
+      "negative_keywords": ["door", "floor", "ship", "pirate", "falling tree", "heavy", "chair"],
+      "queries": [
+        "short dry wooden twig creaking under light weight",
+        "brittle thin tree branch straining with a quick hollow wooden crackle",
+        "small wood creak short bend stress dry twig",
+        "hollow dry wood knock rattle light fragile branch"
+      ]
+    },
+    {
+      "slot_id": "BranchBreak_Crack",
+      "event_id": "BranchBreak",
+      "display_name": "Branch Break — Layer 1 (Wood Crack)",
+      "category": "Platforms",
+      "target_duration_min": 0,
+      "target_duration_max": 2,
+      "hard_duration_max": 4,
+      "desired_variations": 3,
+      "is_loop": false,
+      "positive_keywords": ["twig", "branch", "snap", "break", "crack", "wood", "dry", "crunch", "stick"],
+      "negative_keywords": ["falling tree", "timber", "axe", "chainsaw", "door", "glass", "bone", "heavy"],
+      "queries": [
+        "dry thin tree branch snapping suddenly with a sharp wooden crack",
+        "small wooden twig breaking cleanly with a short natural crunch"
+      ]
+    },
+    {
+      "slot_id": "BranchBreak_Foliage",
+      "event_id": "BranchBreak",
+      "display_name": "Branch Break — Layer 2 (Leaf Rustle / Also Subtle Land Layer)",
+      "category": "Platforms",
+      "target_duration_min": 0,
+      "target_duration_max": 2,
+      "hard_duration_max": 5,
+      "desired_variations": 2,
+      "is_loop": false,
+      "positive_keywords": ["leaf", "leaves", "foliage", "rustle", "bush", "tree", "branch", "short", "light", "shake"],
+      "negative_keywords": ["rain", "windstorm", "footsteps", "walking", "forest ambience", "birds"],
+      "queries": [
+        "brief light leaf rustle from a shaken small tree branch",
+        "short foliage swoosh and dry leaves rustling quickly"
+      ]
+    },
+    {
+      "slot_id": "Spring",
+      "event_id": "Spring",
+      "display_name": "Spring Powerup Bounce",
+      "category": "Powerups",
+      "target_duration_min": 0,
+      "target_duration_max": 2,
+      "hard_duration_max": 4,
+      "desired_variations": 3,
+      "is_loop": false,
+      "positive_keywords": ["spring", "boing", "bounce", "cartoon", "jump", "elastic", "twang", "playful", "comic", "pop"],
+      "negative_keywords": ["door", "mattress", "bed", "car", "metal screech", "clock"],
+      "queries": [
+        "playful short cartoon spring bounce with an upward tonal pitch movement",
+        "soft elastic boing with a clean transient and cheerful whimsical character"
+      ]
+    },
+    {
+      "slot_id": "RocketStart",
+      "event_id": "RocketStart",
+      "display_name": "Rocket Start (Ignition & Launch)",
+      "category": "Powerups",
+      "target_duration_min": 0,
+      "target_duration_max": 2,
+      "hard_duration_max": 4,
+      "desired_variations": 2,
+      "is_loop": false,
+      "positive_keywords": ["rocket", "launch", "whoosh", "air", "burst", "propulsion", "ignition", "firework", "boost", "jet", "pop"],
+      "negative_keywords": ["missile", "explosion", "bomb", "war", "nuclear", "crash", "heavy bass"],
+      "queries": [
+        "short compressed air burst followed by playful upward rocket launch propulsion",
+        "quick bright rocket ignition whoosh light stylized game powerup"
+      ]
+    },
+    {
+      "slot_id": "RocketLoop",
+      "event_id": "RocketLoop",
+      "display_name": "Rocket Loop (Continuous Flight Thrust)",
+      "category": "Powerups",
+      "target_duration_min": 2,
+      "target_duration_max": 25,
+      "hard_duration_max": 60,
+      "desired_variations": 1,
+      "is_loop": true,
+      "positive_keywords": ["wind", "whoosh", "rush", "jet", "thrust", "rocket", "air", "continuous", "steady", "flight", "hiss", "flame"],
+      "negative_keywords": ["explosion", "crash", "thunder", "airplane cabin", "traffic", "siren", "distortion"],
+      "queries": [
+        "continuous soft rocket thrust with a light airy propulsion texture",
+        "fast upward wind rush continuous smooth air movement without heavy rumble",
+        "steady continuous soft gas flame jet hiss burner loop",
+        "smooth fast flying through air wind stream continuous gentle"
+      ]
+    },
+    {
+      "slot_id": "RocketEnd",
+      "event_id": "RocketEnd",
+      "display_name": "Rocket End (Powerdown / Release)",
+      "category": "Powerups",
+      "target_duration_min": 0,
+      "target_duration_max": 2,
+      "hard_duration_max": 4,
+      "desired_variations": 1,
+      "is_loop": false,
+      "positive_keywords": ["air", "release", "hiss", "deflate", "power down", "whoosh", "puff", "steam", "fizz", "short"],
+      "negative_keywords": ["explosion", "crash", "brake", "truck", "horn", "alarm"],
+      "queries": [
+        "short compressed air release puff as a small rocket powers down",
+        "gentle airy power down whoosh soft fade out"
+      ]
+    },
+    {
+      "slot_id": "FreezeStart_Crack",
+      "event_id": "FreezeStart",
+      "display_name": "Freeze Start — Layer 1 (Ice Crystallization)",
+      "category": "Powerups",
+      "target_duration_min": 0,
+      "target_duration_max": 3,
+      "hard_duration_max": 5,
+      "desired_variations": 2,
+      "is_loop": false,
+      "positive_keywords": ["ice", "freeze", "frost", "crystal", "crackle", "crack", "chill", "cold", "magic", "shimmer"],
+      "negative_keywords": ["glacier", "avalanche", "glass break", "smash", "drink", "cube", "cocktail", "pour"],
+      "queries": [
+        "short delicate ice crystallization with a crisp frost crackle",
+        "magical freeze spell ice forming quickly with sparkling cold texture"
+      ]
+    },
+    {
+      "slot_id": "FreezeStart_Sparkle",
+      "event_id": "FreezeStart",
+      "display_name": "Freeze Start — Layer 2 (Magical Sparkle)",
+      "category": "Powerups",
+      "target_duration_min": 0,
+      "target_duration_max": 3,
+      "hard_duration_max": 5,
+      "desired_variations": 2,
+      "is_loop": false,
+      "positive_keywords": ["sparkle", "magic", "shimmer", "chime", "crystal", "bell", "twinkle", "fairy", "glitter", "ice"],
+      "negative_keywords": ["dark", "evil", "horror", "heavy", "bass", "explosion"],
+      "queries": [
+        "delicate magical ice sparkle chime bright whimsical twinkling tail",
+        "short crystalline fairy shimmer cold airy sparkle"
+      ]
+    },
+    {
+      "slot_id": "FreezeLoop",
+      "event_id": "FreezeLoop",
+      "display_name": "Freeze Loop (Icy Ambience)",
+      "category": "Powerups",
+      "target_duration_min": 4,
+      "target_duration_max": 30,
+      "hard_duration_max": 90,
+      "desired_variations": 1,
+      "is_loop": true,
+      "positive_keywords": ["ice", "cold", "winter", "shimmer", "wind", "magic", "sparkle", "ambience", "crystal", "frost", "ethereal"],
+      "negative_keywords": ["blizzard", "storm", "howling", "horror", "dark", "footsteps", "snow crunch"],
+      "queries": [
+        "subtle continuous icy magical ambience with light crystalline shimmer",
+        "soft gentle cold winter wind bed ethereal delicate frost loop"
+      ]
+    },
+    {
+      "slot_id": "FreezeEnd",
+      "event_id": "FreezeEnd",
+      "display_name": "Freeze End (Thaw / Release)",
+      "category": "Powerups",
+      "target_duration_min": 0,
+      "target_duration_max": 2,
+      "hard_duration_max": 4,
+      "desired_variations": 1,
+      "is_loop": false,
+      "positive_keywords": ["ice", "melt", "thaw", "chime", "release", "crystal", "pop", "tinkle", "magic", "deactivation"],
+      "negative_keywords": ["explosion", "shatter", "crash", "heavy", "glass smash"],
+      "queries": [
+        "short delicate ice thawing release gentle glassy chime fade",
+        "light crystalline melt sound soft magical effect ending"
+      ]
+    },
+    {
+      "slot_id": "EnemyStomp",
+      "event_id": "EnemyStomp",
+      "display_name": "Enemy Stomp (Base + Caterpillar / Bee / Wasp Variants)",
+      "category": "Enemies",
+      "target_duration_min": 0,
+      "target_duration_max": 1,
+      "hard_duration_max": 3,
+      "desired_variations": 4,
+      "is_loop": false,
+      "positive_keywords": ["squish", "pop", "cartoon", "bounce", "plop", "rubber", "boing", "bloop", "soft", "impact", "comic", "squeeze"],
+      "negative_keywords": ["gore", "blood", "flesh", "bone", "horror", "punch", "slap", "violent", "toilet", "mud walk"],
+      "queries": [
+        "short soft organic cartoon squish with a playful rubbery pop",
+        "cute small cartoon creature bounce stomp satisfying non-violent pop",
+        "playful rubbery plop impact whimsical arcade game sound"
+      ]
+    },
+    {
+      "slot_id": "EnemyAnticipation",
+      "event_id": "EnemyAnticipation",
+      "display_name": "Enemy Anticipation (Wasp Shot Telegraph)",
+      "category": "Enemies",
+      "target_duration_min": 0,
+      "target_duration_max": 2,
+      "hard_duration_max": 4,
+      "desired_variations": 2,
+      "is_loop": false,
+      "positive_keywords": ["wasp", "bee", "insect", "buzz", "wing", "fly", "zip", "short", "rising", "warning", "chirp", "flutter"],
+      "negative_keywords": ["swarm", "hive ambience", "electric", "alarm", "siren", "buzzer", "game show", "long"],
+      "queries": [
+        "short rising insect wasp wing buzz quick warning cue",
+        "brief sharp bee or wasp buzzing dart flutter tension"
+      ]
+    },
+    {
+      "slot_id": "ProjectileFired",
+      "event_id": "ProjectileFired",
+      "display_name": "Projectile Fired (Wasp Stinger Dart)",
+      "category": "Enemies",
+      "target_duration_min": 0,
+      "target_duration_max": 1,
+      "hard_duration_max": 3,
+      "desired_variations": 2,
+      "is_loop": false,
+      "positive_keywords": ["dart", "whoosh", "zip", "spit", "pop", "blowgun", "air", "flick", "swish", "arrow", "stinger", "fast"],
+      "negative_keywords": ["gun", "laser", "rifle", "cannon", "explosion", "sci-fi heavy", "bullet ricochet"],
+      "queries": [
+        "short light organic dart projectile whoosh with a fast attack",
+        "small stylized blowdart air puff zip suitable for an insect enemy shot"
+      ]
+    },
+    {
+      "slot_id": "PlayerKnockback",
+      "event_id": "PlayerKnockback",
+      "display_name": "Player Knockback (Caterpillar Bump)",
+      "category": "Player",
+      "target_duration_min": 0,
+      "target_duration_max": 1,
+      "hard_duration_max": 3,
+      "desired_variations": 2,
+      "is_loop": false,
+      "positive_keywords": ["bonk", "bump", "boing", "cartoon", "knock", "thump", "hollow", "bounce", "rubber", "comic", "wood"],
+      "negative_keywords": ["punch", "gore", "metal crash", "car", "explosion", "pain", "groan", "scream"],
+      "queries": [
+        "playful soft cartoon bonk or rubbery bump non-violent knockback",
+        "short whimsical hollow wooden thump comic bounce impact"
+      ]
+    },
+    {
+      "slot_id": "PlayerDeath_Fall",
+      "event_id": "PlayerDeath",
+      "display_name": "Player Death (Base & Fall Causes)",
+      "category": "DeathAndCinematics",
+      "target_duration_min": 0,
+      "target_duration_max": 2,
+      "hard_duration_max": 4,
+      "desired_variations": 2,
+      "is_loop": false,
+      "positive_keywords": ["fall", "whistle", "slide", "cartoon", "down", "whoosh", "tumble", "descending", "comic", "drop"],
+      "negative_keywords": ["scream", "horror", "bomb", "shell", "missile", "crash", "splat", "gore"],
+      "queries": [
+        "playful short cartoon falling slide whistle descending gently",
+        "whimsical downward whoosh tumble lighthearted game fall sound"
+      ]
+    },
+    {
+      "slot_id": "PlayerDeath_Enemy",
+      "event_id": "PlayerDeath",
+      "display_name": "Player Death Override (Insect Sting / Enemy Contact)",
+      "category": "DeathAndCinematics",
+      "target_duration_min": 0,
+      "target_duration_max": 2,
+      "hard_duration_max": 4,
+      "desired_variations": 2,
+      "is_loop": false,
+      "positive_keywords": ["sting", "buzz", "cartoon", "zap", "pok", "pinch", "wasp", "bee", "comic", "hit", "fail"],
+      "negative_keywords": ["scream", "gore", "horror", "gunshot", "explosion", "metal", "blood"],
+      "queries": [
+        "short comic insect sting sharp playful cartoon poke and buzz",
+        "playful game fail hit quirky light cartoon defeat sound"
+      ]
+    },
+    {
+      "slot_id": "DeathImpact",
+      "event_id": "DeathImpact",
+      "display_name": "Death Impact (Cinematic Frame 0 Accent)",
+      "category": "DeathAndCinematics",
+      "target_duration_min": 0,
+      "target_duration_max": 2,
+      "hard_duration_max": 4,
+      "desired_variations": 2,
+      "is_loop": false,
+      "positive_keywords": ["thud", "impact", "cartoon", "pop", "wooden", "soft", "punchy", "accent", "drum", "boing"],
+      "negative_keywords": ["trailer", "cinematic sub", "explosion", "gore", "horror", "metal", "car crash"],
+      "queries": [
+        "short playful stylized cartoon impact thud without aggressive sub bass",
+        "soft organic wooden drum accent lighthearted game hit stop",
+        "cartoon soft bonk thump playful boing impact short"
+      ]
+    },
+    {
+      "slot_id": "DeathCauseRevealed",
+      "event_id": "DeathCauseRevealed",
+      "display_name": "Death Cause Revealed (Cinematic Focus Accent)",
+      "category": "DeathAndCinematics",
+      "target_duration_min": 0,
+      "target_duration_max": 2,
+      "hard_duration_max": 4,
+      "desired_variations": 1,
+      "is_loop": false,
+      "positive_keywords": ["marimba", "xylophone", "wood", "cartoon", "quirky", "reveal", "pop", "plucked", "playful", "uh oh", "fail", "bell"],
+      "negative_keywords": ["horror", "scary", "orchestra hit", "trailer", "siren", "buzzer", "harsh"],
+      "queries": [
+        "short playful wooden marimba descending accent quirky cartoon reveal",
+        "lighthearted whimsical game over reveal chime soft wood percussion"
+      ]
+    },
+    {
+      "slot_id": "DeathResultsPresented",
+      "event_id": "DeathResultsPresented",
+      "display_name": "Death Results Presented (Score Screen Cue)",
+      "category": "DeathAndCinematics",
+      "target_duration_min": 0,
+      "target_duration_max": 3,
+      "hard_duration_max": 5,
+      "desired_variations": 1,
+      "is_loop": false,
+      "positive_keywords": ["chime", "marimba", "kalimba", "wooden", "bell", "soft", "gentle", "warm", "ui", "results", "complete", "plink"],
+      "negative_keywords": ["harsh", "buzzer", "horror", "sad violin", "applause", "crowd", "fanfare brass"],
+      "queries": [
+        "warm gentle wooden marimba or kalimba soft score screen chime",
+        "friendly soft organic UI chime gentle natural conclusion"
+      ]
+    },
+    {
+      "slot_id": "PatternEntered",
+      "event_id": "PatternEntered",
+      "display_name": "Pattern Entered (Subtle Section Transition)",
+      "category": "Platforms",
+      "target_duration_min": 0,
+      "target_duration_max": 2,
+      "hard_duration_max": 4,
+      "desired_variations": 2,
+      "is_loop": false,
+      "positive_keywords": ["wind", "chime", "bamboo", "wood", "soft", "breeze", "whoosh", "flutter", "subtle", "organic", "nature"],
+      "negative_keywords": ["alarm", "siren", "horn", "explosion", "trailer", "heavy", "harsh"],
+      "queries": [
+        "very subtle soft bamboo wind chime gentle airy transition cue",
+        "delicate light organic breeze swish soft wooden shimmer",
+        "short gentle wind chime single soft wooden note",
+        "light airy UI transition soft organic swoosh chime short"
+      ]
+    },
+    {
+      "slot_id": "PatternCompleted",
+      "event_id": "PatternCompleted",
+      "display_name": "Pattern Completed (Section Clear Reward)",
+      "category": "Platforms",
+      "target_duration_min": 0,
+      "target_duration_max": 2,
+      "hard_duration_max": 4,
+      "desired_variations": 2,
+      "is_loop": false,
+      "positive_keywords": ["chime", "bell", "marimba", "kalimba", "wood", "pluck", "sparkle", "reward", "positive", "cheerful", "bright", "success"],
+      "negative_keywords": ["slot machine", "coin metal", "applause", "crowd", "brass fanfare", "retro 8bit"],
+      "queries": [
+        "short cheerful organic wooden marimba chime bright positive reward",
+        "playful crisp kalimba or wooden bell upward flourish nature game"
+      ]
+    }
+  ]
+}

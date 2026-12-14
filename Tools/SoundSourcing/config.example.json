@@ -1,0 +1,62 @@
+{
+  "project_name": "ExampleGame",
+  "api": {
+    "base_url": "https://api.epidemicsound.com",
+    "api_key_env": "EPIDEMIC_SOUND_API_KEY",
+    "partner_user_id": "local-dev-sound-sourcing",
+    "timeout_seconds": 25,
+    "min_request_interval_seconds": 0.25,
+    "cdn_download_interval_seconds": 2.0,
+    "cache_ttl_minutes": 55,
+    "include_explicit": false,
+    "download_format": "mp3",
+    "download_quality": "high"
+  },
+  "budget": {
+    "max_search_requests": 200,
+    "max_paid_previews": 30,
+    "max_paid_downloads": 50,
+    "max_total_credits": 8000,
+    "preview_credit_cost": 100,
+    "download_credit_cost": 100
+  },
+  "paths": {
+    "state_dir": "local_state",
+    "raw_downloads_dir": "local_state/raw_downloads",
+    "processed_dir": "local_state/processed",
+    "provenance_path": "local_state/provenance_manifest.json",
+    "unity_manifest_path": "local_state/unity_audio_manifest.json"
+  },
+  "global_negative_keywords": [
+    "gunshot",
+    "gore",
+    "scream",
+    "horror",
+    "zombie",
+    "explosion",
+    "trailer",
+    "traffic",
+    "speech",
+    "dialogue",
+    "crowd",
+    "siren",
+    "gun"
+  ],
+  "events": [
+    {
+      "event_id": "Land",
+      "display_name": "Landing",
+      "category": "Player",
+      "target_duration_min": 0,
+      "target_duration_max": 2,
+      "desired_variations": 4,
+      "is_loop": false,
+      "positive_keywords": ["wood", "tap", "branch", "soft", "knock", "twig", "hollow"],
+      "negative_keywords": ["crash", "smash", "heavy", "metal", "door", "building"],
+      "queries": [
+        "short soft hollow wooden impact on a small tree branch",
+        "light wooden tap with soft transient and minimal room ambience"
+      ]
+    }
+  ]
+}
