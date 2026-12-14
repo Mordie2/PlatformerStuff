@@ -17,24 +17,24 @@ TreeClimb now includes a data-driven procedural pattern planning layer built abo
 ## 2. Technical Documentation
 
 ### Files Created
-- [PatternData.cs](file:///d:/Unity/PlatformerMinigame/Assets/Prototypes/TreeClimb/Scripts/Patterns/PatternData.cs): Serializable configuration classes (`PatternDefinition`, `PatternsTuning`, `StagePatternSettings`, `CustomPatternStep`, `PatternWeightOverride`), enums, and `PatternPresets` (`PatternsDisabled`, `Beginner`, `Balanced`, `Challenging`, `StressTest`).
-- [PlannedSlot.cs](file:///d:/Unity/PlatformerMinigame/Assets/Prototypes/TreeClimb/Scripts/Patterns/PlannedSlot.cs): Value-type slot/movement/interval structs (`PlannedPlatformSlot`, `MovementSpec`, `ReachableInterval`, `PlannedSequence`, `ActiveSlotRecord`, `PatternTelemetry` with incremental FNV-1a 64-bit `LayoutSignature`).
-- [PlannerContext.cs](file:///d:/Unity/PlatformerMinigame/Assets/Prototypes/TreeClimb/Scripts/Patterns/PlannerContext.cs): Read-only snapshot of player physics, branch/trunk geometry, enemy extents, and stage eligibility used identically by runtime planning, Editor previews, and headless verification.
-- [PatternReachability.cs](file:///d:/Unity/PlatformerMinigame/Assets/Prototypes/TreeClimb/Scripts/Patterns/PatternReachability.cs): Reachable landing interval calculation, conservative vs. phase-sampled timing reachability (`SampleMovingTransitionTiming`), swept movement envelope calculation, and overlap/enemy-safety checks.
-- [PatternPlanner.cs](file:///d:/Unity/PlatformerMinigame/Assets/Prototypes/TreeClimb/Scripts/Patterns/PatternPlanner.cs): Bounded sequence planner with reusable scratch buffers, per-archetype geometry/encounter orchestration, exit-feasibility verification, and multi-stage retry/relaxation/shortening fallbacks.
-- [EncounterDirector.cs](file:///d:/Unity/PlatformerMinigame/Assets/Prototypes/TreeClimb/Scripts/Patterns/EncounterDirector.cs): Score pacing curve, mechanic eligibility filtering, cooldown/repetition history, challenging-streak recovery scheduling, and debug overrides.
-- [PatternDebugOverlay.cs](file:///d:/Unity/PlatformerMinigame/Assets/Prototypes/TreeClimb/Scripts/Patterns/PatternDebugOverlay.cs): Editor/Development-build-only runtime diagnostic window (`F9`) distinguishing generated-ahead vs. player-traversed patterns and providing practice-only pattern forcing controls.
-- [PatternPreviewRenderer.cs](file:///d:/Unity/PlatformerMinigame/Assets/Prototypes/TreeClimb/Editor/PatternPreviewRenderer.cs): Interactive zoom/pan Editor preview calling the actual `PatternPlanner` with a local seed.
-- [PatternDesignerTab.cs](file:///d:/Unity/PlatformerMinigame/Assets/Prototypes/TreeClimb/Editor/PatternDesignerTab.cs): Patterns tab UI for `GameplayDesignerWindow`.
-- [PlatformerPatternVerification.cs](file:///d:/Unity/PlatformerMinigame/Assets/Prototypes/TreeClimb/Editor/PlatformerPatternVerification.cs): Automated headless verification, stress test, preset isolation/Undo checks, and Play Mode integration checks.
+- [PatternData.cs](../Scripts/Patterns/PatternData.cs): Serializable configuration classes (`PatternDefinition`, `PatternsTuning`, `StagePatternSettings`, `CustomPatternStep`, `PatternWeightOverride`), enums, and `PatternPresets` (`PatternsDisabled`, `Beginner`, `Balanced`, `Challenging`, `StressTest`).
+- [PlannedSlot.cs](../Scripts/Patterns/PlannedSlot.cs): Value-type slot/movement/interval structs (`PlannedPlatformSlot`, `MovementSpec`, `ReachableInterval`, `PlannedSequence`, `ActiveSlotRecord`, `PatternTelemetry` with incremental FNV-1a 64-bit `LayoutSignature`).
+- [PlannerContext.cs](../Scripts/Patterns/PlannerContext.cs): Read-only snapshot of player physics, branch/trunk geometry, enemy extents, and stage eligibility used identically by runtime planning, Editor previews, and headless verification.
+- [PatternReachability.cs](../Scripts/Patterns/PatternReachability.cs): Reachable landing interval calculation, conservative vs. phase-sampled timing reachability (`SampleMovingTransitionTiming`), swept movement envelope calculation, and overlap/enemy-safety checks.
+- [PatternPlanner.cs](../Scripts/Patterns/PatternPlanner.cs): Bounded sequence planner with reusable scratch buffers, per-archetype geometry/encounter orchestration, exit-feasibility verification, and multi-stage retry/relaxation/shortening fallbacks.
+- [EncounterDirector.cs](../Scripts/Patterns/EncounterDirector.cs): Score pacing curve, mechanic eligibility filtering, cooldown/repetition history, challenging-streak recovery scheduling, and debug overrides.
+- [PatternDebugOverlay.cs](../Scripts/Patterns/PatternDebugOverlay.cs): Editor/Development-build-only runtime diagnostic window (`F9`) distinguishing generated-ahead vs. player-traversed patterns and providing practice-only pattern forcing controls.
+- [PatternPreviewRenderer.cs](../Editor/GameplayDesigner/PatternPreviewRenderer.cs): Interactive zoom/pan Editor preview calling the actual `PatternPlanner` with a local seed.
+- [PatternDesignerTab.cs](../Editor/GameplayDesigner/PatternDesignerTab.cs): Patterns tab UI for `GameplayDesignerWindow`.
+- [PlatformerPatternVerification.cs](../Editor/Verification/PlatformerPatternVerification.cs): Automated headless verification, stress test, preset isolation/Undo checks, and Play Mode integration checks.
 
 ### Files Modified
-- [GameplayProfile.cs](file:///d:/Unity/PlatformerMinigame/Assets/Prototypes/TreeClimb/Scripts/GameplayProfile.cs): Added `GameplayStage.patternSettings` and `GameplayProfile.patterns`.
-- [PlatformGenerator.cs](file:///d:/Unity/PlatformerMinigame/Assets/Prototypes/TreeClimb/Scripts/PlatformGenerator.cs): Integrated `GenerateAheadWithPatterns`, `InstantiatePlannedSlot`, `SpawnExtrasForSlot`, `BuildExistingEnvelopeCache`, separate pattern RNG streams, cleanup of `activeSlotRecords`, `preferredEnemyNormalizedX` support in `TryPlaceEnemy`, and `#if UNITY_EDITOR || DEVELOPMENT_BUILD` debug hooks. Preserved original `GenerateAhead` path untouched when `!PatternsActive`.
-- [GameManager.cs](file:///d:/Unity/PlatformerMinigame/Assets/Prototypes/TreeClimb/Scripts/GameManager.cs): Marks runs as Practice when `platformGenerator.HasPatternDebugOverrides` or `RunProfile.patterns.enableExperimentalSkillAssist` is active; exposed `IsPractice` and `#if UNITY_EDITOR || DEVELOPMENT_BUILD` `ActivateDebugSkip()` cleanly.
-- [TreeClimbUI.cs](file:///d:/Unity/PlatformerMinigame/Assets/Prototypes/TreeClimb/Scripts/TreeClimbUI.cs): Added concise pattern coverage/status summary to the Pause Debug stage readout.
-- [GameplayDesignerWindow.cs](file:///d:/Unity/PlatformerMinigame/Assets/Prototypes/TreeClimb/Editor/GameplayDesignerWindow.cs): Added the **Patterns** tab, per-stage **Pattern Pacing** controls, progression chart, overview pattern summary, and pattern validation warnings.
-- [DefaultGameplay.asset](file:///d:/Unity/PlatformerMinigame/Assets/Prototypes/TreeClimb/Gameplay/DefaultGameplay.asset): Serialized `Balanced` production pattern library and stage pacing.
+- [GameplayProfile.cs](../Scripts/Core/GameplayProfile.cs): Added `GameplayStage.patternSettings` and `GameplayProfile.patterns`.
+- [PlatformGenerator.cs](../Scripts/Platforms/PlatformGenerator.cs): Integrated `GenerateAheadWithPatterns`, `InstantiatePlannedSlot`, `SpawnExtrasForSlot`, `BuildExistingEnvelopeCache`, separate pattern RNG streams, cleanup of `activeSlotRecords`, `preferredEnemyNormalizedX` support in `TryPlaceEnemy`, and `#if UNITY_EDITOR || DEVELOPMENT_BUILD` debug hooks. Preserved original `GenerateAhead` path untouched when `!PatternsActive`.
+- [GameManager.cs](../Scripts/Core/GameManager.cs): Marks runs as Practice when `platformGenerator.HasPatternDebugOverrides` or `RunProfile.patterns.enableExperimentalSkillAssist` is active; exposed `IsPractice` and `#if UNITY_EDITOR || DEVELOPMENT_BUILD` `ActivateDebugSkip()` cleanly.
+- [TreeClimbUI.cs](../Scripts/UI/TreeClimbUI.cs): Added concise pattern coverage/status summary to the Pause Debug stage readout.
+- [GameplayDesignerWindow.cs](../Editor/GameplayDesigner/GameplayDesignerWindow.cs): Added the **Patterns** tab, per-stage **Pattern Pacing** controls, progression chart, overview pattern summary, and pattern validation warnings.
+- [DefaultGameplay.asset](../Gameplay/DefaultGameplay.asset): Serialized `Balanced` production pattern library and stage pacing.
 
 ### Planning & Generation Data Flow
 1. `PlatformGenerator.GenerateAhead` checks `PatternsActive`. When false, the original ordinary generator runs unchanged without touching pattern RNG streams.
@@ -69,7 +69,7 @@ TreeClimb now includes a data-driven procedural pattern planning layer built abo
 
 ## 4. Verification Report
 
-All automated checks were executed via Unity `6000.3.25f1` batchmode against `DefaultGameplay.asset` (Balanced preset) and legacy assets, plus Roslyn (`csc.dll`) C# 9.0 compilation checks for Editor, Release Player, and Editor assemblies. Logs are saved in [PatternVerificationReport.txt](file:///d:/Unity/PlatformerMinigame/Logs/PatternVerificationReport.txt) and [PatternPlayModeVerification.txt](file:///d:/Unity/PlatformerMinigame/Logs/PatternPlayModeVerification.txt).
+All automated checks were executed via Unity `6000.3.25f1` batchmode against `DefaultGameplay.asset` (Balanced preset) and legacy assets, plus Roslyn (`csc.dll`) C# 9.0 compilation checks for Editor, Release Player, and Editor assemblies. Logs are generated locally at `Logs/PatternVerificationReport.txt` and `Logs/PatternPlayModeVerification.txt` (gitignored).
 
 ### Measured Individual Pattern Results (25 seeds each)
 

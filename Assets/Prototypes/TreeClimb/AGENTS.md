@@ -17,7 +17,7 @@ Primary working root for the endless vertical climbing prototype (`Unity 6000.3.
 ## Quick Verification Commands
 
 - **Fast C# 9.0 compile check** (when Unity Editor holds `Temp/UnityLockfile`):
-  Run `csc.dll` against `TreeClimb` runtime (`64` `.cs` files) and editor (`39` `.cs` files) scripts.
+  Run `csc.dll` by enumerating all current `.cs` files under `Scripts/` and `Editor/` (`67` runtime and `41` editor scripts at audited revision `22de693`).
 - **Unity batchmode verification** (run against a temporary clone if Unity Editor is open on the main repo; Play Mode invocations must omit `-quit` and rely on `EditorApplication.Exit`):
   1. Pattern unit & 7,680-slot determinism suite: `TreeClimb.Editor.PlatformerPatternVerification.RunBatchVerification`
   2. Play Mode generation, skip, & practice suite: `TreeClimb.Editor.PlatformerPatternVerification.RunBatchPlayModeVerification`
