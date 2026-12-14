@@ -99,6 +99,47 @@ MonoBehaviour:
   barkRepeatHeight: 16
   barkDetail: 1
   barkShadeStrength: 0.5
+  barkVariation:
+    enabled: 1
+    seed: 431
+    length: 13
+    randomness: 0.35
+    blendDistance: 4
+    offsetRandomness: 0.2
+    repeatRandomness: 0.08
+    colourVariation: 0.035
+    preventImmediateRepeats: 1
+    tiles:
+    - displayName: New artwork
+      enabled: 1
+      texture: {fileID: 2800000, guid: 3c0f079d6aad4b6ca2d2eb2013118e70, type: 3}
+      weight: 18.53
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      horizontalOffset: 0
+      repeatMultiplier: 1
+      grainMultiplier: 1
+    - displayName: New artwork
+      enabled: 1
+      texture: {fileID: 2800000, guid: fa074eebf25b48b3b64aa2c8e26bf246, type: 3}
+      weight: 22.9
+      tint: {r: 1, g: 1, b: 1, a: 1}
+      horizontalOffset: 0
+      repeatMultiplier: 1
+      grainMultiplier: 1
+    details: 0
+    detailSeed: 927
+    density: 0.67
+    minimumSpacing: 1.65
+    horizontalDistribution: 0.95
+    scaleRange: {x: 0.85, y: 1.15}
+    opacityRange: {x: 0.7, y: 1}
+    rotationRange: {x: -12, y: 12}
+    maxVisible: 16
+    edgePadding: 0.07
+    fadeDistance: 0
+    overlays: []
+    heightVariation: 0
+    regions: []
   farForest: {fileID: 2800000, guid: c3fdc6c5ab0a4c478c2f3bab15827921, type: 3}
   middleForest: {fileID: 2800000, guid: 5b7e3b6fbe584b7688c32d29556680ac, type: 3}
   nearForest: {fileID: 2800000, guid: 496b968c346c4b7c916d8fd527f32ecb, type: 3}

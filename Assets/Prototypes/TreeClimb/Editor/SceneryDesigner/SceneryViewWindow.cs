@@ -53,20 +53,40 @@ public class SceneryViewWindow : EditorWindow
             window.FindSource();
         }
 
+        window.previewOnly = null;
+        window.lastSettings = null;
         window.Show();
     }
 
-    public static void OpenBark()
+    // Same order as the existing Tree Scenery Designer toolbar.
+    public enum Section { Bark, Forest, Sky, Canopy, Scene }
+    private Section? requestedSection;
+    [SerializeField] private SceneryProfile previewOnly;
+    private SceneryProfile ViewedProfile => previewOnly ? previewOnly : source.sceneryProfile;
+    private Vector2 ViewedCanopy => previewOnly ? previewOnly.canopyHeights : source.EffectiveCanopyHeights;
+    private bool markBoundaries, hideDetails;
+
+    public static void OpenBark() => Navigate(null, Section.Bark);
+
+    public static void Navigate(ClimbEnvironment environment, Section section,
+        float? height = null, SceneryProfile temporaryProfile = null)
     {
         Open();
         var window = GetWindow<SceneryViewWindow>();
+        if (environment) window.source = environment;
+        window.previewOnly = temporaryProfile;
+        window.lastSettings = null;
         window.showDesigner = true;
-        window.focusBark = true;
+        window.requestedSection = section;
         window.designerScroll = Vector2.zero;
+        if (height.HasValue) window.previewHeight = Mathf.Max(0, height.Value);
+        if (temporaryProfile)
+        {
+            window.hideDetails = false;
+            window.barkQuality = ClimbQualityLevel.High;
+        }
         window.Repaint();
     }
-
-    private bool focusBark, markBoundaries, hideDetails;
     private ClimbQualityLevel barkQuality = ClimbQualityLevel.High;
 
     private void OnEnable()
@@ -135,9 +155,16 @@ public class SceneryViewWindow : EditorWindow
             if (designerEditor is ClimbEnvironmentEditor designer)
             {
                 designer.previewWindow = this;
-                if (focusBark) designer.SelectBark();
-                focusBark = false;
-                designer.DrawDesignerGUI(true);
+                if (requestedSection.HasValue) designer.SelectTab(requestedSection.Value);
+                requestedSection = null;
+                if (previewOnly)
+                {
+                    EditorGUILayout.LabelField("Preview only", EditorStyles.boldLabel);
+                    EditorGUILayout.LabelField(previewOnly.name, EditorStyles.wordWrappedLabel);
+                    EditorGUILayout.HelpBox("The scene assignment is unchanged. End this preview to edit the scene profile.", MessageType.Info);
+                    if (previewOnly.barkVariation != null) DrawBarkPreview(previewOnly.barkVariation);
+                }
+                else designer.DrawDesignerGUI(true);
             }
 
             EditorGUILayout.EndScrollView();
@@ -222,6 +249,18 @@ public class SceneryViewWindow : EditorWindow
             return;
         }
 
+        if (previewOnly)
+        {
+            EditorGUILayout.BeginHorizontal(EditorStyles.helpBox);
+            GUILayout.Label("Preview only   /   " + previewOnly.name, EditorStyles.wordWrappedLabel);
+            if (GUILayout.Button("End preview", GUILayout.Width(96)))
+            {
+                previewOnly = null;
+                lastSettings = null;
+                designerScroll = Vector2.zero;
+            }
+            EditorGUILayout.EndHorizontal();
+        }
         DrawSourceControls();
 
         if (source == null)
@@ -362,9 +401,9 @@ public class SceneryViewWindow : EditorWindow
     {
         float maxHeight = Mathf.Max(
             250f,
-            source.EffectiveCanopyHeights.y + 100f,
-            source.sceneryProfile != null
-                ? source.EffectiveCanopyHeights.x + source.sceneryProfile.atmosphere.gradients.deepTransition.y
+            ViewedCanopy.y + 100f,
+            ViewedProfile != null && ViewedProfile.atmosphere?.gradients != null
+                ? ViewedCanopy.x + ViewedProfile.atmosphere.gradients.deepTransition.y
                 : 0f,
             previewHeight
         );
@@ -398,13 +437,12 @@ public class SceneryViewWindow : EditorWindow
         if (GUILayout.Button("Transition"))
         {
             previewHeight =
-                (source.EffectiveCanopyHeights.x +
-                 source.EffectiveCanopyHeights.y) * 0.5f;
+                (ViewedCanopy.x + ViewedCanopy.y) * 0.5f;
         }
 
         if (GUILayout.Button("Canopy"))
         {
-            previewHeight = source.EffectiveCanopyHeights.y;
+            previewHeight = ViewedCanopy.y;
         }
 
         EditorGUILayout.EndHorizontal();
@@ -475,14 +513,10 @@ public class SceneryViewWindow : EditorWindow
     {
         string settings = EditorJsonUtility.ToJson(source);
 
-        if (source.sceneryProfile != null)
-        {
-            settings += EditorJsonUtility.ToJson(
-                source.sceneryProfile
-            );
-        }
+        var profile = ViewedProfile;
+        if (profile) settings += EditorJsonUtility.ToJson(profile);
 
-        if (settings == lastSettings)
+        if (settings == lastSettings && previewEnvironment.sceneryProfile == profile)
             return;
 
         // Copy serialized designer settings, not runtime
@@ -492,6 +526,8 @@ public class SceneryViewWindow : EditorWindow
             previewEnvironment
         );
 
+        // Overrides belong exclusively to this isolated preview, never the source scene.
+        previewEnvironment.sceneryProfile = profile;
         // Always use the isolated preview camera.
         previewEnvironment.viewCamera = preview.camera;
 
@@ -622,7 +658,7 @@ public class SceneryViewWindow : EditorWindow
 
     private void DrawBlendLimits(Rect viewport, float half)
     {
-        var b = source.sceneryProfile ? source.sceneryProfile.barkVariation : null;
+        var b = ViewedProfile ? ViewedProfile.barkVariation : null;
         if (!markBoundaries || b == null || !b.HasTiles || barkQuality == ClimbQualityLevel.Low) return;
         float step = source.trunk.RowHeight;
         int last = b.Band(previewHeight + half, step);

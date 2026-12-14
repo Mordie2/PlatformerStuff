@@ -1,4 +1,9 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
+using Section = SceneryViewWindow.Section;
 using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -6,14 +11,11 @@ using UnityEngine;
 
 namespace TreeClimb.Editor
 {
-    public sealed class TreeClimbArtistToolsWindow : EditorWindow
+    public sealed partial class TreeClimbArtistToolsWindow : EditorWindow
     {
         const string Root = "Assets/Prototypes/TreeClimb";
         const string QuickStartDocPath = Root + "/Documentation/ARTIST_QUICK_START.md";
-        const string DefaultSceneryPath = Root + "/Configuration/Environment/Test.asset";
-        const string DefaultGameplayPath = Root + "/Configuration/Gameplay/DefaultGameplay.asset";
-
-        enum AssetTag { Active, Placeholder, AltUnused, Technical }
+        enum AssetTag { Standard, Placeholder, Alternative, Technical }
 
         struct ArtItem
         {
@@ -23,33 +25,19 @@ namespace TreeClimb.Editor
             public string consumerButton;
             public string note;
             public AssetTag tag;
-            public bool selectGenerator;
+            public string spriteField;
             public bool selectPlayer;
-            public bool selectFeedback;
-            public bool selectActiveScenery;
         }
-
-        static readonly string[] CategoryNames =
-        {
-            "All",
-            "Player & Shared",
-            "Enemies",
-            "Platforms",
-            "Powerups",
-            "Environment",
-            "UI & Fonts",
-            "VFX"
-        };
 
         static readonly ArtItem[] PlayerItems =
         {
             new ArtItem
             {
-                label = "Player Placeholder Sprite",
+                label = "Player visual",
                 assetPath = Root + "/Art/Shared/Square.png",
                 consumerButton = "Select Player",
                 selectPlayer = true,
-                note = "Shared white square placeholder used by Player Visual and EnemyProjectile. Swap SpriteRenderer.sprite on Player's art child without changing BoxCollider2D.",
+                note = "Swap the sprite on the player visual child. Keep the parent collider and visual offset intact.",
                 tag = AssetTag.Placeholder
             },
             new ArtItem
@@ -72,7 +60,7 @@ namespace TreeClimb.Editor
                 consumerPath = Root + "/Prefabs/Enemies/StaticEnemy.prefab",
                 consumerButton = "StaticEnemy Prefab",
                 note = "Preserve sprite bounds.size & pivot so stomp/knockback hitboxes stay aligned.",
-                tag = AssetTag.Active
+                tag = AssetTag.Standard
             },
             new ArtItem
             {
@@ -81,7 +69,7 @@ namespace TreeClimb.Editor
                 consumerPath = Root + "/Prefabs/Enemies/MovingEnemy.prefab",
                 consumerButton = "MovingEnemy Prefab",
                 note = "Lethal flying enemy. Edit visuals on the prefab SpriteRenderer without altering BoxCollider2D.",
-                tag = AssetTag.Active
+                tag = AssetTag.Standard
             },
             new ArtItem
             {
@@ -90,15 +78,15 @@ namespace TreeClimb.Editor
                 consumerPath = Root + "/Prefabs/Enemies/ShootingEnemy.prefab",
                 consumerButton = "ShootingEnemy Prefab",
                 note = "Sky-biome shooter. Shot-warning tint pulses SpriteRenderer.color at runtime.",
-                tag = AssetTag.Active
+                tag = AssetTag.Standard
             },
             new ArtItem
             {
-                label = "Enemy Projectile (Placeholder)",
+                label = "Enemy projectile",
                 assetPath = Root + "/Art/Shared/Square.png",
                 consumerPath = Root + "/Prefabs/Enemies/EnemyProjectile.prefab",
                 consumerButton = "Projectile Prefab",
-                note = "Currently uses Square.png tinted cyan on EnemyProjectile.prefab. Assign a dedicated projectile sprite on the prefab.",
+                note = "Assign a dedicated sprite on the projectile prefab. Check its tint and visual offset.",
                 tag = AssetTag.Placeholder
             }
         };
@@ -108,37 +96,38 @@ namespace TreeClimb.Editor
             new ArtItem
             {
                 label = "Normal Branch",
+                spriteField = "normalPlatformSprite",
                 assetPath = Root + "/Art/Platforms/Branch platform normal.png",
                 consumerPath = Root + "/Prefabs/Platforms/Branch.prefab",
                 consumerButton = "Branch Prefab",
                 note = "Base branch sprite. Keep wood socket pivot & sprite bounds ratio aligned with PlatformGenerator.branchRoot.",
-                tag = AssetTag.Active
+                tag = AssetTag.Standard
             },
             new ArtItem
             {
                 label = "Breakable Branch (Intact)",
                 assetPath = Root + "/Art/Platforms/Branch platform weak.png",
                 consumerButton = "PlatformGenerator",
-                selectGenerator = true,
-                note = "Assigned on PlatformGenerator in TreeClimb.unity (breakable intact visual).",
-                tag = AssetTag.Active
+                spriteField = "weakPlatformSprite",
+                note = "Set the intact sprite under Branch Sprites. Match the broken version's pivot.",
+                tag = AssetTag.Standard
             },
             new ArtItem
             {
                 label = "Breakable Branch (Broken)",
                 assetPath = Root + "/Art/Platforms/Branch platform broken.png",
                 consumerButton = "PlatformGenerator",
-                selectGenerator = true,
-                note = "Assigned on PlatformGenerator in TreeClimb.unity (shown as branch breaks).",
-                tag = AssetTag.Active
+                spriteField = "brokenPlatformSprite",
+                note = "Set the broken sprite under Branch Sprites. Keep the intact version's pivot.",
+                tag = AssetTag.Standard
             },
             new ArtItem
             {
-                label = "Moving Branch (Sketch)",
+                label = "Moving Branch",
                 assetPath = Root + "/Art/Platforms/moving platform sketch.png",
                 consumerButton = "PlatformGenerator",
-                selectGenerator = true,
-                note = "Current moving-branch sketch sprite assigned on PlatformGenerator. Preserve pivot aligned with movingRoot.",
+                spriteField = "movingPlatformSprite",
+                note = "Keep the pivot aligned with movingRoot when replacing the moving branch.",
                 tag = AssetTag.Placeholder
             }
         };
@@ -150,103 +139,27 @@ namespace TreeClimb.Editor
                 label = "Spring Powerup",
                 assetPath = Root + "/Art/Powerups/Spring powerup.png",
                 consumerButton = "PlatformGenerator",
-                selectGenerator = true,
+                spriteField = "springPowerupSprite",
                 note = "Assigned to PlatformGenerator.springPowerupSprite in TreeClimb.unity.",
-                tag = AssetTag.Active
+                tag = AssetTag.Standard
             },
             new ArtItem
             {
                 label = "Freeze Powerup",
                 assetPath = Root + "/Art/Powerups/Freeze powerup.png",
                 consumerButton = "PlatformGenerator",
-                selectGenerator = true,
+                spriteField = "freezePowerupSprite",
                 note = "Assigned to PlatformGenerator.freezePowerupSprite in TreeClimb.unity.",
-                tag = AssetTag.Active
+                tag = AssetTag.Standard
             },
             new ArtItem
             {
                 label = "Rocket Powerup",
                 assetPath = Root + "/Art/Powerups/Rocket powerup.png",
                 consumerButton = "PlatformGenerator",
-                selectGenerator = true,
+                spriteField = "rocketPowerupSprite",
                 note = "Assigned to PlatformGenerator.rocketPowerupSprite in TreeClimb.unity.",
-                tag = AssetTag.Active
-            }
-        };
-
-        static readonly ArtItem[] EnvironmentItems =
-        {
-            new ArtItem
-            {
-                label = "Tree Trunk Bark",
-                assetPath = Root + "/Art/Environment/Forest/Bark.png",
-                consumerButton = "Active Scenery",
-                selectActiveScenery = true,
-                note = "Vertically tiling bark texture assigned in SceneryProfile (Bark tab in Scenery View).",
-                tag = AssetTag.Active
-            },
-            new ArtItem
-            {
-                label = "Far Forest (Distant Woods)",
-                assetPath = Root + "/Art/Environment/Forest/DistantWoods.png",
-                consumerButton = "Active Scenery",
-                selectActiveScenery = true,
-                note = "Far parallax forest layer in SceneryProfile (Forest tab).",
-                tag = AssetTag.Active
-            },
-            new ArtItem
-            {
-                label = "Middle Forest (Trunks)",
-                assetPath = Root + "/Art/Environment/Forest/ForestTrunks.png",
-                consumerButton = "Active Scenery",
-                selectActiveScenery = true,
-                note = "Middle parallax forest layer in SceneryProfile (Forest tab).",
-                tag = AssetTag.Active
-            },
-            new ArtItem
-            {
-                label = "Near Forest (Canopy Fronds)",
-                assetPath = Root + "/Art/Environment/Forest/CanopyFronds.png",
-                consumerButton = "Active Scenery",
-                selectActiveScenery = true,
-                note = "Near parallax foliage layer in SceneryProfile (Forest tab).",
-                tag = AssetTag.Active
-            },
-            new ArtItem
-            {
-                label = "Distant Canopy Strip (Active)",
-                assetPath = Root + "/Art/Environment/Canopy/testcanopy2.png",
-                consumerButton = "Active Scenery",
-                selectActiveScenery = true,
-                note = "Active horizon treetop strip referenced by Configuration/Environment/Test.asset.",
-                tag = AssetTag.Active
-            },
-            new ArtItem
-            {
-                label = "Sky Clouds",
-                assetPath = Root + "/Art/Environment/Sky/cloud day.png",
-                consumerButton = "Active Scenery",
-                selectActiveScenery = true,
-                note = "Cloud texture used by farClouds & nearClouds in SceneryProfile (Sky tab).",
-                tag = AssetTag.Active
-            },
-            new ArtItem
-            {
-                label = "Canopy Alternative A (testcanopy)",
-                assetPath = Root + "/Art/Environment/Canopy/testcanopy.png",
-                consumerButton = "Active Scenery",
-                selectActiveScenery = true,
-                note = "Unused alternative 2172x724 canopy strip. Keep as reference/alternative or remove with developer approval.",
-                tag = AssetTag.AltUnused
-            },
-            new ArtItem
-            {
-                label = "Canopy Alternative B (Misty Forest)",
-                assetPath = Root + "/Art/Environment/Canopy/Layered Misty Forest Canopy.png",
-                consumerButton = "Active Scenery",
-                selectActiveScenery = true,
-                note = "Unused alternative 2172x724 canopy strip. Keep as reference/alternative or remove with developer approval.",
-                tag = AssetTag.AltUnused
+                tag = AssetTag.Standard
             }
         };
 
@@ -259,7 +172,7 @@ namespace TreeClimb.Editor
                 consumerPath = Root + "/Prefabs/UI/Primary Button.prefab",
                 consumerButton = "Primary Button",
                 note = "9-sliced primary button graphic used by Primary Button.prefab.",
-                tag = AssetTag.Active
+                tag = AssetTag.Standard
             },
             new ArtItem
             {
@@ -268,7 +181,7 @@ namespace TreeClimb.Editor
                 consumerPath = Root + "/Prefabs/UI/Secondary Button.prefab",
                 consumerButton = "Secondary Button",
                 note = "9-sliced outline frame used by Secondary Button.prefab and TreeClimb Interface.prefab.",
-                tag = AssetTag.Active
+                tag = AssetTag.Standard
             },
             new ArtItem
             {
@@ -277,25 +190,33 @@ namespace TreeClimb.Editor
                 consumerPath = Root + "/Prefabs/UI/TreeClimb Interface.prefab",
                 consumerButton = "Interface Prefab",
                 note = "9-sliced panel background used by TreeClimb Interface.prefab.",
-                tag = AssetTag.Active
+                tag = AssetTag.Standard
             },
             new ArtItem
             {
-                label = "Nunito Regular & ExtraBold Fonts",
+                label = "Nunito ExtraBold",
                 assetPath = Root + "/Art/UI/Nunito-ExtraBold.ttf",
                 consumerPath = Root + "/Prefabs/UI/TreeClimb Interface.prefab",
                 consumerButton = "Interface Prefab",
                 note = "Active UI fonts (legacy UnityEngine.UI.Text — do not migrate to TextMeshPro without developer coordination).",
-                tag = AssetTag.Active
+                tag = AssetTag.Standard
             },
             new ArtItem
             {
-                label = "Numans Regular Font (Unused)",
+                label = "Nunito Regular",
+                assetPath = Root + "/Art/UI/Nunito-Regular.ttf",
+                consumerPath = Root + "/Prefabs/UI/TreeClimb Interface.prefab",
+                consumerButton = "Interface Prefab",
+                note = "Check wrapping and line breaks in portrait orientation."
+            },
+            new ArtItem
+            {
+                label = "Numans Regular",
                 assetPath = Root + "/Art/UI/Numans-Regular.ttf",
                 consumerPath = Root + "/Art/UI",
                 consumerButton = "UI Folder",
-                note = "Currently unused alternative font retained with its license.",
-                tag = AssetTag.AltUnused
+                note = "Alternative typeface. Keep the licence with the source file.",
+                tag = AssetTag.Alternative
             }
         };
 
@@ -307,362 +228,548 @@ namespace TreeClimb.Editor
                 assetPath = Root + "/Art/VFX/Fleck.png",
                 consumerPath = Root + "/Art/VFX/Flecks.mat",
                 consumerButton = "Flecks Material",
-                note = "Shared particle sprite feeding Flecks.mat across all 12 VFX prefabs.",
-                tag = AssetTag.Active
+                note = "Assign the alpha texture on Flecks.mat. Inspect both gameplay and death particles.",
+                tag = AssetTag.Standard
             },
             new ArtItem
             {
-                label = "Gameplay & Death VFX Prefabs (12)",
-                assetPath = Root + "/Prefabs/VFX",
-                consumerButton = "ClimbFeedback",
-                selectFeedback = true,
-                note = "Landing, Splinters, Spring, Rocket, Slipstream, Frost, Stomp, Muzzle, plus 4 unscaled death prefabs (note: death slots on ClimbFeedback are currently unassigned in TreeClimb.unity).",
-                tag = AssetTag.Active
+                label = "Flecks material",
+                assetPath = Root + "/Art/VFX/Flecks.mat",
+                consumerPath = Root + "/Prefabs/VFX",
+                consumerButton = "VFX prefabs",
+                note = "Shared particle material. Preview tint and alpha on several emitters before saving.",
+                tag = AssetTag.Technical
             }
         };
 
+        enum Page { Overview, Artwork, Bark, Environment, Guides }
+        static readonly string[] Pages = Enum.GetNames(typeof(Page));
+        static readonly string[] DemoNames = { "Bark Variation Demo", "Organic Bark Demo", "Height-Based Bark Demo" };
+        static readonly string[] DemoNotes =
+        {
+            "Compare grain, colour and transitions on a clean trunk.",
+            "Inspect knots, cracks, scars and patches of moss.",
+            "Compare grain and colour from forest to crown."
+        };
+
+        [SerializeField] Page page;
+        [SerializeField] ClimbEnvironment restoreTarget;
+        [SerializeField] SceneryProfile restoreProfile;
+        [SerializeField] bool canRestore;
         Vector2 scroll;
-        int selectedCategory;
-        string searchQuery = string.Empty;
-        GUIStyle tagBadgeStyle;
-        GUIStyle sectionHeaderStyle;
+        bool showFolders, projectChanged = true, sceneChanged = true;
+        Scene scene;
+        ClimbEnvironment environment;
+        GameManager manager;
+        PlatformGenerator generator;
+        ClimbFeedback feedback;
+        SpriteRenderer playerArt;
+        SceneryProfile Scenery => environment ? environment.sceneryProfile : null;
+        GameplayProfile Gameplay => manager ? manager.gameplayProfile : null;
+        Texture2D BaseBark => Scenery ? Scenery.barkTexture : environment ? environment.barkTexture : null;
+        bool CanDesign => environment && !EditorApplication.isPlayingOrWillChangePlaymode;
+        readonly List<SceneryProfile> profiles = new List<SceneryProfile>();
+        readonly Dictionary<string, Object> assets = new Dictionary<string, Object>();
+        int lastRevision;
+        GUIStyle heading, strong, caption, inset, categoryLabel;
+        bool Compact => position.width < 480;
+        float Available => Mathf.Max(250, position.width - 44);
 
         [MenuItem("Tree Climb/Artist Tools", false, 20)]
         public static void Open()
         {
             var window = GetWindow<TreeClimbArtistToolsWindow>("Artist Tools");
-            window.minSize = new Vector2(540, 480);
+            window.minSize = new Vector2(310, 340);
             window.Show();
+            window.Focus();
         }
 
         [MenuItem("Tree Climb/Help/Artist Quick Start", false, 500)]
-        public static void OpenArtistQuickStart()
+        public static void OpenArtistQuickStart() => OpenGuide(QuickStartDocPath);
+
+        static void OpenGuide(string path)
         {
-            var doc = AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(QuickStartDocPath);
-            if (doc != null)
-            {
-                Selection.activeObject = doc;
-                EditorGUIUtility.PingObject(doc);
-                AssetDatabase.OpenAsset(doc);
-                return;
-            }
-            string fullPath = Path.GetFullPath(QuickStartDocPath);
-            if (File.Exists(fullPath))
-                EditorUtility.OpenWithDefaultApp(fullPath);
-            else
-                Debug.LogWarning("Artist Quick Start documentation not found at: " + QuickStartDocPath);
+            if (File.Exists(path)) EditorUtility.OpenWithDefaultApp(Path.GetFullPath(path));
+            else Debug.LogWarning("Guide not found at " + path);
         }
 
-        void EnsureStyles()
+        void OnEnable()
         {
-            if (tagBadgeStyle == null)
+            minSize = new Vector2(310, 340);
+            Undo.undoRedoPerformed += RefreshScene;
+            EditorSceneManager.activeSceneChangedInEditMode += SceneSwitched;
+            EditorApplication.playModeStateChanged += PlayModeChanged;
+            OnProjectChange();
+        }
+
+        void OnDisable()
+        {
+            Undo.undoRedoPerformed -= RefreshScene;
+            EditorSceneManager.activeSceneChangedInEditMode -= SceneSwitched;
+            EditorApplication.playModeStateChanged -= PlayModeChanged;
+        }
+
+        void SceneSwitched(Scene before, Scene after) => RefreshScene();
+        void PlayModeChanged(PlayModeStateChange state) => RefreshScene();
+        void OnHierarchyChange()
+        {
+            // Pooled gameplay objects change constantly. The assigned art sources stay the same.
+            if (!Application.isPlaying || !environment || !manager) RefreshScene();
+        }
+        void OnProjectChange() { projectChanged = true; RefreshScene(); }
+        void RefreshScene() { sceneChanged = true; Repaint(); }
+
+        // Only inspect the active scene. PreviewRenderUtility also owns a ClimbEnvironment.
+        void OnInspectorUpdate()
+        {
+            if (SceneManager.GetActiveScene() != scene || Revision() != lastRevision) RefreshScene();
+            else if (Application.isPlaying) Repaint();
+        }
+
+        int Revision()
+        {
+            int hash = 17;
+            void Track(Object obj)
             {
-                tagBadgeStyle = new GUIStyle(EditorStyles.miniLabel)
-                {
-                    fontStyle = FontStyle.Bold,
-                    alignment = TextAnchor.MiddleCenter
-                };
+                if (obj) hash = unchecked((hash * 31 + obj.GetInstanceID()) * 31 + EditorUtility.GetDirtyCount(obj));
             }
-            if (sectionHeaderStyle == null)
+            Track(environment); Track(Scenery); Track(manager); Track(Gameplay);
+            Track(generator); Track(feedback); Track(playerArt);
+            foreach (var profile in profiles) Track(profile);
+            return hash;
+        }
+
+        void RefreshCache()
+        {
+            if (projectChanged)
             {
-                sectionHeaderStyle = new GUIStyle(EditorStyles.boldLabel)
+                assets.Clear();
+                profiles.Clear();
+                foreach (string guid in AssetDatabase.FindAssets("t:SceneryProfile", new[] { Root }))
                 {
-                    fontSize = 12
-                };
+                    var profile = AssetDatabase.LoadAssetAtPath<SceneryProfile>(AssetDatabase.GUIDToAssetPath(guid));
+                    if (profile) profiles.Add(profile);
+                }
+                profiles.Sort((a,b) => string.Compare(a.name, b.name, StringComparison.OrdinalIgnoreCase));
+                DiscoverArtwork();
+                projectChanged = false;
             }
+            scene = SceneManager.GetActiveScene();
+            var roots = scene.IsValid() && scene.isLoaded ? scene.GetRootGameObjects() : Array.Empty<GameObject>();
+            T Find<T>() where T : Component
+            {
+                foreach (var root in roots)
+                {
+                    var component = root.GetComponentInChildren<T>(true);
+                    if (component) return component;
+                }
+                return null;
+            }
+            manager = Find<GameManager>();
+            generator = manager && manager.platformGenerator ? manager.platformGenerator : Find<PlatformGenerator>();
+            environment = generator && generator.environment ? generator.environment : Find<ClimbEnvironment>();
+            feedback = Find<ClimbFeedback>();
+            var player = generator && generator.player ? generator.player : Find<PlayerController>();
+            playerArt = player ? player.GetComponentInChildren<SpriteRenderer>(true) : null;
+            BuildCatalogue();
+            lastRevision = Revision();
+            sceneChanged = false;
+        }
+
+        Object Asset(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return null;
+            if (!assets.TryGetValue(path, out var item))
+                assets[path] = item = AssetDatabase.LoadMainAssetAtPath(path);
+            return item;
+        }
+
+        static void Select(Object obj)
+        {
+            if (!obj) return;
+            Selection.activeObject = obj;
+            EditorGUIUtility.PingObject(obj);
+        }
+
+        static void Link(string label, Object target, string tooltip = null)
+        {
+            using (new EditorGUI.DisabledScope(!target))
+                if (GUILayout.Button(new GUIContent(label, tooltip ?? (target ? target.name : "Unavailable in this scene")),
+                    GUILayout.Height(22), GUILayout.MinWidth(0))) Select(target);
+        }
+
+        void Go(Page next)
+        {
+            page = next;
+            scroll = Vector2.zero;
+            GUI.FocusControl(null);
+            Repaint();
         }
 
         void OnGUI()
         {
-            EnsureStyles();
+            if (sceneChanged && Event.current.type == EventType.Layout) RefreshCache();
+            heading ??= new GUIStyle(EditorStyles.boldLabel) { fontSize = 14, wordWrap = true };
+            strong ??= new GUIStyle(EditorStyles.boldLabel) { wordWrap = true };
+            caption ??= new GUIStyle(EditorStyles.wordWrappedMiniLabel) { richText = false };
 
-            EditorGUILayout.Space(6);
-            EditorGUILayout.LabelField("TreeClimb — Artist Tools & Asset Hub", EditorStyles.largeLabel);
-            EditorGUILayout.LabelField("Quick navigation, design tools, and safe artwork replacement targets.", EditorStyles.miniLabel);
-            EditorGUILayout.Space(4);
-
-            scroll = EditorGUILayout.BeginScrollView(scroll);
-
-            DrawQuickAccessSection();
-            EditorGUILayout.Space(8);
-            DrawFolderShortcutsSection();
-            EditorGUILayout.Space(8);
-            DrawReplacementGuideSection();
-            EditorGUILayout.Space(8);
-            DrawSafetyReminder();
-
-            EditorGUILayout.EndScrollView();
-        }
-
-        void DrawQuickAccessSection()
-        {
-            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-            EditorGUILayout.LabelField("1. Quick Access", sectionHeaderStyle);
-            EditorGUILayout.Space(2);
-
-            EditorGUILayout.BeginHorizontal();
-            if (GUILayout.Button(new GUIContent("Open TreeClimb Scene", "Opens Scenes/TreeClimb.unity (Ctrl+Shift+T)"), GUILayout.Height(26)))
-                PrototypeSetup.CreateOrOpen();
-            if (GUILayout.Button(new GUIContent("Scenery View", "Live preview and editing of Bark, Forest, Canopy, and Sky layers"), GUILayout.Height(26)))
-                SceneryViewWindow.Open();
-            if (GUILayout.Button(new GUIContent("Gameplay Designer", "Inspect or tune gameplay profiles (coordinate with developer before editing DefaultGameplay)"), GUILayout.Height(26)))
-                GameplayDesignerWindow.Open();
-            EditorGUILayout.EndHorizontal();
-
-            EditorGUILayout.Space(2);
-            EditorGUILayout.BeginHorizontal();
-            if (GUILayout.Button(new GUIContent("Active Scenery Profile", "Selects the live SceneryProfile asset (Configuration/Environment/Test.asset)"), GUILayout.Height(24)))
-                SelectActiveSceneryProfile();
-            if (GUILayout.Button(new GUIContent("Active Gameplay Profile", "Selects Configuration/Gameplay/DefaultGameplay.asset"), GUILayout.Height(24)))
-                PingAndSelect(DefaultGameplayPath);
-            if (GUILayout.Button(new GUIContent("Artist Quick Start Guide", "Opens Documentation/ARTIST_QUICK_START.md"), GUILayout.Height(24)))
-                OpenArtistQuickStart();
-            EditorGUILayout.EndHorizontal();
-
-            EditorGUILayout.Space(4);
-            EditorGUILayout.LabelField("Bark artwork and profiles", EditorStyles.boldLabel);
-            EditorGUILayout.BeginHorizontal();
-            if (GUILayout.Button("Bark settings")) SceneryViewWindow.OpenBark();
-            if (GUILayout.Button("Base")) PingAndSelect(Root + "/Art/Environment/Forest/Bark.png");
-            if (GUILayout.Button("Variations")) PingAndSelect(Root + "/Art/Environment/Bark/Variations");
-            if (GUILayout.Button("Details")) PingAndSelect(Root + "/Art/Environment/Bark/Details");
-            if (GUILayout.Button("Demos")) PingAndSelect(Root + "/Configuration/Environment");
-            if (GUILayout.Button("Guide")) EditorUtility.OpenWithDefaultApp(Path.GetFullPath(Root + "/Documentation/BARK_ARTWORK_GUIDE.md"));
-            EditorGUILayout.EndHorizontal();
-            EditorGUILayout.EndVertical();
-        }
-
-        void DrawFolderShortcutsSection()
-        {
-            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-            EditorGUILayout.LabelField("2. Project Folder Shortcuts", sectionHeaderStyle);
-            EditorGUILayout.Space(2);
-
-            EditorGUILayout.LabelField("Source Artwork (Art/)", EditorStyles.miniBoldLabel);
-            EditorGUILayout.BeginHorizontal();
-            FolderButton("Enemies Art", Root + "/Art/Enemies");
-            FolderButton("Platforms Art", Root + "/Art/Platforms");
-            FolderButton("Powerups Art", Root + "/Art/Powerups");
-            FolderButton("Environment Art", Root + "/Art/Environment");
-            EditorGUILayout.EndHorizontal();
-
-            EditorGUILayout.BeginHorizontal();
-            FolderButton("UI Art & Fonts", Root + "/Art/UI");
-            FolderButton("VFX Art", Root + "/Art/VFX");
-            FolderButton("Shared / Placeholders", Root + "/Art/Shared");
-            FolderButton("Shaders", Root + "/Shaders");
-            EditorGUILayout.EndHorizontal();
-
-            EditorGUILayout.Space(4);
-            EditorGUILayout.LabelField("Prefabs & Configuration", EditorStyles.miniBoldLabel);
-            EditorGUILayout.BeginHorizontal();
-            FolderButton("Enemy Prefabs", Root + "/Prefabs/Enemies");
-            FolderButton("Platform Prefab", Root + "/Prefabs/Platforms");
-            FolderButton("UI Prefabs", Root + "/Prefabs/UI");
-            FolderButton("VFX Prefabs", Root + "/Prefabs/VFX");
-            EditorGUILayout.EndHorizontal();
-
-            EditorGUILayout.BeginHorizontal();
-            FolderButton("Environment Profiles", Root + "/Configuration/Environment");
-            FolderButton("Gameplay Profiles", Root + "/Configuration/Gameplay");
-            FolderButton("Legacy Presets", Root + "/Configuration/LegacyPresets");
-            FolderButton("Scenes", Root + "/Scenes");
-            EditorGUILayout.EndHorizontal();
-
-            EditorGUILayout.EndVertical();
-        }
-
-        void DrawReplacementGuideSection()
-        {
-            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-            EditorGUILayout.LabelField("3. Replaceable Artwork & Targets", sectionHeaderStyle);
-
-            EditorGUILayout.BeginHorizontal();
-            EditorGUILayout.LabelField("Filter:", GUILayout.Width(38));
-            searchQuery = EditorGUILayout.TextField(searchQuery);
-            if (!string.IsNullOrEmpty(searchQuery) && GUILayout.Button("Clear", GUILayout.Width(48)))
-                searchQuery = string.Empty;
-            EditorGUILayout.EndHorizontal();
-
-            EditorGUILayout.Space(2);
-            selectedCategory = GUILayout.SelectionGrid(selectedCategory, CategoryNames, 4);
-            EditorGUILayout.Space(4);
-
-            if (selectedCategory == 0 || selectedCategory == 1) DrawCategory("Player & Shared Dependencies", PlayerItems);
-            if (selectedCategory == 0 || selectedCategory == 2) DrawCategory("Enemies (Caterpillar / Bee / Wasp / Projectile)", EnemyItems);
-            if (selectedCategory == 0 || selectedCategory == 3) DrawCategory("Platforms & Branches", PlatformItems);
-            if (selectedCategory == 0 || selectedCategory == 4) DrawCategory("Powerups", PowerupItems);
-            if (selectedCategory == 0 || selectedCategory == 5) DrawCategory("Environment (Trunk / Forest / Canopy / Sky)", EnvironmentItems);
-            if (selectedCategory == 0 || selectedCategory == 6) DrawCategory("UI & Fonts", UiItems);
-            if (selectedCategory == 0 || selectedCategory == 7) DrawCategory("Visual Effects (VFX)", VfxItems);
-
-            EditorGUILayout.EndVertical();
-        }
-
-        void DrawCategory(string title, ArtItem[] items)
-        {
-            bool headerDrawn = false;
-            string q = string.IsNullOrEmpty(searchQuery) ? null : searchQuery.Trim();
-
-            for (int i = 0; i < items.Length; i++)
+            inset ??= new GUIStyle { padding = new RectOffset(9,9,6,12) };
+            categoryLabel ??= new GUIStyle(EditorStyles.label) { alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
+            using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
             {
-                var item = items[i];
-                if (q != null &&
-                    item.label.IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0 &&
-                    item.assetPath.IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0 &&
-                    item.note.IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0)
-                    continue;
-
-                if (!headerDrawn)
+                GUILayout.Label("TREECLIMB", EditorStyles.miniBoldLabel);
+                GUILayout.FlexibleSpace();
+                if (Compact)
                 {
-                    EditorGUILayout.Space(4);
-                    EditorGUILayout.LabelField(title, EditorStyles.boldLabel);
-                    headerDrawn = true;
+                    int next = EditorGUILayout.Popup((int)page, Pages, EditorStyles.toolbarPopup, GUILayout.Width(126));
+                    if (next != (int)page) Go((Page)next);
                 }
-
-                DrawArtRow(item);
+                if (GUILayout.Button(new GUIContent("Refresh", "Reload the project artwork and scene references"), EditorStyles.toolbarButton))
+                    OnProjectChange();
             }
-        }
-
-        void DrawArtRow(ArtItem item)
-        {
-            var asset = AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(item.assetPath);
-
-            EditorGUILayout.BeginHorizontal(EditorStyles.helpBox);
-
-            // Thumbnail preview
-            Rect thumbRect = GUILayoutUtility.GetRect(44, 44, GUILayout.Width(44), GUILayout.Height(44));
-            Texture preview = asset as Texture2D;
-            if (preview == null && asset != null)
-                preview = AssetPreview.GetAssetPreview(asset) ?? AssetPreview.GetMiniThumbnail(asset);
-            if (preview != null)
-                GUI.DrawTexture(thumbRect, preview, ScaleMode.ScaleToFit);
-            else
-                EditorGUI.DrawRect(thumbRect, new Color(0.18f, 0.18f, 0.18f, 0.5f));
-
-            // Details column
-            EditorGUILayout.BeginVertical();
-            EditorGUILayout.BeginHorizontal();
-            EditorGUILayout.LabelField(item.label, EditorStyles.boldLabel);
-            DrawTagBadge(item.tag);
-            EditorGUILayout.EndHorizontal();
-
-            EditorGUILayout.LabelField(item.assetPath, EditorStyles.miniLabel);
-            EditorGUILayout.LabelField(item.note, EditorStyles.wordWrappedMiniLabel);
-            EditorGUILayout.EndVertical();
-
-            // Action buttons
-            EditorGUILayout.BeginVertical(GUILayout.Width(122));
-            using (new EditorGUI.DisabledScope(asset == null))
+            if (!Compact)
             {
-                if (GUILayout.Button("Select Asset", GUILayout.Height(20)))
-                    PingAndSelect(item.assetPath);
+                int next = GUILayout.Toolbar((int)page, Pages, GUILayout.Height(25));
+                if (next != (int)page) Go((Page)next);
             }
-            if (!string.IsNullOrEmpty(item.consumerButton) && GUILayout.Button(item.consumerButton, GUILayout.Height(20)))
+            using (var view = new EditorGUILayout.ScrollViewScope(scroll))
             {
-                if (item.selectGenerator) SelectSceneComponent<PlatformGenerator>("PlatformGenerator");
-                else if (item.selectPlayer) SelectPlayerVisual();
-                else if (item.selectFeedback) SelectSceneComponent<ClimbFeedback>("ClimbFeedback");
-                else if (item.selectActiveScenery) SelectActiveSceneryProfile();
-                else if (!string.IsNullOrEmpty(item.consumerPath)) PingAndSelect(item.consumerPath);
+                scroll = view.scrollPosition;
+                using (new EditorGUILayout.VerticalScope(inset))
+                {
+                    if (!environment && page != Page.Guides)
+                    {
+                        EditorGUILayout.HelpBox("No Climb Environment in the active scene. You can still browse project assets.", MessageType.Info);
+                        OpenSceneButton();
+                    }
+                    switch (page)
+                    {
+                        case Page.Overview: Overview(); break;
+                        case Page.Artwork: ArtworkBrowser(); break;
+                        case Page.Bark: BarkPage(); break;
+                        case Page.Environment: EnvironmentPage(); break;
+                        case Page.Guides: Guides(); break;
+                    }
+                }
             }
-            EditorGUILayout.EndVertical();
-
-            EditorGUILayout.EndHorizontal();
         }
 
-        void DrawTagBadge(AssetTag tag)
+        void Title(string text)
         {
-            Color prev = GUI.color;
-            string text;
-            switch (tag)
+            GUILayout.Space(6);
+            GUILayout.Label(text, heading);
+            GUILayout.Space(2);
+        }
+
+        void Grid(int count, float minWidth, int maxColumns, Action<int> draw)
+        {
+            int columns = Mathf.Clamp(Mathf.FloorToInt(Available / minWidth), 1, maxColumns);
+            float width = (Available - (columns - 1) * 5) / columns;
+            for (int first = 0; first < count; first += columns)
             {
-                case AssetTag.Active:
-                    GUI.color = new Color(0.55f, 0.92f, 0.62f);
-                    text = "[ACTIVE]";
-                    break;
-                case AssetTag.Placeholder:
-                    GUI.color = new Color(1f, 0.82f, 0.42f);
-                    text = "[PLACEHOLDER]";
-                    break;
-                case AssetTag.AltUnused:
-                    GUI.color = new Color(0.70f, 0.78f, 0.92f);
-                    text = "[ALT / UNUSED]";
-                    break;
-                default:
-                    GUI.color = new Color(0.85f, 0.65f, 0.95f);
-                    text = "[TECHNICAL]";
-                    break;
+                using (new EditorGUILayout.HorizontalScope())
+                    for (int i = first; i < Mathf.Min(first + columns, count); i++)
+                        using (new EditorGUILayout.VerticalScope(GUILayout.Width(width))) draw(i);
             }
-            GUILayout.Label(text, tagBadgeStyle, GUILayout.Width(96));
-            GUI.color = prev;
         }
 
-        void DrawSafetyReminder()
+        void OpenSceneButton()
         {
-            EditorGUILayout.HelpBox(
-                "Artist Safety Guidelines:\n" +
-                "• Preserve sprite bounds.size, Pixels Per Unit, and normalized pivot when replacing platform, enemy, or powerup art so gameplay jump reach and hitboxes stay unchanged.\n" +
-                "• Always move or rename assets inside Unity (never break .meta files).\n" +
-                "• Coordinate with a developer before editing Configuration/Gameplay/DefaultGameplay.asset, Scripts/, Shaders/, or collider sizes.",
-                MessageType.Info);
+            using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
+                if (GUILayout.Button("Open TreeClimb scene", GUILayout.Height(25))) PrototypeSetup.CreateOrOpen();
         }
 
-        static void FolderButton(string label, string path)
+        void Designer(Section section, string label = null, float? height = null)
         {
-            if (GUILayout.Button(new GUIContent(label, path), GUILayout.Height(22)))
-                PingAndSelect(path);
+            using (new EditorGUI.DisabledScope(!CanDesign))
+                if (GUILayout.Button(label ?? section + " Designer", GUILayout.Height(25)))
+                    SceneryViewWindow.Navigate(environment, section, height);
         }
 
-        static void PingAndSelect(string assetPath)
+        void ProfileLink(string label, Object profile, string help)
         {
-            var obj = AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(assetPath);
-            if (obj == null)
+            using (new EditorGUILayout.HorizontalScope())
             {
-                Debug.LogWarning("Asset not found at path: " + assetPath);
-                return;
+                GUILayout.Label(new GUIContent(label, help), EditorStyles.miniBoldLabel, GUILayout.Width(82));
+                string name = profile ? profile.name : "Unassigned";
+                if (profile && EditorUtility.IsPersistent(profile) && EditorUtility.IsDirty(profile)) name += " (unsaved)";
+                Link(name, profile, help);
             }
-            Selection.activeObject = obj;
-            EditorGUIUtility.PingObject(obj);
-            ProjectWindowUtil.ShowCreatedAsset(obj);
         }
 
-        static void SelectActiveSceneryProfile()
+        void Overview()
         {
-            var env = FindFirstObjectByType<ClimbEnvironment>();
-            if (env != null && env.sceneryProfile != null)
+            Title("Active project");
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
-                Selection.activeObject = env.sceneryProfile;
-                EditorGUIUtility.PingObject(env.sceneryProfile);
-                return;
+                GUILayout.Label((string.IsNullOrEmpty(scene.name) ? "Untitled scene" : scene.name) +
+                    (Application.isPlaying ? "   /   Play Mode" : "   /   Edit Mode"), strong);
+                ProfileLink("Scenery", Scenery, "The profile controlling the tree, backgrounds and sky in this scene.");
+                ProfileLink("Gameplay", Gameplay, "The gameplay asset assigned to the scene’s Game Manager.");
+                if (Application.isPlaying && manager && manager.RunProfile)
+                    ProfileLink("Run copy", manager.RunProfile, "Live settings for this run.");
+                if (environment)
+                {
+                    GUILayout.Label("Scenery quality   /   " + (Application.isPlaying ? ClimbQualitySettings.CurrentLevel.ToString()
+                        : (ClimbQualityLevel)environment.previewQuality + " in Edit Mode") +
+                        (Application.isPlaying ? "" : "   ·   " + ClimbQualitySettings.CurrentLevel + " in play"), caption);
+                    GUILayout.Label(Features(Scenery), EditorStyles.wordWrappedLabel);
+                    if (Application.isPlaying && ClimbQualitySettings.CurrentLevel == ClimbQualityLevel.Low)
+                        GUILayout.Label("Low quality uses base bark only.", caption);
+                }
+                GUILayout.Label($"{cards.Count(c => c.placeholder && c.assigned)} assigned placeholder references   ·   " +
+                    $"{cards.Count(c => c.missing)} missing references or files", caption);
             }
-            PingAndSelect(DefaultSceneryPath);
+
+            Title("Workspace");
+            Grid(6, 166, 3, i =>
+            {
+                switch (i)
+                {
+                    case 0: OpenSceneButton(); break;
+                    case 1: Designer(Section.Bark, "Scenery View"); break;
+                    case 2:
+                        if (GUILayout.Button("Gameplay Designer", GUILayout.Height(25)))
+                        {
+                            if (Gameplay) GameplayDesignerWindow.OpenProfile(Gameplay);
+                            else GameplayDesignerWindow.Open();
+                        }
+                        break;
+                    case 3: Designer(Section.Bark); break;
+                    case 4: if (GUILayout.Button("Artwork browser", GUILayout.Height(25))) Browse(Group.All); break;
+                    case 5: if (GUILayout.Button("Artist Quick Start", GUILayout.Height(25))) OpenArtistQuickStart(); break;
+                }
+            });
+            Title("Artwork");
+            Grid(Groups.Length - 1, 132, 4, i =>
+            {
+                var group = (Group)(i + 1);
+                var card = cards.FirstOrDefault(c => c.group == group && c.asset is Texture2D);
+                var thumb = card?.asset as Texture2D;
+                Rect rect = GUILayoutUtility.GetRect(0, 38, GUILayout.ExpandWidth(true));
+                if (GUI.Button(rect, new GUIContent("", "Browse " + Groups[i+1]))) Browse(group);
+                if (thumb) GUI.DrawTexture(new Rect(rect.x+7, rect.y+5, 28, 28), thumb, ScaleMode.ScaleToFit);
+                else GUI.Label(new Rect(rect.x+12, rect.y+9, 22, 20), EditorGUIUtility.ObjectContent(null, typeof(GameplayProfile)).image);
+                GUI.Label(new Rect(rect.x+40, rect.y, rect.width-42, rect.height), Groups[i+1], categoryLabel);
+            });
+            Title("Procedural bark");
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                GUILayout.Label("Compare the three demo profiles, inspect tile weights or browse transparent details.", EditorStyles.wordWrappedLabel);
+                if (GUILayout.Button("Browse bark and demos", GUILayout.Height(24))) Go(Page.Bark);
+            }
+            showFolders = EditorGUILayout.Foldout(showFolders, "Project folders", true);
+            if (showFolders) DrawFolders();
         }
 
-        static void SelectPlayerVisual()
+        static readonly string[] Folders = { "Art/Enemies", "Art/Platforms", "Art/Powerups", "Art/Environment",
+            "Art/UI", "Art/VFX", "Art/Shared", "Shaders", "Prefabs/Enemies", "Prefabs/Platforms", "Prefabs/UI",
+            "Prefabs/VFX", "Configuration/Environment", "Configuration/Gameplay", "Configuration/LegacyPresets", "Scenes" };
+
+        void DrawFolders()
         {
-            var player = FindFirstObjectByType<PlayerController>();
-            if (player != null)
-            {
-                var sr = player.GetComponentInChildren<SpriteRenderer>();
-                var target = sr != null ? sr.gameObject : player.gameObject;
-                Selection.activeObject = target;
-                EditorGUIUtility.PingObject(target);
-                return;
-            }
-            EditorUtility.DisplayDialog("TreeClimb Scene Not Open", "Open TreeClimb.unity first (click 'Open TreeClimb Scene') to select the Player in the Hierarchy.", "OK");
+            Grid(Folders.Length, 200, 3, i => Link(Folders[i], Asset(Root + "/" + Folders[i])));
         }
 
-        static void SelectSceneComponent<T>(string displayName) where T : Component
+        static string State(bool on) => on ? "On" : "Off";
+
+        static string Features(SceneryProfile profile)
         {
-            var comp = FindFirstObjectByType<T>();
-            if (comp != null)
+            var b = profile ? profile.barkVariation : null;
+            return b == null ? "Scene-local bark" :
+                $"Variation {State(b.enabled)}   ·   Details {State(b.details)}   ·   Height {State(b.heightVariation)}";
+        }
+
+        void BarkPage()
+        {
+            Title("Active bark");
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
-                Selection.activeObject = comp.gameObject;
-                EditorGUIUtility.PingObject(comp.gameObject);
-                return;
+                ProfileLink("Scenery", Scenery, "Shared settings for the tree and its environment.");
+                if (environment)
+                {
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        Thumbnail(BaseBark, 74);
+                        using (new EditorGUILayout.VerticalScope())
+                        {
+                            GUILayout.Label(BaseBark ? BaseBark.name : "Missing base texture", strong);
+                            var mode = Scenery ? Scenery.barkMode : environment.barkMode;
+                            GUILayout.Label(mode == SceneryTextureMode.Grayscale ? "Grayscale" : "Full colour", caption);
+                            var b = Scenery ? Scenery.barkVariation : null;
+                            if (b != null)
+                            {
+                                GUILayout.Label(new GUIContent($"Texture variation   {State(b.enabled)}   /   {b.tiles?.Count(t => t != null && t.Valid) ?? 0} valid",
+                                    "Choose between weighted textures as the tree rises. Valid entries need artwork, positive weight and an enabled tick."), caption);
+                                GUILayout.Label(new GUIContent($"Detail overlays   {State(b.details)}   /   {b.overlays?.Count(t => t != null && t.Valid) ?? 0} valid",
+                                    "Small transparent marks placed on the trunk."), caption);
+                                GUILayout.Label(new GUIContent($"Height variation   {State(b.heightVariation)}   /   {b.regions?.Length ?? 0} regions",
+                                    "A height region adjusts colour, grain and selection weights above a chosen height."), caption);
+                            }
+                        }
+                    }
+                    if (Scenery && Scenery.barkVariation?.enabled == true && !Scenery.barkVariation.HasTiles)
+                        EditorGUILayout.HelpBox("No valid variations. The base texture will render.", MessageType.Info);
+                }
+                Designer(Section.Bark, "Open Bark Designer");
+                Grid(4, 125, 4, i =>
+                {
+                    if (i == 0) Link("Base artwork", BaseBark);
+                    if (i == 1) Link("Variations", Asset(VariationFolder));
+                    if (i == 2) Link("Details", Asset(DetailFolder));
+                    if (i == 3 && GUILayout.Button("Bark guide", GUILayout.Height(22))) OpenGuide(BarkDoc);
+                });
             }
-            EditorUtility.DisplayDialog("TreeClimb Scene Not Open", $"Open TreeClimb.unity first (click 'Open TreeClimb Scene') to select {displayName} in the Hierarchy.", "OK");
+
+            Title("Demo profiles");
+            GUILayout.Label("Preview is read-only. Activate changes the scene assignment and supports Undo. Save the scene to keep it.", EditorStyles.wordWrappedLabel);
+            if (canRestore && restoreTarget && restoreTarget == environment && Scenery != restoreProfile)
+            {
+                using (new EditorGUI.DisabledScope(!CanDesign))
+                    if (GUILayout.Button("Restore " + (restoreProfile ? restoreProfile.name : "scene settings"), GUILayout.Height(25)))
+                        Activate(restoreProfile);
+            }
+            Grid(DemoNames.Length, 310, 3, i =>
+            {
+                var demo = profiles.FirstOrDefault(p => p && p.name == DemoNames[i]);
+                using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                {
+                    GUILayout.Label(DemoNames[i] + (!demo ? "   /   Missing" : demo == Scenery ? "   /   Active" : ""), strong);
+                    GUILayout.Label(DemoNotes[i], EditorStyles.wordWrappedLabel, GUILayout.MinHeight(34));
+                    if (demo) GUILayout.Label(Features(demo), caption);
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        Link("Select", demo);
+                        using (new EditorGUI.DisabledScope(!CanDesign || !demo))
+                        {
+                            if (GUILayout.Button(new GUIContent("Preview", "View in Scenery View without editing the scene."), GUILayout.Height(22)))
+                                SceneryViewWindow.Navigate(environment, Section.Bark, 0, demo);
+                            using (new EditorGUI.DisabledScope(demo == Scenery))
+                                if (GUILayout.Button(new GUIContent("Activate", "Assign this profile to Climb Environment. Undo is available."), GUILayout.Height(22)))
+                                    Activate(demo);
+                        }
+                    }
+                }
+            });
+            Title("Bark library");
+            GUILayout.Label("Inspect the active profile’s assignments below. Select the artwork to inspect its import settings.", caption);
+            DrawGroup(Group.Bark, "");
+        }
+
+        void Activate(SceneryProfile profile)
+        {
+            if (!CanDesign || Scenery == profile) return;
+            if (!canRestore || restoreTarget != environment || !DemoNames.Contains(Scenery ? Scenery.name : ""))
+            {
+                restoreTarget = environment;
+                restoreProfile = Scenery;
+                canRestore = true;
+            }
+            Undo.RecordObject(environment, "Assign TreeClimb scenery profile");
+            environment.sceneryProfile = profile;
+            if (PrefabUtility.IsPartOfPrefabInstance(environment))
+                PrefabUtility.RecordPrefabInstancePropertyModifications(environment);
+            EditorSceneManager.MarkSceneDirty(environment.gameObject.scene);
+            environment.InvalidateScenery();
+            EditorApplication.QueuePlayerLoopUpdate();
+            SceneView.RepaintAll();
+            RefreshScene();
+        }
+
+        void EnvironmentPage()
+        {
+            Title("Scenery workspace");
+            ProfileLink("Scenery", Scenery, "Select the active profile for this scene.");
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                Link("Environment", environment ? environment.gameObject : null);
+                Link("Scenery shader", environment ? environment.sceneryShader : null);
+                Link("Profiles", Asset(Root + "/Configuration/Environment"));
+            }
+            if (environment)
+            {
+                var range = environment.EffectiveCanopyHeights;
+                var sky = Scenery ? Scenery.atmosphere?.gradients : null;
+                Title("Preview by altitude");
+                Grid(4, 135, 4, i =>
+                {
+                    if (i == 0) Designer(Section.Forest, "Lower forest", 0);
+                    if (i == 1) Designer(Section.Forest, "Transition", range.x);
+                    if (i == 2) Designer(Section.Canopy, "Canopy", Mathf.Lerp(range.x, range.y, .5f));
+                    if (i == 3) Designer(Section.Sky, "Open sky", Mathf.Max(range.y, range.x + (sky?.deepTransition.y ?? 0)));
+                });
+                GUILayout.Label($"Canopy transition   {range.x:0.#}–{range.y:0.#} world units. Changing these limits can affect gameplay.", caption);
+            }
+            foreach (var group in EnvironmentGroups)
+            {
+                Title(Groups[(int)group]);
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    Designer(TabFor(group));
+                    if (GUILayout.Button(group == Group.Bark ? "Library and demos" : "Browse artwork", GUILayout.Height(25)))
+                    {
+                        if (group == Group.Bark) Go(Page.Bark);
+                        else Browse(group);
+                    }
+                }
+                if (group == Group.Canopy)
+                    GUILayout.Label("Set the transition in Canopy. Change the distant canopy texture under Sky.", caption);
+                var assigned = cards.Where(c => c.group == group && c.assigned && c.barkGroup <= 0).ToArray();
+                if (assigned.Length == 0) GUILayout.Label("No assigned artwork found.", caption);
+                Grid(assigned.Length, 164, 3, i =>
+                {
+                    var c = assigned[i];
+                    using (new EditorGUILayout.HorizontalScope(EditorStyles.helpBox))
+                    {
+                        Thumbnail(c.asset, 42);
+                        using (new EditorGUILayout.VerticalScope())
+                        {
+                            GUILayout.Label(c.label, caption);
+                            Link(c.asset ? c.asset.name : "Missing", c.asset);
+                        }
+                    }
+                });
+            }
+        }
+
+        const string BarkDoc = Root + "/Documentation/BARK_ARTWORK_GUIDE.md";
+        static readonly (string file, string label, string description)[] Documents =
+        {
+            ("ARTIST_QUICK_START.md", "Artist Quick Start", "First steps, sprite replacement, portrait testing and Git safety."),
+            ("BARK_ARTWORK_GUIDE.md", "Bark artwork", "Tiling, texture formats, soft masks, region weights and troubleshooting."),
+            ("ForestArt.md", "Forest and scenery", "Layer colours, texture direction, parallax and trunk shape."),
+            ("PROJECT_MAP.md", "Project map", "Locate artwork, prefabs, configuration and source folders."),
+            ("Platforms.md", "Branches and platforms", "Understand landing surfaces before changing branch art."),
+            ("PERFORMANCE.md", "Performance", "Android texture settings and profiling guidance.")
+        };
+
+        void Guides()
+        {
+            Title("Artist guides");
+            foreach (var doc in Documents)
+            {
+                string path = Root + "/Documentation/" + doc.file;
+                var asset = Asset(path);
+                using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                {
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        GUILayout.Label(doc.label, strong);
+                        GUILayout.FlexibleSpace();
+                        using (new EditorGUI.DisabledScope(!asset))
+                        {
+                            if (GUILayout.Button("Ping", GUILayout.Width(48))) EditorGUIUtility.PingObject(asset);
+                            if (GUILayout.Button(asset ? "Open" : "Missing", GUILayout.Width(62))) OpenGuide(path);
+                        }
+                    }
+                    GUILayout.Label(doc.description, EditorStyles.wordWrappedLabel);
+                }
+            }
+            Title("Make a new bark palette");
+            GUILayout.Label("1. Create or duplicate a scenery profile.\n2. Import vertically tileable grain with Repeat wrapping.\n3. Add textures in Bark > Texture Variation.\n4. Set relative weights and blend distance.\n5. Add optional transparent detail overlays.\n6. Check the transitions at several heights.\n7. Save the profile when satisfied.", EditorStyles.wordWrappedLabel);
+            Designer(Section.Bark);
+            Title("Project folders");
+            DrawFolders();
         }
     }
 }

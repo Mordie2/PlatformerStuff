@@ -3656,7 +3656,7 @@ MonoBehaviour:
   forestDistortion: 0
   nearLayerFade: {x: 2.4, y: 5.2}
   showGenerationGizmos: 0
-  sceneryProfile: {fileID: 11400000, guid: d75c34bf56f5aa14fbcc37b62751bb78, type: 2}
+  sceneryProfile: {fileID: 11400000, guid: 91fc6a058e9649e28b1b784b629e642c, type: 2}
 --- !u!1 &1003750144
 GameObject:
   m_ObjectHideFlags: 0

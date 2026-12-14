@@ -19,7 +19,7 @@ Root folder: `Assets/Prototypes/TreeClimb/` (scene entrypoint: `Scenes/TreeClimb
 - `Scripts/Playtesting/`: `ClimbInputSources.cs`, `ClimbAgentProfile.cs`, `ClimbAgentPerception.cs`, `ClimbTrajectoryPredictor.cs`, `ClimbHazardEvaluator.cs`, `ClimbTargetEvaluator.cs`, `ClimbMovementController.cs`, `ClimbPlaytestAgent.cs`, `ClimbAgentDebugVisualizer.cs`, `ClimbSpectatorOverlay.cs`, `ClimbGhostModels.cs`, `ClimbGhostController.cs`, `ClimbAnalyticsModels.cs`, `ClimbFailureClassifier.cs`, `ClimbStatistics.cs`, `ClimbBalanceRecommender.cs`, `ClimbGameplayAnalytics.cs`, `ClimbRunRecorder.cs`, `ClimbReplayController.cs`, `ClimbScenarioDefinition.cs`, `ClimbDataExporter.cs`, `ClimbSimulationRunner.cs`, `ClimbDefectDiscovery.cs`, `ClimbAgentCalibrator.cs`
 
 ### `Editor/` (`Assembly-CSharp-Editor`)
-- `Editor/ArtistTools/`: `TreeClimbArtistToolsWindow.cs` (`Tree Climb > Artist Tools` + `Help > Artist Quick Start`)
+- `Editor/ArtistTools/`: `TreeClimbArtistToolsWindow.cs` and `TreeClimbArtistToolsWindow.Artwork.cs` provide the dashboard, artwork browser, demo previews and guide links (`Tree Climb > Artist Tools` + `Help > Artist Quick Start`)
 - `Editor/GameplayDesigner/`: `GameplayDesignerWindow.cs`, `PatternDesignerTab.cs`, `PatternPreviewRenderer.cs`
 - `Editor/SceneryDesigner/`: `SceneryViewWindow.cs`, `ClimbEnvironmentSaveHandler.cs`, `TreeSceneryShaderGUI.cs`
 - `Editor/Inspectors/`: `PlatformGeneratorEditor.cs`, `PlatformEnemyShooterEditor.cs`, `ClimbEnvironmentEditor.cs`, `ClimbEnvironmentEditor.Bark.cs`, `EnemyDifficultyStageDrawer.cs`

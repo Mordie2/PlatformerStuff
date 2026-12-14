@@ -1,12 +1,13 @@
 # Bark artwork guide
 
-Open **Tree Climb → Scenery View → Bark** with `Scenes/TreeClimb.unity` open in Edit Mode. **Tree Climb → Artist Tools → Bark settings** opens the same controls. Keep Live Update on while adjusting a profile.
+Open **Tree Climb > Artist Tools > Bark** with `Scenes/TreeClimb.unity` open in Edit Mode. The active bark panel shows the base texture, colour mode and valid entry counts. Scroll to **Bark library** to check assigned tiles, weights, overlays and alternatives. **Open Bark Designer** opens the Bark tab in Scenery View.
 
 ## Try a tree
 
-1. Use **Switch profile**. **Bark Variation Demo** shows grain changes alone. **Organic Bark Demo** adds marks. **Height-Based Bark Demo** gradually changes colour, texture weights and growth with altitude.
+1. Click **Preview** on a demo to inspect it without changing the scene. Choose **End preview** to return. **Bark Variation Demo** shows grain changes alone. **Organic Bark Demo** adds marks. **Height-Based Bark Demo** gradually changes colour, texture weights and growth with altitude.
 2. Open **Preview and Diagnostics**. Click **Next blend** to centre a transition. **Mark blend limits** draws its start in turquoise and end in amber. Hide details to compare. Try the 40k through 200k shortcuts or enter an exact world height in **Jump to height**. Zoom in on the trunk.
-3. **Duplicate Profile** before making your own tree. Use **Active Profile** to select any custom asset. **Save** writes the profile. The profile assignment belongs to the scene. Switch back to **Test** after experimenting unless changing the production scene intentionally. Edits affect every scene using that asset.
+3. To use a demo in the scene, choose **Activate** on its card. This changes the whole scenery assignment. **Restore** returns to the previous profile, and Unity Undo steps back one assignment. Save the scene only if you intend to keep the change.
+4. Open **Bark Designer** and choose **Duplicate Profile** before customising a tree. Use **Active Profile** to select a custom asset. Keep Live Update on while adjusting it. **Save** writes the shared profile, affecting every scene using it.
 
 ## Build the surface
 

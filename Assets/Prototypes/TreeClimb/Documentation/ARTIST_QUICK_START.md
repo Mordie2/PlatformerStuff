@@ -11,11 +11,23 @@ Welcome to **TreeClimb**! This guide covers where all visual assets live, which 
   - Quick shortcut in Unity's top menu bar: **`Tree Climb > Open TreeClimb Scene`** (`Ctrl+Shift+T`).
 - **Play Mode**: Press Unity's **Play** button (`Ctrl+P`) to test the game immediately in portrait aspect (`9:16` / `720×1280` recommended in the Game view).
 - **Your Main Hub**: Open **`Tree Climb > Artist Tools`**.
-  - This window gives you one-click buttons to open the scene, launch **Scenery View**, jump directly to any art or prefab folder, and preview every replaceable sprite/texture with its target prefab or component.
+  - When the window is narrow, use the page menu at the top. Widen it to show the tabs.
+
+### Find and replace artwork
+
+1. **Overview** shows the active scene, scenery and gameplay profiles, quality, bark features and placeholder count. Click a profile to inspect it. Open the TreeClimb scene if scene links are unavailable.
+2. **Artwork** groups the assets by use. Pick a category or search **All artwork** by name, file, type or status. Try `placeholder` or `missing`. An assignment describes a specific slot or prefab. A file can still be used elsewhere. Placeholder labels follow known source paths, so replacing a PNG in place can leave that label visible.
+3. Expand **Location and import** for the path and texture settings. **Ping** highlights the file, **Select** opens it in the Inspector and **Folder** selects its directory. The last button selects the object, prefab or profile that uses the artwork. Use **Refresh** to rescan after importing files.
+4. **Environment** opens Scenery View at the lower forest, transition, canopy or open sky. Set transition heights under **Canopy** and change the horizon texture under **Sky > Distant Canopy**.
+5. **Guides** links to the artwork, project, branch and performance notes. **Project folders** is also available on Overview.
+
+### Try bark without changing the scene
+
+In Edit Mode, choose **Bark > Organic Bark Demo > Preview**. Compare the trunk at several heights, then choose **End preview**. **Select** simply highlights the profile. **Activate** assigns the entire scenery profile to the scene. To switch back, use **Restore** in the same window or Unity Undo. Save the scene only to keep a changed assignment.
+
+**Open Bark Designer** edits the assigned profile. Duplicate it before making custom artwork changes. Restoring an assignment does not undo edits to shared assets. See the [bark artwork guide](BARK_ARTWORK_GUIDE.md) for tile and detail specifications, height rules and preview controls.
 
 ---
-
-For a new trunk, start with **Artist Tools → Bark settings → Switch profile → Organic Bark Demo**. Duplicate the profile before customising it. See the [bark artwork guide](BARK_ARTWORK_GUIDE.md) for tile and detail specifications, height rules and preview controls. Return to **Test** after trying demos.
 
 ## 2. Where Everything Is
 
@@ -59,7 +71,7 @@ Gameplay jump spacing, branch attachment to the trunk, and enemy hitboxes rely o
    - **Artwork**: `Art/Platforms/Branch platform normal.png`, `Branch platform weak.png`, `Branch platform broken.png`, and `moving platform sketch.png` (placeholder sketch).
    - **Where assigned**:
      - Base prefab: `Prefabs/Platforms/Branch.prefab`.
-     - Runtime variant sprites: Select **`PlatformGenerator`** in `TreeClimb.unity` (or click **PlatformGenerator** in `Artist Tools`) -> expand **Branch Sprites (`Art/Platforms/`)** to assign `normalPlatformSprite`, `movingPlatformSprite`, `weakPlatformSprite`, and `brokenPlatformSprite`.
+     - Runtime variant sprites: Select **`PlatformGenerator`** in `TreeClimb.unity` (or click **Generator** under **Artwork > Platforms**) -> expand **Branch Sprites (`Art/Platforms/`)** to assign `normalPlatformSprite`, `movingPlatformSprite`, `weakPlatformSprite`, and `brokenPlatformSprite`.
    - **Important**: Keep the wood-socket pivot aligned so branches visually connect cleanly to the trunk (`branchRoot` / `movingRoot`).
 
 3. **Powerups (Spring, Freeze, Rocket)**
@@ -68,12 +80,13 @@ Gameplay jump spacing, branch attachment to the trunk, and enemy hitboxes rely o
 
 4. **Player & Enemy Projectile (Current Placeholders)**
    - Both currently use `Art/Shared/Square.png` (`FlatSprite.mat` is the shared unlit material).
-   - **Player**: Click **Select Player** in `Artist Tools` to select the player's visual child `SpriteRenderer` and assign your character sprite without touching the parent `PlayerController` or `BoxCollider2D`.
+   - **Player**: Click **Player** on the **Artwork > Player** card to select the player's visual child `SpriteRenderer` and assign your character sprite without touching the parent `PlayerController` or `BoxCollider2D`.
    - **Enemy Projectile**: Open `Prefabs/Enemies/EnemyProjectile.prefab` and assign a dedicated projectile sprite on its `SpriteRenderer`.
 
 5. **Environment (Trunk, Forest, Canopy, Sky)**
    - **Artwork**:
      - `Art/Environment/Forest/`: `Bark.png`, `DistantWoods.png`, `ForestTrunks.png`, `CanopyFronds.png`.
+     - `Art/Environment/Bark/` contains tileable `Variations/` and transparent `Details/`.
      - `Art/Environment/Canopy/`: `testcanopy2.png` (**active**), plus two unused alternatives (`testcanopy.png`, `Layered Misty Forest Canopy.png`).
      - `Art/Environment/Sky/`: `cloud day.png`.
    - **Where assigned**: Open **`Tree Climb > Scenery View`** (see Section 4 below).
@@ -86,7 +99,7 @@ Gameplay jump spacing, branch attachment to the trunk, and enemy hitboxes rely o
 7. **Visual Effects (VFX)**
    - **Texture & Material**: `Art/VFX/Fleck.png` and `Art/VFX/Flecks.mat`.
    - **Prefabs**: `Prefabs/VFX/` contains 8 gameplay emitters (`Landing`, `Splinters`, `Spring`, `Rocket`, `Slipstream`, `Frost`, `Stomp`, `Muzzle`) and 4 unscaled death emitters (`DeathBeeSting`, `DeathWaspBurst`, `DeathCaterpillarLeaves`, `DeathFallLeaves`).
-   - **Where assigned**: Select **`ClimbFeedback`** in `TreeClimb.unity` (via `Artist Tools`). *(Note: the 4 death particle slots on `ClimbFeedback` are currently unassigned in the scene; check with a developer before wiring them.)*
+   - **Where assigned**: Select **ClimbFeedback** under **Artwork > VFX**. *(Note: the 4 death particle slots on `ClimbFeedback` are currently unassigned in the scene; check with a developer before wiring them.)*
 
 ---
 

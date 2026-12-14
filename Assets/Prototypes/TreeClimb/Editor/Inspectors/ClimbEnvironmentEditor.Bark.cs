@@ -6,7 +6,7 @@ using UnityEngine;
 public partial class ClimbEnvironmentEditor
 {
     internal SceneryViewWindow previewWindow;
-    internal void SelectBark() => selectedTab = 0;
+    internal void SelectTab(SceneryViewWindow.Section section) => selectedTab = (int)section;
     bool baseOpen = true, tilesOpen, detailsOpen, regionsOpen, diagnosticsOpen;
     const string Profiles = "Assets/Prototypes/TreeClimb/Configuration/Environment/";
     static readonly string[] Examples = { "Test", "Bark Variation Demo", "Organic Bark Demo", "Height-Based Bark Demo" };
