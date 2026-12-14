@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using System.Collections.Generic;
 
 namespace TreeClimb
 {
@@ -14,6 +15,7 @@ namespace TreeClimb
         public bool ManageFrameRate = true;
         public ClimbQualityLevel? QualityOverride;
         public bool PersistQualityPreference;
+        public IReadOnlyList<int> PreviousScores;
     }
 
     public sealed class TreeClimbSession

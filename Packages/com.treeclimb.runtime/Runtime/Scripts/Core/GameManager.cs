@@ -575,7 +575,7 @@ namespace TreeClimb
             var result = new PlatformerRunResult(runId, Score, MaximumHeight, xp, practiceRun,
                 LastDeathContext.reason, treeId, reward, discovery, selected?.DisplayName, selected?.Icon);
 
-            PersonalBest = !practiceRun && !ExternalProgression && Scores.Record(Score);
+            PersonalBest = !practiceRun && Scores.Record(Score);
             LastResult = result;
             resultsPresentedRaised = false;
 
@@ -864,7 +864,7 @@ namespace TreeClimb
             }
             scope.Enter(request);
 
-            Scores = new ClimbScores(!ExternalProgression);
+            Scores = new ClimbScores(!ExternalProgression, request.PreviousScores);
             ManagerInitialized?.Invoke(this);
 
             if (interfaceView != null)
